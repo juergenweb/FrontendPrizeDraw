@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FrontendPrizeDraw;
+
+/*
+ * The participation form of a prize draw (FrontendForms)
+ *
+ * File name: ParticipationForm.php
+ */
+
+use FrontendForms\Button;
+use FrontendForms\Email;
+use FrontendForms\Form;
+use FrontendForms\InputCheckbox;
+use FrontendForms\InputDate;
+use FrontendForms\InputRadioMultiple;
+use FrontendForms\InputText;
+use FrontendForms\Link;
+use FrontendForms\Privacy;
+use ProcessWire\FrontendPrizeDraw;
+use ProcessWire\Page;
+use Valitron\Validator;
+
+class ParticipationForm extends Form
+{
+    protected Page $draw;
+    protected FrontendPrizeDraw $module;
+    protected bool $registered = false; // true after a valid submission was saved
+
+    /**
+     * @param Page $draw the prize draw
+     * @param FrontendPrizeDraw $module
+     * @throws \Exception
+     */
+    public function __construct(Page $draw, FrontendPrizeDraw $module)
+    {
+        $this->draw = $draw;
+        $this->module = $module;
+        parent::__construct('fpd-' . $draw->id);
+        $this->registerRules();
+
+        $userNames = $module->getUserNames(); // logged in: from the fields chosen in the module configuration
+
+        $firstname = new InputText('firstname');
+        $firstname->setLabel($this->_('First name'));
+        $firstname->setRule('required');
+        $firstname->setRule('lengthMax', 128);
+        if ($userNames['firstname'] !== '') {
+            $firstname->setDefaultValue($userNames['firstname']);
+        }
+        $this->add($firstname);
+
+        $lastname = new InputText('lastname');
+        $lastname->setLabel($this->_('Last name'));
+        $lastname->setRule('required');
+        $lastname->setRule('lengthMax', 128);
+        if ($userNames['lastname'] !== '') {
+            $lastname->setDefaultValue($userNames['lastname']);
+        }
+        $this->add($lastname);
+
+        $email = new Email('email');
+        $email->setRule('required');
+        $email->setRule('email');
+        $email->setRule('lengthMax', 250);
+        $email->setRule('fpdNotParticipated', (int)$draw->id);
+        $userEmail = $module->getUserEmail();
+        if ($userEmail !== '') {
+            // logged in: the email address of the user account is used and cannot be changed
+            $email->setDefaultValue($userEmail);
+            $email->setAttribute('readonly', 'readonly');
+            $email->setNotes($this->_('The email address of your user account is used.'));
+        }
+        $this->add($email);
+
+        $minAge = (int)$draw->getUnformatted('fpd_min_age');
+        if ($minAge > 0) {
+            $birthdate = new InputDate('birthdate');
+            $birthdate->setLabel($this->_('Date of birth'));
+            $birthdate->setRule('required');
+            $birthdate->setRule('date');
+            $birthdate->setRule('fpdMinAge', $minAge);
+            $birthdate->setNotes(sprintf($this->_('Participation is only allowed from the age of %d.'), $minAge));
+            $this->add($birthdate);
+        }
+
+        $question = trim((string)$draw->getUnformatted('fpd_question'));
+        if ($question !== '') {
+            if ($draw->getUnformatted('fpd_answer_free')) {
+                $answer = new InputText('answer');
+                $answer->setRule('lengthMax', 255);
+            } else {
+                $answer = new InputRadioMultiple('answer');
+                $indexes = [];
+                foreach (Rules::parseAnswerOptions((string)$draw->getUnformatted('fpd_answer_options')) as $index => $option) {
+                    $answer->addOption($option['label'], (string)$index);
+                    $indexes[] = (string)$index;
+                }
+                $answer->setRule('in', $indexes);
+            }
+            $answer->setLabel($question);
+            $answer->setRule('required')->setCustomMessage($this->_('Please answer the question.'));
+            $this->add($answer);
+        }
+
+        // terms of participation: the page of the draw, otherwise the generated terms of the module configuration
+        $link = new Link();
+        $termsPage = $draw->getUnformatted('fpd_terms_page');
+        if ($module->hasTermsPage($draw)) {
+            $link->setPageLink($termsPage);
+        } else {
+            $link->setUrl($module->getTermsUrl($draw)); // without JavaScript: the terms with the GET parameter
+            $link->setAttribute('data-fpd-terms', FrontendPrizeDraw::termsDialogId($draw)); // with JavaScript: the dialog
+        }
+        $link->setLinkText($this->_('terms of participation'));
+        $link->setAttribute('target', '_blank');
+        $terms = new InputCheckbox('terms');
+        $terms->setLabel(sprintf($this->_('I accept the %s'), $link->render()));
+        $terms->setRule('required')->setCustomMessage($this->_('You have to accept the terms of participation.'));
+        $this->add($terms);
+
+        // the publication of the winners (first name and initial) is part of the terms of participation, no own checkbox
+
+        $privacy = new Privacy('privacy');
+        $this->add($privacy);
+
+        // the CAPTCHA before both consents, so that they stand together with less space between them
+        $this->setCaptchaPosition('terms', 'before');
+        $this->compactCheckboxes($terms, $privacy);
+
+        $button = new Button('submit');
+        $button->setAttribute('value', $this->_('Take part'));
+        $this->add($button);
+
+        $this->setSuccessMsg($this->_('Thank you for taking part! We have sent you an email: please confirm your email address with the link in it. Only confirmed entries take part in the draw.'));
+    }
+
+    /**
+     * Less space between the consent checkboxes: the framework class of the field wrapper is exchanged
+     * (UIkit uk-margin-small, Bootstrap mb-1, Bulma mb-2), both wrappers get the class fpd-checkbox.
+     * @param InputCheckbox $first
+     * @param InputCheckbox $second
+     * @return void
+     */
+    protected function compactCheckboxes(InputCheckbox $first, InputCheckbox $second): void
+    {
+        $classes = Rules::compactCheckboxClasses((string)$first->getFieldWrapper()->getCSSClass('field_wrapperClass'));
+        foreach (['first' => $first, 'second' => $second] as $key => $field) {
+            $wrapper = $field->getFieldWrapper();
+            if ($classes[$key]['remove'] !== '') {
+                $wrapper->removeAttributeValue('class', $classes[$key]['remove']);
+            }
+            if ($classes[$key]['add'] !== '') {
+                $wrapper->setAttribute('class', $classes[$key]['add']);
+            }
+            $wrapper->setAttribute('class', 'fpd-checkbox');
+        }
+    }
+
+    /**
+     * Validation rules of this module (Valitron)
+     * @return void
+     */
+    protected function registerRules(): void
+    {
+        $module = $this->module;
+        Validator::addRule(
+            'fpdMinAge',
+            fn($field, $value, array $params) => Rules::isOldEnough((string)$value, (int)($params[0] ?? 0)),
+            $this->_('does not meet the minimum age of %d years.')
+        );
+        Validator::addRule(
+            'fpdNotParticipated',
+            fn($field, $value, array $params) => !$module->participants()->emailExists((int)($params[0] ?? 0), (string)$value),
+            $this->_('has already been used for this prize draw.')
+        );
+    }
+
+    /**
+     * Was a valid entry saved during this request?
+     * @return bool
+     */
+    public function isRegistered(): bool
+    {
+        return $this->registered;
+    }
+
+    /**
+     * Validate, save the participant, send the confirmation email and render the form or the success message
+     * @return string
+     * @throws \Exception
+     */
+    public function render(): string
+    {
+        if ($this->isValid()) {
+            $this->registered = $this->module->registerParticipant($this->draw, [
+                'firstname' => (string)$this->getValue('firstname'),
+                'lastname' => (string)$this->getValue('lastname'),
+                // logged in: always the address of the account, even if the readonly field was manipulated
+                'email' => $this->module->getUserEmail() ?: (string)$this->getValue('email'),
+                'birthdate' => (string)($this->getValue('birthdate') ?? ''),
+                'answer' => (string)($this->getValue('answer') ?? ''),
+            ]);
+            if (!$this->registered) {
+                $this->setSuccessMsg($this->_('Sorry, your entry could not be saved. Please try again later.'));
+            }
+        }
+        return parent::render();
+    }
+}

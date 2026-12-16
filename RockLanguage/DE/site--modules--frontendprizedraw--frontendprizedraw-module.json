@@ -1,0 +1,1077 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module",
+    "textdomain": "site--modules--frontendprizedraw--frontendprizedraw-module",
+    "translations": {
+        "44e03241bac79e0ff556a90acad611aa": {
+            "text": "Gewinnspiele mit FrontendForms erstellen, Gewinner auslosen und benachrichtigen."
+        },
+        "23a4eb254ff05f954d8acc50e8d50f56": {
+            "text": "Das Gewinnspiel wurde bereits abgebrochen."
+        },
+        "662431f7f28d6ea985503f0238c3f113": {
+            "text": "Die personenbezogenen Daten dieses Gewinnspiels wurden bereits gelöscht."
+        },
+        "6089baf66607920f89cc868dd613352c": {
+            "text": "Die Gewinner wurden bereits ausgelost: Das Gewinnspiel kann nicht mehr abgebrochen werden."
+        },
+        "5a46f7d6ab3b288d41c51a735891d10f": {
+            "text": "Gewinnspiel nicht gefunden."
+        },
+        "676cea7cf1ce498bc515c4d04af6ee64": {
+            "text": "Bitte gib die Begründung für den Abbruch ein."
+        },
+        "98b4e3ad3ee2d32566882ad13047c385": {
+            "text": "Gewinnspiel abgebrochen"
+        },
+        "430da954783cad31912f3cd6d9a6716f": {
+            "text": "Das Gewinnspiel wurde abgebrochen"
+        },
+        "62b89772f00e4d4f6a1563fb77f7bc63": {
+            "text": "Hallo {name},\n\ndas Gewinnspiel „{title}“ wurde von {user} abgebrochen. {count} bestätigte Teilnehmer werden per E-Mail informiert.\n\nDer Grund:\n\n{reason}"
+        },
+        "3c91186e3771e1e428115b6121e37fe4": {
+            "text": "Gewinnspiel verwalten"
+        },
+        "1be8da3cb161bb0b872c8d34cc1eb964": {
+            "text": "Hallo {name},\n\ndie Teilnahme an „{title}“ ist am {end} zu Ende gegangen, die Gewinner wurden aber immer noch nicht ausgelost, obwohl die Verantwortlichen täglich daran erinnert wurden. {eligible} Teilnehmer warten auf die Auslosung.\n\nVerantwortliche: {managers}\n\nBitte kümmere dich darum oder lose die Gewinner selbst aus."
+        },
+        "334c4a4c42fdb79d7ebc3e73b517e6f8": {
+            "text": "keine/r"
+        },
+        "7705d1d851caef46bf21a46f3d9d233c": {
+            "text": "Wenn niemand die Gewinner auslost, werden sie am {fallback} automatisch ausgelost."
+        },
+        "7aa0ace75b26520c8a03a6cc9f39156d": {
+            "text": "Die Gewinner wurden nicht ausgelost"
+        },
+        "bcfdde9856ad8b2290faf141fc1339a7": {
+            "text": "Die Gewinner wurden automatisch ausgelost"
+        },
+        "9d9a54727bc49a2eadfc73ebdb83ba2b": {
+            "text": "Hallo {name},\n\nbei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({end}) niemand die Gewinner ausgelost. Damit die Teilnehmer nicht länger warten, wurden die Gewinner jetzt automatisch ausgelost und per E-Mail informiert."
+        },
+        "f92e23d24c6ac37c1453613d95cfe04b": {
+            "text": "Teilnahme bestätigen"
+        },
+        "2dc773745c8f3c1edd3c6f373ef21915": {
+            "text": "Bitte bestätige deine Teilnahme"
+        },
+        "a750773322630642930e7d4566492192": {
+            "text": "Die Gewinner wurden noch nicht ausgelost."
+        },
+        "51b88e33d5744f888f997db47183f31c": {
+            "text": "Es werden noch Gewinnermails verschickt."
+        },
+        "67566113d13ebcb902fa4dce1aef9a2f": {
+            "text": "Noch nicht alle Gewinner haben ihren Gewinn bestätigt."
+        },
+        "aa897e6e622547cc7f2bad74e84fb45c": {
+            "text": "Noch nicht alle bestätigten Preise sind als versendet markiert."
+        },
+        "6f8522e0610541f1ef215a22ffa66ff6": {
+            "text": "Montag"
+        },
+        "5792315f09a5d54fb7e3d066672b507f": {
+            "text": "Dienstag"
+        },
+        "796c163589f295373e171842f37265d5": {
+            "text": "Mittwoch"
+        },
+        "78ae6f0cd191d25147e252dc54768238": {
+            "text": "Donnerstag"
+        },
+        "c33b138a163847cdb6caeeb7c9a126b4": {
+            "text": "Freitag"
+        },
+        "8b7051187b9191cdcdae6ed5a10e5adc": {
+            "text": "Samstag"
+        },
+        "9d1a0949c39e66a0cd65240bc0ac9177": {
+            "text": "Sonntag"
+        },
+        "401f7ca34b23e89f19aafd2a2c644ce9": {
+            "text": "Gewinnspiel"
+        },
+        "1189001753481ac47752344309456a1a": {
+            "text": "Gewinnspiel, das auf dieser Seite angezeigt wird. Nur Gewinnspiele, die noch nicht beendet sind, können ausgewählt werden."
+        },
+        "fe4dbcab9b910577e5035e97ac068dae": {
+            "text": "Verwaltung"
+        },
+        "9961e10249a7f4202a1cb0113ef5add8": {
+            "text": "Das Titelfeld der Website hat nur eine Sprache. Für einen Titel pro Sprache ändere seinen Typ unter Setup > Felder > title auf „PageTitleLanguage“ (die Titel aller Seiten bleiben erhalten)."
+        },
+        "c669145dfabfecdb6c21bd72b52fc1dc": {
+            "text": "Preise"
+        },
+        "ec36eecb212798bfc86076f1759b5824": {
+            "text": "Teilnahme"
+        },
+        "ba9465b9028189d4198550a081beab02": {
+            "text": "Auslosung und Gewinner"
+        },
+        "2a107530d0e1c68aea89694b1cbbc2e4": {
+            "text": "Verantwortliche und Statistik"
+        },
+        "e3809015c2c900336bc94d57a2055825": {
+            "text": "E-Mail-Texte und Test-E-Mails"
+        },
+        "01db21e2b43b2ce4b900d2f3f540d726": {
+            "text": "Status (nur lesen)"
+        },
+        "627add44c59a897711827aa096e55f33": {
+            "text": "Titel für das Gewinnspiel"
+        },
+        "5beeae7b778a17a69026dc77ec7ddc34": {
+            "text": "Neuer Preis"
+        },
+        "a44eac84bef5aba154f5c8a8ff64101a": {
+            "text": "%s Preis"
+        },
+        "772eb1aca12e4213f13379ef2e61c4e7": {
+            "text": "Bitte mindestens einen Preis hinzufügen."
+        },
+        "8c1652d06efdfe13fbe4a167ce407907": {
+            "text": "Jeder Preis braucht einen Platz (1 oder höher)."
+        },
+        "ee477887756cb671947ed92002d62a6e": {
+            "text": "Platz %1$d bis %2$d: Der Platz „bis“ darf nicht kleiner sein als der Platz „von“."
+        },
+        "51db5422c69bc1d5f2c6b8d594bffce5": {
+            "text": "Platz %d hat keinen Preis."
+        },
+        "de0f4172417634df6c14bbc249266bf1": {
+            "text": "Die Plätze %1$d bis %2$d haben keinen Preis."
+        },
+        "f72af3ccbf6e55a98b8b30b05b075af1": {
+            "text": "Platz %d hat mehr als einen Preis."
+        },
+        "8b839906befa48404d87276432667f03": {
+            "text": "Bitte mindestens eine richtige Antwort eingeben."
+        },
+        "2b9ad92492117e50a8cd6e16423b52ce": {
+            "text": "Bitte mindestens zwei Antworten eingeben."
+        },
+        "19b3d23c7ae9565f2bdc12bc66a148b1": {
+            "text": "Bitte die richtige Antwort mit einem * am Zeilenanfang markieren."
+        },
+        "89bc087fdda7a1924138cbe3631449e2": {
+            "text": "Testmails"
+        },
+        "0322a1ac22862a42c73e8137736497e3": {
+            "text": "Wähle eine/n Gewinnspiel-Verantwortliche/n mit E-Mail-Adresse, um Testmails zu senden."
+        },
+        "2278299bba31f167c383ea2f03143c75": {
+            "text": "Speichert das Gewinnspiel und schickt die ausgewählten E-Mails einmal mit Beispieldaten an %s. Es wird kein Teilnehmer gespeichert."
+        },
+        "346ae7260d4c6e0f21cd41d11742ad7d": {
+            "text": "Speichern und Testmails senden"
+        },
+        "749ea24b0100859f5db12d5a19e95eeb": {
+            "text": "Gewinner auslosen"
+        },
+        "4d8609fe2ae085030d0b65c229e8759f": {
+            "text": "Gewinner und Gewinnermails"
+        },
+        "c7da22d9b01dc4981e77e86daa0e5c1a": {
+            "text": "Alle Teilnehmer (%d)"
+        },
+        "3c16a89541110010470e430902f603f7": {
+            "text": "Gewinnspiel abbrechen"
+        },
+        "8b9250e4615a797cd3b72be3fd878730": {
+            "text": "Personenbezogene Daten löschen"
+        },
+        "f89c956ff4cd09b0f49830bc57745152": {
+            "text": "Einstellungen und Texte findest du in den anderen Tabs. Alles, was mit den Teilnehmern passiert (Auslosung, E-Mails, Abbruch, Löschung), erledigst du auf der Verwaltungsseite."
+        },
+        "cd559b1a62ced3b23b3ebbd6835bcf32": {
+            "text": "Verwaltung öffnen"
+        },
+        "54e53a4af6c57289a828560e3940f936": {
+            "text": "Auslosung, Abbruch, Teilnehmer und Löschung findest du im Tab „Verwaltung“."
+        },
+        "df0b9be42b66296b3988536f661a63bf": {
+            "text": "Bitte wähle mindestens eine E-Mail aus."
+        },
+        "bd0d2d1ab5886effbfd2c29846dc7c00": {
+            "text": "%1$d Testmails wurden an %2$s verschickt."
+        },
+        "17165f34471602e231104cf5d33565a7": {
+            "text": "Bitte gib dieselben Antworten in derselben Reihenfolge wie in der Standardsprache ein."
+        },
+        "faae6f48472b456fe427f4eeb416b3a8": {
+            "text": "Die Preise"
+        },
+        "1fece06b88ff11889709b83889ff558b": {
+            "text": "Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!"
+        },
+        "1bfcc9319198bc8c3647d6370dcc3281": {
+            "text": "%s, du hast deine Teilnahme bereits bestätigt. Du musst nichts weiter tun – viel Glück!"
+        },
+        "b533d3c403e3fb9d85c92624d521d770": {
+            "text": "Dieser Bestätigungslink ist ungültig oder wurde bereits verwendet."
+        },
+        "52f7825ea1f50937c4cdc50222293210": {
+            "text": "Dieses Gewinnspiel startet am %s."
+        },
+        "be172223fb1c5dcc4a59ff3fb437763d": {
+            "text": "Dieses Gewinnspiel ist beendet. Danke fürs Mitmachen! Das sind die Gewinner:"
+        },
+        "f698674ed5b963b1579d9e10a22300af": {
+            "text": "Dieses Gewinnspiel ist beendet. Die Gewinner werden in Kürze ausgelost."
+        },
+        "546a031901c4cde899b582187e7200e9": {
+            "text": "Dieses Gewinnspiel ist beendet. Danke für dein Interesse!"
+        },
+        "0987fce24fc1f09f74a9e01f33ff708f": {
+            "text": "Teilnahmebedingungen"
+        },
+        "d3d2e617335f08df83599665eef8a418": {
+            "text": "Schließen"
+        },
+        "9adb6c84b149175abe478abc54d329d4": {
+            "text": "Dieses Gewinnspiel wurde abgebrochen."
+        },
+        "628b7db04235f228d40adc671413a8c8": {
+            "text": "Tag"
+        },
+        "44fdec47036f482b68b748f9d786801b": {
+            "text": "Tage"
+        },
+        "274b54f448905d04f614bf8b76e763c1": {
+            "text": "Die Teilnahme ist beendet."
+        },
+        "3d3693cba10b6d028a0764f3fcdb7668": {
+            "text": "Teilnahmeschluss in"
+        },
+        "aafb539108c4d3726845cc1c8f074264": {
+            "text": "Teilnahmeschluss am"
+        },
+        "16087b2e55b9b09a767b84b9d2036516": {
+            "text": "%s Platz"
+        },
+        "58cbd7098176b2a760d8002719b49b7d": {
+            "text": "Die Gewinner"
+        },
+        "033bd94b1168d7e4f0d644c3c95e35bf": {
+            "text": "TEST"
+        },
+        "3e6383fb189c6b126611e7611c6f6833": {
+            "text": "Die Gewinner wurden bereits ausgelost."
+        },
+        "7e5262d7d24635675cc7d2d34fab1e30": {
+            "text": "Das Gewinnspiel wurde abgebrochen."
+        },
+        "febf258de4152444c4968fbdcf1a83b6": {
+            "text": "Die Gewinner können erst nach dem Teilnahmeschluss ausgelost werden (%s)."
+        },
+        "4379e9d00754016bdc5fad7e58793719": {
+            "text": "Die Gewinner können erst nach dem Teilnahmeschluss ausgelost werden."
+        },
+        "5e6b03ae96c606a613da4c544426cb03": {
+            "text": "Es gibt keine Teilnehmer, die ausgelost werden können (bestätigt und mit richtiger Antwort)."
+        },
+        "9b101e97cf8e8b77bd09c06063b33d11": {
+            "text": "Das ist kein Gewinnspiel."
+        },
+        "4a3ac2ad566058daadf70672bff5783c": {
+            "text": "Diese Person ist kein Gewinner."
+        },
+        "1a81759353d36dbd31059fc261af0aa2": {
+            "text": "Herzlichen Glückwunsch!"
+        },
+        "8edcc7561c10078ef600996c78a22679": {
+            "text": "Danke fürs Mitmachen!"
+        },
+        "08ba566c51ce79f9e754de8f840c15cc": {
+            "text": "Gewinn bestätigen"
+        },
+        "5b782220b2a44f09cb5688098d528dcf": {
+            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und Telefonnummer angibst, damit wir dich kontaktieren bzw. dir den Preis zukommen lassen können:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
+        },
+        "e4791e83c5ee1ac4593489e274c298ae": {
+            "text": "Dieser Link ist ungültig."
+        },
+        "18adeb6e1d372007cfda54461a04414f": {
+            "text": "Leider, %s: Die Frist zur Bestätigung deines Gewinns ist abgelaufen, daher ging er an einen anderen Teilnehmer."
+        },
+        "832a8cfcf809e09cd1e03c996f02887d": {
+            "text": "%s, du hast deinen Gewinn bereits bestätigt. Du musst nichts weiter tun."
+        },
+        "56ad4b71ab1e4a9c80d0c43be55323a4": {
+            "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte gib bis %3$s deine Postanschrift und Telefonnummer an, damit wir dir deinen Gewinn zusenden können."
+        },
+        "5c8880d47c2b25d30226e9121bf8ff25": {
+            "text": "Du möchtest den Gewinn nicht? Dann verzichte hier darauf."
+        },
+        "d5736b5733cbc5a2e229a85ad31b24de": {
+            "text": "Ein Gewinner hat den Gewinn bestätigt"
+        },
+        "63150314294abed2f2ad8af7bca3e8ac": {
+            "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken. Markiere ihn danach auf der Verwaltungsseite als versendet."
+        },
+        "fbccf78deab053f26700c142f4592e63": {
+            "text": "Gewinn bestätigt"
+        },
+        "842c6183f528e1f514474033b351d7e7": {
+            "text": "Bitte bestätige deinen Gewinn"
+        },
+        "cc6d2e225a4ec11bcf5b5c504c448437": {
+            "text": "Hallo {name},\n\n{winner} hat den {place} Preis von „{title}“ nicht bis {deadline} bestätigt."
+        },
+        "a5f98b1c8a7932d76fe8495c55361842": {
+            "text": "Der Preis wurde neu ausgelost: Neuer Gewinner ist {newwinner}, er wurde per E-Mail informiert."
+        },
+        "d017b604250f3934ef8f3808c9233d89": {
+            "text": "Es ist niemand mehr zum Auslosen übrig, der Platz bleibt daher leer."
+        },
+        "da87b1cf13749c34a2ef2f25724b8568": {
+            "text": "Ein Gewinn wurde nicht rechtzeitig bestätigt"
+        },
+        "351c8c29ada2861c8a10e8c877eca896": {
+            "text": "Hier kannst du diesem Gewinnspiel eine eigene Gewinner-E-Mail geben, z. B. mit einem Sponsor, einer Abholung vor Ort oder Infos zur Übergabe der Preise. Lass die Felder leer, um den Text der Modulkonfiguration zu verwenden, der für alle Gewinnspiele gilt."
+        },
+        "ea296f808199eac2305309d110c1bd60": {
+            "text": "Hier kannst du diesem Gewinnspiel eine eigene E-Mail an die Teilnehmer geben, die nicht gewonnen haben, z. B. mit einem Hinweis auf das nächste Gewinnspiel. Lass die Felder leer, um den Text der Modulkonfiguration zu verwenden, der für alle Gewinnspiele gilt."
+        },
+        "2175d4e9f3959e5ae8a3c0fc84fbe05f": {
+            "text": "Platzhalter: %s"
+        },
+        "22ab553f7b278c3238888e3d43485c4f": {
+            "text": "Standardtext zum Bearbeiten einfügen"
+        },
+        "f127e8b50fc2e1e4d4f2f0734593372a": {
+            "text": "eigener Text"
+        },
+        "3eb5a267fb403a65af46f44308d65ada": {
+            "text": "Texte der E-Mails an Teilnehmer"
+        },
+        "1b1e8ea9b7cb92774527b0d7fa5d2a24": {
+            "text": "Lass ein Feld leer, um den Text des Moduls zu verwenden (hellgrau angezeigt). Die Gewinner-E-Mail und die „nicht gewonnen“-E-Mail lassen sich für ein einzelnes Gewinnspiel in dessen Seiteneditor ändern. Auf mehrsprachigen Seiten gibt es einen Tab pro Sprache; eine leere Sprache verwendet den Text der Standardsprache."
+        },
+        "40f0e70ff6682542de2d9e3b9d2dec4c": {
+            "text": "Text des Moduls zum Bearbeiten einfügen"
+        },
+        "dcd46de9a3b3accf80e479e41811bc9d": {
+            "text": "Veranstalter"
+        },
+        "0cff4ab14bc01ed60c4ef7540a84de4a": {
+            "text": "Veranstalter des Gewinnspiels „{title}“ ist {organizer}."
+        },
+        "40daa24c49cc302700ed94b05d6add34": {
+            "text": "Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Teilnehmen kann man von {start} bis {end}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungsmail bestätigt wurde."
+        },
+        "421fd57234ef5b10c2f9133a5fa61883": {
+            "text": "Die bei der Teilnahme gemachten Angaben (zum Beispiel Name, E-Mail-Adresse und Geburtsdatum) müssen der Wahrheit entsprechen. Der Veranstalter kann von Gewinnern einen Nachweis verlangen, zum Beispiel des Alters durch einen amtlichen Lichtbildausweis. Bei falschen Angaben ist die Teilnahme ungültig und ein Gewinn kann auch nachträglich aberkannt werden."
+        },
+        "57cf9e5a66b44478ab2e769e2c6cd5b9": {
+            "text": "Folgende Preise werden verlost:"
+        },
+        "4e75d2d6e0463468c4723f5b65a852dc": {
+            "text": "Eine Barauszahlung oder ein Umtausch der Preise ist nicht möglich."
+        },
+        "67d3a3b0c5281483d966f7ee3ac5ef55": {
+            "text": "Auslosung und Benachrichtigung"
+        },
+        "0a9f9eb5f4b0bbe163866d0af7f3a1a1": {
+            "text": "Nach dem Teilnahmeschluss werden die Gewinner unter allen bestätigten Teilnehmern zufällig ausgelost und per E-Mail benachrichtigt."
+        },
+        "8bb51f1180ebfdd50d284c73fe49d851": {
+            "text": "Gewinner können mit dem Link in der Gewinnermail auf ihren Gewinn verzichten; er geht dann an eine andere, zufällig ausgeloste Person. Vorname und Anfangsbuchstabe des Nachnamens der Gewinner werden auf der Seite des Gewinnspiels veröffentlicht. Mit der Teilnahme sind die Teilnehmer mit dieser Veröffentlichung einverstanden."
+        },
+        "ab85d9edc966536822a98a25f7d8640a": {
+            "text": "Rücktritt"
+        },
+        "079339aa384071b65bc785c4170ba184": {
+            "text": "Teilnehmer können ihre Teilnahme jederzeit mit dem Link in den E-Mails des Gewinnspiels zurückziehen. Ihre Daten werden dann sofort gelöscht."
+        },
+        "25218e43e67f1b1c1c833bc48c7ca7bb": {
+            "text": "Ausschluss"
+        },
+        "f3dff1c3296a24fe502e296068b4d497": {
+            "text": "Der Veranstalter kann Teilnehmer ausschließen, die gegen diese Bedingungen verstoßen oder unlautere Mittel einsetzen, zum Beispiel mit mehreren E-Mail-Adressen teilnehmen. In diesem Fall kann ein Gewinn auch nachträglich aberkannt werden."
+        },
+        "7e7397a7b79323762c61941fc0e6b5f9": {
+            "text": "Datenschutz"
+        },
+        "ddc02c1fc1fe699d7028da0a5c15f278": {
+            "text": "Die personenbezogenen Daten werden nur zur Durchführung des Gewinnspiels verwendet und nicht an Dritte weitergegeben, außer zur Zustellung eines Gewinns."
+        },
+        "bbaff12800505b22a853e8b7f4eb6a22": {
+            "text": "Kontakt"
+        },
+        "b3c8da44059c7e12fb0923b047bfe94d": {
+            "text": "Fragen zum Gewinnspiel: {contactemail}"
+        },
+        "4e00459afc8c5d8fddaa9697e77d2b0b": {
+            "text": "Teilnehmer müssen mindestens %d Jahre alt sein."
+        },
+        "e2419bdfd88fa37f5cc84a4f64ebb485": {
+            "text": "An der Auslosung nehmen nur Teilnehmer teil, die die Gewinnfrage richtig beantworten."
+        },
+        "1a7d90b8b6aa3f6b256c2e0bc3b50ea7": {
+            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und ihre Postanschrift angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
+        },
+        "b8613261a166a81fb9430cbf7ae2bcb6": {
+            "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht. Die Daten der Gewinner bleiben gespeichert, bis ihr Preis versendet wurde."
+        },
+        "4b3655539e4c4fb1e4c5c2c49e194c51": {
+            "text": "Die personenbezogenen Daten werden nach Abschluss des Gewinnspiels gelöscht."
+        },
+        "de0a466f38a9615a5e77bd3c4ab95d13": {
+            "text": "Teilnahme zurückziehen"
+        },
+        "b1629266c3a804301e1fedef8c1026ca": {
+            "text": "Auf den Gewinn verzichten"
+        },
+        "3d1f8c3c6b332aa4ac190fdff12e6c2b": {
+            "text": "Falls du nicht mehr teilnehmen möchtest, kannst du deine Teilnahme hier zurückziehen. Deine Daten werden dann gelöscht:\n\n{withdrawlink}"
+        },
+        "0209c96101fd0c851412b12a61849789": {
+            "text": "Falls du den Gewinn nicht möchtest, kannst du hier darauf verzichten. Er geht dann sofort an eine andere Person:\n\n{declinelink}"
+        },
+        "c7892ebbb139886662c6f2fc8c450710": {
+            "text": "Betreff"
+        },
+        "9dffbf69ffba8bc38bc4e01abf4b1675": {
+            "text": "Text"
+        },
+        "8527db885997a877628e72d6549eb520": {
+            "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Bitte überprüfe noch einmal deine Daten:\n\n{address}\n\nTelefon: {phone}"
+        },
+        "7a995a10986bb19a3f5bff6a92b856d6": {
+            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail: {contactemail}"
+        },
+        "1a1f52bee1b07a1096b9368040b659c3": {
+            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail."
+        },
+        "ba7cfbb0c5468074a6847b13edb27725": {
+            "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“. Die Gewinner wurden ausgelost, leider warst du diesmal nicht dabei.\n\nWir drücken dir beim nächsten Mal die Daumen!"
+        },
+        "154295f642661257a0b6bd8161a92334": {
+            "text": "Bestätigung der Teilnahme (Double-Opt-in)"
+        },
+        "ba5075589dd31d1ed4e7037e2d5bec98": {
+            "text": "Bitte bestätige deine Teilnahme an „{title}“"
+        },
+        "edb53893b3359ba20f186f54225c35d0": {
+            "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“.\n\nBitte bestätige deine E-Mail-Adresse mit einem Klick auf den folgenden Link. Nur bestätigte Teilnahmen kommen in die Auslosung:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast, ignoriere diese E-Mail einfach."
+        },
+        "35c101c2c8ae312c23777a0f09f49b63": {
+            "text": "Erinnerung an die Bestätigung"
+        },
+        "58d6b79384474e3180ecb09f04ca2042": {
+            "text": "Erinnerung: Bitte bestätige deine Teilnahme an „{title}“"
+        },
+        "d17d3e07a4562b8045a93f5787277012": {
+            "text": "Hallo {firstname},\n\ndu hast bei „{title}“ mitgemacht, deine E-Mail-Adresse aber noch nicht bestätigt. Nur bestätigte Teilnahmen kommen in die Verlosung.\n\nBitte bestätige deine Teilnahme mit folgendem Link:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast, ignoriere diese E-Mail einfach. Du bekommst keine weitere Erinnerung."
+        },
+        "f0b4199fc5d39d7da5d03bd0b14ade8f": {
+            "text": "Gewinnermail"
+        },
+        "74a71e064ccf0cf2df92bcc227044b39": {
+            "text": "Herzlichen Glückwunsch! Du hast bei „{title}“ gewonnen"
+        },
+        "a737db44a1c6ab46338755efaacd514a": {
+            "text": "Hallo {firstname},\n\nherzlichen Glückwunsch! Du hast bei „{title}“ den Preis für den {place} Platz gewonnen:\n\n{image}{prize}\n\nWir melden uns in Kürze wegen der Übergabe deines Preises."
+        },
+        "b3101fde7cce83a0c3062e7c918b3db5": {
+            "text": "Gewinner-E-Mail an Nachrücker"
+        },
+        "cd7859830a866edf843901b6cde101a2": {
+            "text": "Gute Nachricht: Du rückst bei „{title}“ als Gewinner nach"
+        },
+        "16b710da422fd66187304a17c3d366d6": {
+            "text": "Absatz nach der Anrede der Gewinner-E-Mail"
+        },
+        "92aace981abda62c43929003f7b5b321": {
+            "text": "Du hast vor Kurzem eine E-Mail bekommen, dass du leider nicht gewonnen hast. Ein Gewinner hat seinen Preis nicht angenommen, deshalb rückst du nach."
+        },
+        "fd8d00882f84160fd5c2f8102490a31d": {
+            "text": "E-Mail an die Teilnehmer, die nicht gewonnen haben"
+        },
+        "4edb089e76ddfc973bfea0cb18642c61": {
+            "text": "Die Gewinner von „{title}“ wurden ausgelost"
+        },
+        "1c9c3aa08724ccae115b3cef0036f2fa": {
+            "text": "Wer gewonnen hat, siehst du auf der Seite des Gewinnspiels: {winnerslink}"
+        },
+        "751129542ad52d314f5a6221daea63b5": {
+            "text": "Dein Gewinn bei „{title}“ ist bestätigt"
+        },
+        "455d43f55c74cf2a827ecae8b90070fb": {
+            "text": "Erinnerungen an die Bestätigung des Gewinns"
+        },
+        "e105f263d2d4ff6c07b0bd735549da78": {
+            "text": "Betreff der ersten Erinnerung"
+        },
+        "14fd20d98b8890c8d62d569108a31a94": {
+            "text": "Erinnerung: Bitte bestätige deinen Gewinn bei „{title}“"
+        },
+        "b1f1fa9540719fb0c66b9007469cdcd2": {
+            "text": "Betreff der letzten Erinnerung"
+        },
+        "4f1309a5f341bf1cbcc8bd7c0ee18022": {
+            "text": "Letzte Erinnerung: Bitte bestätige deinen Gewinn bei „{title}“"
+        },
+        "30280208383b6895323b6040b612c06d": {
+            "text": "Hallo {firstname},\n\ndu hast bei „{title}“ den {place} Preis gewonnen, ihn aber noch nicht bestätigt."
+        },
+        "722dca736d64109eb308e171321b6a0f": {
+            "text": "Abbruch des Gewinnspiels"
+        },
+        "31dfa3ef2f1d2ad30adc46c9a9676d29": {
+            "text": "Das Gewinnspiel „{title}“ wurde abgebrochen"
+        },
+        "aeca6d2315e2815485be5e4ae80a4e24": {
+            "text": "Hallo {firstname},\n\nleider mussten wir das Gewinnspiel „{title}“ abbrechen. Der Grund:\n\n{reason}\n\nDanke für dein Verständnis."
+        },
+        "664cde9c7488818b750eb0e39001cae2": {
+            "text": "Dieser Link ist ungültig, oder die Teilnahme wurde bereits zurückgezogen."
+        },
+        "a78a68ab3a980f809ed465310ac5beb7": {
+            "text": "%1$s, du hast bei „%3$s“ den %2$s Preis gewonnen. Wenn du auf den Gewinn verzichtest, geht er sofort an eine andere Person und deine Daten werden gelöscht."
+        },
+        "db47a3a6f67fb264b7a25f6dce9f295b": {
+            "text": "%1$s, möchtest du deine Teilnahme an „%2$s“ zurückziehen? Deine Daten werden dann gelöscht und du nimmst nicht mehr an der Verlosung teil."
+        },
+        "a4c244afccb7d89961915adbb080860e": {
+            "text": "Hallo {name},\n\n{winner} hat auf den {place} Preis von „{title}“ verzichtet. Die Daten dieser Person wurden gelöscht."
+        },
+        "bf07b2102be9802f15cd5395fb778b90": {
+            "text": "Der Preis wurde neu ausgelost: Neuer Gewinner ist {newwinner}. Die Gewinnermail wurde noch nicht verschickt."
+        },
+        "a165eb52b1ac440f8ea248c4442f22da": {
+            "text": "Ein Gewinner hat auf den Preis verzichtet"
+        },
+        "2e59b471c271a2392793b5ebf4346e03": {
+            "text": "Hallo {name},\n\ndie aktuellen Zahlen von „{title}“:\n\nTeilnehmer gesamt: {total}\nBestätigt: {confirmed}\nIn der Auslosung (bestätigt und richtige Antwort): {eligible}\n\nTeilnahmeschluss ist am {end}."
+        },
+        "26ddd46f3868b93e9a8665848fee6c8f": {
+            "text": "Bisher sind zu wenig Anmeldungen eingegangen: {eligible} Teilnehmer in der Verlosung für {places} Preis(e), es fehlen noch {missing}. Es wird empfohlen, Werbung für das Gewinnspiel zu machen, zum Beispiel in einem Newsletter oder in den sozialen Medien."
+        },
+        "5d9980741c6f37ec32b3a75486a95150": {
+            "text": "Aktueller Stand"
+        },
+        "9338ecc1a0cb3b522758a65c54f24b45": {
+            "text": "Die Gewinner wurden ausgelost"
+        },
+        "bd3893965edbd954e0d9db3bf6b75a5c": {
+            "text": "Hallo {name},\n\nbei „{title}“ wurden {count} Gewinner aus {participants} Teilnehmern ausgelost:\n\n{winners}"
+        },
+        "f32ed13916fd53641720655279f6a1b4": {
+            "text": "Hallo {name},\n\n{sent} Gewinner von „{title}“ wurden per E-Mail informiert:\n\n{winners}"
+        },
+        "62458738f85547502a8f52f82988524e": {
+            "text": "{failed} E-Mail(s) konnten nicht verschickt werden. Bitte prüfe das Log „frontendprizedraw“:\n\n{failedwinners}"
+        },
+        "8a13b188875bc05ff2ef63f1f3cfb20b": {
+            "text": "Die Gewinner wurden informiert"
+        },
+        "931eec31deebe693d9b83af61e74da71": {
+            "text": "Die Gewinner konnten nicht automatisch ausgelost werden"
+        },
+        "ea2de99a4ce66db5b0226f4392e17265": {
+            "text": "Die Gewinner von „{title}“ konnten nicht automatisch ausgelost werden:\n\n{reasons}\n\nBitte prüfe das Gewinnspiel im Admin."
+        },
+        "003894146d1c0a60a7a3299ae2b2614b": {
+            "text": "Hallo {name},\n\ndie Teilnahme an „{title}“ ist am {end} zu Ende gegangen. Die Gewinner hätten automatisch ausgelost werden sollen, das ist aber noch nicht passiert. Wahrscheinlich läuft der Cronjob nicht oder die Auslosung ist blockiert.\n\n{eligible} Teilnehmer warten auf die Auslosung. Bitte prüfe das Gewinnspiel und lose die Gewinner falls nötig manuell aus.\n\nDu bekommst diese Erinnerung jeden Tag, bis die Gewinner ausgelost sind."
+        },
+        "2d66810360c10918ccb3f540410f51b8": {
+            "text": "Hallo {name},\n\ndie Teilnahme an „{title}“ ist am {end} zu Ende gegangen, die Gewinner wurden aber noch nicht ausgelost. {eligible} Teilnehmer warten auf die Auslosung.\n\nBitte lose die Gewinner aus.\n\nDu bekommst diese Erinnerung jeden Tag, bis die Gewinner ausgelost sind."
+        },
+        "48a67aff566c82d777026c5d8aa777a0": {
+            "text": "Erinnerung: Bitte die Gewinner auslosen"
+        },
+        "6371ec9c4b3bb31fded6e5f8f582bb12": {
+            "text": "Es können keine Gewinner ausgelost werden"
+        },
+        "4718249f22ef34b097ca5ca7744a9ec3": {
+            "text": "Hallo {name},\n\ndie Teilnahme an „{title}“ ist am {end} zu Ende gegangen. Niemand ist in der Verlosung (bestätigt und, falls es eine Gewinnfrage gibt, mit richtiger Antwort), daher können keine Gewinner ausgelost werden.\n\nDu bekommst für dieses Gewinnspiel keine weiteren Erinnerungen."
+        },
+        "b4db989843fda2b3e849d83154b42452": {
+            "text": "Personenbezogene Daten gelöscht"
+        },
+        "ca9d20fd5a2dbc75dedc975ea01fa782": {
+            "text": "Die personenbezogenen Daten von {count} Teilnehmer(n) von „{title}“ wurden automatisch gelöscht, {days} Tag(e) nach dem Teilnahmeschluss.\n\nNur die anonyme Statistik bleibt erhalten."
+        },
+        "43b64909848cbff93b0d4a53423169cb": {
+            "text": "Leider hat sich unser Sponsor kurzfristig zurückgezogen, daher stehen die Preise nicht mehr zur Verfügung."
+        },
+        "71653daaa99c116fe68575d7b9bf50da": {
+            "text": "Das tut uns sehr leid, {firstname}, und wir hoffen, dass du beim nächsten Mal wieder mitmachst!"
+        },
+        "caa24c489234a05339cf20d58c306676": {
+            "text": "An Teilnehmer und Gewinner"
+        },
+        "9ecfae70970ac9abb9c298a0dbd8c902": {
+            "text": "An die Verantwortlichen"
+        },
+        "4c356ea49f854884aafb3cfc0922b15e": {
+            "text": "Alle / keine auswählen"
+        },
+        "dcff91f57fb242cd0f4983f9d828f699": {
+            "text": "Bestätigung der E-Mail-Adresse"
+        },
+        "1dbf6f9c76f6b85f6c775eebf6c50df3": {
+            "text": "Gewinnermail an einen Nachrücker"
+        },
+        "36c3e92eb094495cef730fc64bf3188d": {
+            "text": "Erinnerung zur Bestätigung des Gewinns"
+        },
+        "d4fa070d9cde06354db651bc3184e6c3": {
+            "text": "Bestätigung nach der Gewinnbestätigung"
+        },
+        "c15f3577a33931b6e5ad482d7c1b7407": {
+            "text": "E-Mail an die übrigen Teilnehmer"
+        },
+        "5193e51045a0788116b6d5953d212047": {
+            "text": "Statistik-Mail"
+        },
+        "7153ff99a95be2e862ba4d499135e1b3": {
+            "text": "Erinnerung an die Auslosung"
+        },
+        "335136cae8c70d2b19ce59291eb459c8": {
+            "text": "Gewinner nicht ausgelost (an die Superuser)"
+        },
+        "149549e2df48a87b13795789d0627452": {
+            "text": "Automatische Auslosung fehlgeschlagen"
+        },
+        "2d1391452fbb6ffb866d560829d316d9": {
+            "text": "Gewinner automatisch ausgelost, weil niemand ausgelost hat"
+        },
+        "756810408459254b26758f11e8c2e4ad": {
+            "text": "Ausgeloste Gewinner"
+        },
+        "bf28b7d794223a5c1d7a86dc20a24eaf": {
+            "text": "Gewinner informiert"
+        },
+        "9b63f8177c7bedc8ea7914a18a29847a": {
+            "text": "Für die Testmails gibt es keine E-Mail-Adresse. Wähle einen Gewinnspiel-Verantwortlichen mit E-Mail-Adresse."
+        },
+        "2b95993380f8be6bd4bd46bf44f98db9": {
+            "text": "Max"
+        },
+        "ad695f53ae7569fb981fc95598e27e67": {
+            "text": "Mustermann"
+        },
+        "4ed09dde84fdb2c9c81d463a8cf5fc26": {
+            "text": "Hauptstraße 1"
+        },
+        "601f9226a92f0a314068aa4395f65528": {
+            "text": "Wien"
+        },
+        "9891739094756d2605946c867b32ad28": {
+            "text": "Österreich"
+        },
+        "61409aa1fd47d4a5332de23cbf59a36f": {
+            "text": "Max"
+        },
+        "7b9cf007806ed854cd12ab800c8a982b": {
+            "text": "Platz"
+        },
+        "f3c211a1ef557b0560501bc765c84fea": {
+            "text": "Preis"
+        },
+        "20db0bfeecd8fe60533206a2b5e9891a": {
+            "text": "Vorname"
+        },
+        "8d3f5eff9c40ee315d452392bed5309b": {
+            "text": "Nachname"
+        },
+        "ce8ae9da5b7cd6c3df2929543a9af92d": {
+            "text": "E-Mail"
+        },
+        "4965e9e891c3381d1ec7379f036131de": {
+            "text": "Geburtsdatum"
+        },
+        "3751695c17afed4055a7a5ad5d46f6f5": {
+            "text": "Antwort"
+        },
+        "62b7d642fe97288f4d0572a13eb02292": {
+            "text": "Benachrichtigt am"
+        },
+        "4d62b4da10ebdc5f72fe408418739161": {
+            "text": "Straße und Hausnummer"
+        },
+        "572ed696f21038e6cc6c86bb272a3222": {
+            "text": "PLZ"
+        },
+        "57d056ed0984166336b7879c2af3657f": {
+            "text": "Ort"
+        },
+        "59716c97497eb9694541f7c3d37b1a4d": {
+            "text": "Land"
+        },
+        "1f8261d17452a959e013666c5df45e07": {
+            "text": "Telefonnummer"
+        },
+        "1749bb873c22bc769cb2d4cd4f95426a": {
+            "text": "Preis versendet"
+        },
+        "62ae210cd560747d176066cbdd986666": {
+            "text": "Die personenbezogenen Daten können erst nach dem Teilnahmeschluss gelöscht werden."
+        },
+        "b8f244d1054aa0679c361c4acf70563a": {
+            "text": "Absender-E-Mail-Adresse"
+        },
+        "1c83b503b7214f23ebb156941523d9c2": {
+            "text": "Leer lassen, um die Admin-E-Mail-Adresse aus der Seitenkonfiguration zu verwenden."
+        },
+        "764fddd02246e8c8d5c90fc6a80a8d4f": {
+            "text": "Admin-E-Mail-Adresse der Seitenkonfiguration: %s"
+        },
+        "45b81efe4780edf7c4816de75a8d8b9f": {
+            "text": "Keine Admin-E-Mail-Adresse in der Seitenkonfiguration ($config->adminEmail): Es wird %s verwendet."
+        },
+        "90ed58883831551ef960da4f7cde1240": {
+            "text": "Absendername"
+        },
+        "352a4704286334426da3673ed21e7900": {
+            "text": "Leer lassen, um den Standardnamen zu verwenden."
+        },
+        "c67412735f89fd4efe9fcc0e7eba1ced": {
+            "text": "Standardname: %s"
+        },
+        "294d5f607c56b5e10ca1b8ba43818de4": {
+            "text": "Es gibt keinen Standardnamen: Die E-Mails werden nur mit der E-Mail-Adresse verschickt."
+        },
+        "5813facd9e2f521cd7a6d094ac0e7bde": {
+            "text": "E-Mail-Adresse für Rückläufer und Fragen"
+        },
+        "cdbaf505d1a9ae1dcb01eaf77cdd5cc5": {
+            "text": "Optional. Unzustellbare E-Mails kommen an diese Adresse zurück, und Antworten der Teilnehmer gehen an sie. In den E-Mail-Texten kann sie mit dem Platzhalter {contactemail} angezeigt werden."
+        },
+        "0763431ff945b35bce05a58644c2c690": {
+            "text": "Rückläufer: Unzustellbare E-Mails kommen beim normalen PHP-Mailversand an diese Adresse zurück; ein SMTP-Modul oder der Mailserver setzt die Rücklaufadresse eventuell selbst (Antworten gehen trotzdem an diese Adresse).\nVerwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im Spam."
+        },
+        "7820b60e98fdf229bbae3c9d6665092e": {
+            "text": "Hat ein Gewinnspiel keine Seite mit Teilnahmebedingungen, verlinkt die Checkbox im Formular auf diese Bedingungen, ausgefüllt mit den Werten des Gewinnspiels. Im Code: $prizeDraw->renderTerms($draw)."
+        },
+        "0ab984d91ab0a037bdf692bf0e73c349": {
+            "text": "Wichtig"
+        },
+        "3de97cd160f58b85348794264114abdf": {
+            "text": "Mustertext ohne Gewähr: Lass ihn rechtlich prüfen und passe ihn an, bevor du ihn verwendest."
+        },
+        "4693f0ce98dbd1280fd358287299e27c": {
+            "text": "Name und Anschrift des Veranstalters (Platzhalter {organizer}). Leer: der Absendername."
+        },
+        "02c747274e2a3eb012d848a3ec39db11": {
+            "text": "Eigene Teilnahmebedingungen"
+        },
+        "0c8c560b002dbfa42129ac3cdccfb3a4": {
+            "text": "Leer lassen, um den Mustertext unten zu verwenden (in der Sprache des Besuchers). Auf mehrsprachigen Websites gibt es einen Reiter pro Sprache; ist eine Sprache leer, gilt der Text der Standardsprache."
+        },
+        "f974f045a0093f1ca3306bcc4a355ee2": {
+            "text": "Platzhalter: {title}, {organizer}, {start}, {end}, {minage}, {claimdays}, {winners}, {contactemail}, {prizes} (Liste der Preise), {agerule}, {questionrule}, {claimrule}, {deletionrule} (Sätze, die weggelassen werden, wenn sie für das Gewinnspiel nicht zutreffen)."
+        },
+        "1ba249ca5931f3c85fe44d354c2f274d": {
+            "text": "Mustertext"
+        },
+        "4d76073aa42d7b43459f21185f80409b": {
+            "text": "Kopiere ihn in das Feld oben, wenn du ihn ändern möchtest."
+        },
+        "13a44cb3c08c1c40a3c5b62152538ee8": {
+            "text": "E-Mail-Template"
+        },
+        "0c6d816d18bd509e506a0fad416320ef": {
+            "text": "Template von FrontendForms, das für alle E-Mails der Gewinnspiele verwendet wird."
+        },
+        "5bfe6a369b802afdb9bb4909ac726c2d": {
+            "text": "Von FrontendForms übernehmen"
+        },
+        "845ca54808d02972431f193d31deeefa": {
+            "text": "Gewinnspiel auf einer Seite anzeigen"
+        },
+        "e305a9568b992d7d84861df9baffba2e": {
+            "text": "Füge das Feld %1$s zu den Templates der Seiten hinzu, die ein Gewinnspiel zeigen sollen (Setup > Templates). Redakteure wählen das Gewinnspiel dann auf der Seite aus. In der Template-Datei:"
+        },
+        "7a9641cf301842e1776abfeb65213ab9": {
+            "text": "Oder ohne Feld: Übergib die ID des Gewinnspiels."
+        },
+        "f82c5e000cc36a4753d548ec51184da3": {
+            "text": "Templates mit dem Feld:"
+        },
+        "3ebc00662a4f6af84cecb7c7eb0a6c37": {
+            "text": "Noch kein Template hat das Feld."
+        },
+        "76c1d3136c2ed45b14e8ce36042282b4": {
+            "text": "Rollen der Gewinnspiel-Verantwortlichen"
+        },
+        "6060c6016b689612cc771780dc5965fe": {
+            "text": "Benutzer mit einer dieser Rollen können als Verantwortliche eines Gewinnspiels ausgewählt werden. Nichts angehakt: jeder Benutzer mit einer anderen Rolle als guest."
+        },
+        "e027a9a1bc6644e13097c3e8549c8cb2": {
+            "text": "Eingeloggte Benutzer"
+        },
+        "3705423d553f51fc817400ecab64d608": {
+            "text": "Wähle die Felder des Benutzerkontos mit Vor- und Nachnamen: Bei eingeloggten Benutzern werden sie im Teilnahmeformular automatisch ausgefüllt. Die E-Mail-Adresse des Kontos wird immer verwendet."
+        },
+        "42e49558970f11e86c04d89c6d9edfc3": {
+            "text": "Feld mit dem Vornamen"
+        },
+        "b7495202067e02a2e73c850febaa77fa": {
+            "text": "Feld mit dem Nachnamen"
+        },
+        "6adf97f83acf6453d4a6a4b1070f3754": {
+            "text": "Keines"
+        },
+        "024204155b06d7250b8a703e4b4dfa86": {
+            "text": "Das Benutzer-Template hat noch keine Textfelder: Füge eines unter Setup > Templates > user hinzu."
+        },
+        "a656c90cb41fbadafa33a97f905fe493": {
+            "text": "Personenbezogene Daten automatisch löschen"
+        },
+        "e28bc47fc68a49d622dd61f97fab6f60": {
+            "text": "Anzahl der Tage nach dem Teilnahmeschluss, nach denen alle personenbezogenen Daten eines Gewinnspiels automatisch gelöscht werden (DSGVO). 0 = aus, die Daten werden nur über den Button gelöscht."
+        },
+        "10e4eb9a717a705bd398e06a630bdac9": {
+            "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinnermails verschickt, alle Gewinne bestätigt und alle bestätigten Preise als versendet markiert sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
+        },
+        "9f189da67bf1831dc8c2fcf1eade5fe3": {
+            "text": "Anzahl Stunden nach der Anmeldung, nach denen Teilnehmer, die den Bestätigungslink noch nicht angeklickt haben, eine Erinnerung mit einem neuen Link bekommen. Nur solange die Gewinner noch nicht ausgelost wurden. 0 = keine Erinnerung."
+        },
+        "4f61e8f8d314b242495eec3eaa831f2f": {
+            "text": "Anzahl der Stunden nach dem Ende der Teilnahme, nach denen die Gewinnspiel-Verantwortlichen per E-Mail ans Auslosen erinnert werden, falls das noch nicht passiert ist. Die Erinnerung wird alle 24 Stunden wiederholt, bis die Gewinner ausgelost sind. 0 = keine Erinnerung."
+        },
+        "72bcb26e89e0a9cb488c1ec3232c907a": {
+            "text": "Ohne Teilnehmer in der Verlosung bekommen die Verantwortlichen einmal eine E-Mail, dass keine Gewinner ausgelost werden können, und danach keine Erinnerungen mehr."
+        },
+        "71264f0c4cc5e59985a631ce7c03f469": {
+            "text": "Superuser informieren, wenn niemand auslost"
+        },
+        "062601475965a89febacff068a8c22a2": {
+            "text": "Anzahl der Tage nach dem Teilnahmeschluss, nach denen alle Superuser einmalig eine E-Mail bekommen, wenn die Gewinner immer noch nicht ausgelost wurden. 0 = keine E-Mail."
+        },
+        "52d8bb85b5e90c18675ec088c6e89ac3": {
+            "text": "Automatisch auslosen, wenn niemand auslost"
+        },
+        "5f81b193b6ade21ddb963b148873f494": {
+            "text": "Anzahl der Tage nach dem Teilnahmeschluss, nach denen das Modul die Gewinner selbst auslost und informiert, wenn das niemand getan hat – auch bei Gewinnspielen mit manueller Auslosung. 0 = nie."
+        },
+        "95fea5477de1e4ecc713b6886b4a89ec": {
+            "text": "Die Verantwortlichen und die Superuser bekommen eine E-Mail. Bei Gewinnspielen, die schon vor dieser Einstellung beendet waren, zählt die Frist ab ihrer Installation."
+        },
+        "4ee35fed5e2bdfcf9f06df5b40cf045e": {
+            "text": "Gewinnermails in Batches und Cronjob"
+        },
+        "31df341439ef52658abadeac3e476f3a": {
+            "text": "Sofort versenden bis"
+        },
+        "cd0a45912e2fec4dc11351872d6c556c": {
+            "text": "Bis zu dieser Anzahl an Gewinnern werden die E-Mails sofort verschickt, darüber in Batches."
+        },
+        "258be8b860a27c7c7d37b589541d0fe8": {
+            "text": "E-Mails pro Batch"
+        },
+        "7cf9f289a90523fd7690c7ef0fbc528a": {
+            "text": "Beachte die Limits deines Mailanbieters (oft 100 bis 500 E-Mails pro Stunde)."
+        },
+        "614ca3a114b9e77f0d1066f5f31a6a11": {
+            "text": "Pause zwischen zwei E-Mails (Millisekunden)"
+        },
+        "d16dd01adf735ed9b87eebff5fc39ce5": {
+            "text": "Intervall"
+        },
+        "6ea66939dfea82084ae0534b2a1f5856": {
+            "text": "jede Minute"
+        },
+        "2bc2c71b80c900d4b900686735e23c73": {
+            "text": "alle %d Minuten"
+        },
+        "6d859898b11eb9bc3a81d63696ab0e6a": {
+            "text": "Schlüssel der Webcron-URL"
+        },
+        "6bfc1d0fa916357cc9ba41d09cbfd64b": {
+            "text": "Geheimer Teil der Webcron-URL. Leeren und speichern, um einen neuen Schlüssel zu erzeugen."
+        },
+        "567e43e09d09cb6234ac4696bc6f819c": {
+            "text": "Cronjob aktiv, letzter Lauf: %s"
+        },
+        "35e710b1b8b3eee6c2afff304dc3168b": {
+            "text": "Der Cronjob ist seit %s nicht mehr gelaufen: LazyCron übernimmt (bei Seitenaufrufen)."
+        },
+        "bd6d9d94718b5250e8682871acd6a860": {
+            "text": "Noch kein Cronjob eingerichtet: LazyCron übernimmt (bei Seitenaufrufen)."
+        },
+        "ae175ea7bb9516d66bbd697e498d5396": {
+            "text": "Cronjob"
+        },
+        "b8b474f1437758ca985ff1d3bde23ae1": {
+            "text": "Empfohlen: ein Cronjob auf dem Server, der jede Minute läuft:"
+        },
+        "739bd9dede26238ea06a26893029cd77": {
+            "text": "Ohne Cronjobs auf dem Server: Ein Webcron-Dienst (z. B. cron-job.org) ruft diese URL jede Minute auf:"
+        },
+        "30518b33f86a4ce6a5b095d566ceab25": {
+            "text": "Solange kein Cronjob läuft (oder wenn er ausfällt), übernimmt LazyCron automatisch bei Seitenaufrufen."
+        },
+        "b5a7adde1af5c87d7fd797b6245c2a39": {
+            "text": "Beschreibung"
+        },
+        "5ccb360ef192c5d26eb6fea062b3d4e5": {
+            "text": "Optionaler Text, der über dem Teilnahmeformular angezeigt wird."
+        },
+        "428ae0d0e43c2bbe7cfe2ad387b8a1c0": {
+            "text": "Teilnahmebeginn"
+        },
+        "fc92f05f236350f44ec41b6ef172117c": {
+            "text": "Teilnahmeschluss"
+        },
+        "4c7cbed75dda6cefb5b17d9d1bae4a63": {
+            "text": "Automatisch auslosen"
+        },
+        "1edac7ba2a84c83b6cd9bae94b302d4f": {
+            "text": "Die Gewinner werden nach dem Teilnahmeschluss automatisch ausgelost und per E-Mail informiert."
+        },
+        "8cd725c773c7b5c6fc7caed8387c1809": {
+            "text": "Wenn du das ausschaltest, lost du die Gewinner selbst unter Setup > Gewinnspiele aus."
+        },
+        "4d9aab0c68f4eb3a644116d89c8d7ba2": {
+            "text": "Gewinnspiel-Verantwortliche"
+        },
+        "e1c5b5292054e2e06a803f47c7d15838": {
+            "text": "Bekommen alle Benachrichtigungen zu diesem Gewinnspiel per E-Mail, jede/r eine eigene: die Statistik-Mail mit den Teilnehmerzahlen und eine Nachricht, wenn die Gewinner ausgelost und informiert wurden."
+        },
+        "201fe92ad3597c38055812ee11295e6b": {
+            "text": "Welche Rollen Verantwortliche haben dürfen, wird in der Modulkonfiguration festgelegt."
+        },
+        "cd53bd7c74a7923fab4b27a9cd87f75a": {
+            "text": "Keine Statistik-E-Mail"
+        },
+        "bb8253609f909c3a4704ed3f0b0f9315": {
+            "text": "Die Verantwortlichen bekommen keine E-Mail mit den aktuellen Zahlen dieses Gewinnspiels."
+        },
+        "a12891462cf8b578f7758db97d20a0fb": {
+            "text": "Alle anderen Benachrichtigungen (Gewinner ausgelost, Erinnerungen, …) werden weiterhin verschickt."
+        },
+        "79810a68247c9859c6c110aa9edbfe5e": {
+            "text": "Statistik-Mail an die Verantwortlichen"
+        },
+        "198735d72e368c4cd6301f5c8ba9e542": {
+            "text": "An welchen Wochentagen die Gewinnspiel-Verantwortlichen eine E-Mail mit den aktuellen Zahlen bekommen. Alle Tage angekreuzt = täglich."
+        },
+        "2e199c5c39bf722f94663e5a66530ff8": {
+            "text": "Wird nur verschickt, solange das Anmeldeformular angezeigt wird (vom Start bis zum Ende der Teilnahme). Nichts angekreuzt: freitags."
+        },
+        "285df194603919736aa26bfa25e42a10": {
+            "text": "Ein Eintrag pro Preis. Wird derselbe Preis für mehrere Plätze vergeben, den ersten und den letzten Platz eingeben (z. B. 4 bis 10)."
+        },
+        "2c6721b7cf87940912c0d0ab75ac03a6": {
+            "text": "Die Plätze müssen bei 1 beginnen, ohne Lücken. Die Anzahl der Gewinner ergibt sich aus der Anzahl der Plätze."
+        },
+        "11d4c1a236cc45a5e5e3c75dea8f4c9c": {
+            "text": "Preis hinzufügen"
+        },
+        "cf64c08eba74dcf03b8d6e5f8f264056": {
+            "text": "Mindestalter"
+        },
+        "152735e56c1aa55fdf18bdec4aea40fe": {
+            "text": "Teilnehmer müssen ihr Geburtsdatum angeben. Leer lassen oder 0 für keine Altersprüfung."
+        },
+        "324aadce6ecff66feffe101cc861fbdf": {
+            "text": "Empfohlen: leer lassen. Die Teilnehmer sehen dann die Teilnahmebedingungen aus der Modulkonfiguration (Mustertext, ausgefüllt mit den Werten dieses Gewinnspiels) direkt in einem Modalfenster, ohne das Formular zu verlassen. Wähle nur dann eine Seite, wenn du die Teilnahmebedingungen unbedingt auf einer eigenen Seite brauchst: Der Link im Formular führt dann auf diese Seite."
+        },
+        "ee2b7056df28703e76b3b7e974495a4f": {
+            "text": "Gewinnfrage"
+        },
+        "291d6e6a8515131a454ffd9daba92bf2": {
+            "text": "Optionale Frage, die Teilnehmer beantworten müssen. Nur richtige Antworten kommen in die Auslosung."
+        },
+        "e1bf8f7f9edf5e220a4cd823670560ea": {
+            "text": "Freitext-Antwort"
+        },
+        "0cba99eab035ea10a1e47a1983a9e7a3": {
+            "text": "Teilnehmer tippen die Antwort ein, statt sie auszuwählen."
+        },
+        "5acda56f3fd628c30ed602313ce9ad45": {
+            "text": "Antwortmöglichkeiten"
+        },
+        "ef4b7c6ac6c398d034cbd55c9d0f42ac": {
+            "text": "Eine Antwort pro Zeile. Die richtige Antwort mit einem \\* am Anfang markieren, z. B. „\\*Wien“."
+        },
+        "491a11f9f1e8c8585bdbe059143dd2b8": {
+            "text": "Mehrsprachige Seiten: in jeder Sprache dieselben Antworten in derselben Reihenfolge (die Antworten werden gemeinsam gezählt)."
+        },
+        "b628c57ad63a3fed8ddc44e26903c083": {
+            "text": "Richtige Antwort(en)"
+        },
+        "1b37b1e9a2086e42229771f3ab996a05": {
+            "text": "Mehrere richtige Antworten mit | trennen, z. B. „Wien|Vienna“. Groß-/Kleinschreibung und Leerzeichen spielen keine Rolle."
+        },
+        "b8d3c1060e05709f9586de599b921a7f": {
+            "text": "Gewinnermail: Betreff"
+        },
+        "b49199a58dc14e90dd53955924d6e45e": {
+            "text": "Leer lassen, um den Text aus der Modulkonfiguration zu verwenden (Texte der E-Mails an Teilnehmer)."
+        },
+        "d805b9e76ceda16f7e0858bde4c8a920": {
+            "text": "Gewinnermail: Text"
+        },
+        "6562413bb603d65146642e12b79f9c8c": {
+            "text": "Platzhalter: {firstname}, {lastname}, {title}, {place}, {prize}, {image} (Bild des Preises, nur in der HTML-Version), {claimlink} (Link zur Bestätigung des Gewinns), {claimdeadline}, {declinelink} (Link zum Verzichten), {contactemail}. Ohne {claimlink} und {declinelink} werden deren Texte am Ende angefügt."
+        },
+        "4dec005204b45dd9d4571f90c1dfaef7": {
+            "text": "Tage zur Bestätigung des Gewinns"
+        },
+        "ac1ed01f79895be21a781de1ba333065": {
+            "text": "Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinnermail und geben Postanschrift und Telefonnummer an. Du bekommst die Daten per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung."
+        },
+        "37fdba0a441f1e8af9e5794dee891de5": {
+            "text": "Erinnerungen: 7 Tage nach der Gewinnermail und 2 Tage vor Ablauf der Frist. Nenne die Frist in den Teilnahmebedingungen."
+        },
+        "a545dd0d01b61d662c0874d8a42d8580": {
+            "text": "Die anderen Teilnehmer informieren"
+        },
+        "41a81f1d85a2c0ede8eefa876963a753": {
+            "text": "Alle bestätigten Teilnehmer, die nicht gewonnen haben, bekommen eine E-Mail, wenn die Gewinner informiert werden."
+        },
+        "1e3fef8aee863b1c8f7d6f49f12024d5": {
+            "text": "Die E-Mails werden vom Cron-Job in Batches verschickt, nach den Gewinnermails."
+        },
+        "23791457cb6f2881cbbd8eac9ef71b42": {
+            "text": "E-Mail an die anderen Teilnehmer: Betreff"
+        },
+        "7cd55ac63b09d3fd839f145cdbbf4a68": {
+            "text": "E-Mail an die anderen Teilnehmer: Text"
+        },
+        "d35f7a77e12ff1c055262fbadf3c8931": {
+            "text": "Platzhalter: {firstname}, {lastname}, {title}, {winnerslink} (Link zur Seite mit den Gewinnern), {withdrawlink} (Link zum Zurückziehen der Teilnahme), {contactemail}. Ohne {withdrawlink} wird der Text zum Zurückziehen am Ende angefügt."
+        },
+        "3e867fac9db735cbc8c0103e05e7a1b0": {
+            "text": "Ausgelost am"
+        },
+        "a56106d3a0acb21323d141432543e9f1": {
+            "text": "Anzahl bestätigter Teilnehmer bei der Auslosung"
+        },
+        "dd892353687a251929bf4ba11f2f3806": {
+            "text": "Personenbezogene Daten gelöscht am"
+        },
+        "ba594134505341e4009fbab75bf67d23": {
+            "text": "Abgebrochen am"
+        },
+        "b2432b79c634d2f10553fd208b6beeca": {
+            "text": "Begründung für den Abbruch"
+        },
+        "1358c4145021206c9e56bb06d6749728": {
+            "text": "Wird an alle bestätigten Teilnehmer geschickt und auf der Seite des Gewinnspiels statt des Formulars angezeigt. Platzhalter: {firstname}, {lastname}"
+        },
+        "d4cc053b25bb081a604b0d029b96df76": {
+            "text": "Platz dieses Preises, z. B. 1 für den 1. Preis."
+        },
+        "09df9fe8b31f60e27cccd19266faf051": {
+            "text": "Bis Platz"
+        },
+        "56e0b35075ed17deb98749f0a5ceeeb7": {
+            "text": "Nur wenn derselbe Preis für mehrere Plätze vergeben wird, z. B. 10 für die Plätze 4 bis 10. Für einen einzelnen Platz leer lassen."
+        },
+        "be53a0541a6d36f6ecb879fa2c584b08": {
+            "text": "Bild"
+        },
+        "1aa3f6b7e649e36cba8e9e0c33762909": {
+            "text": "Beschreibung des Preises. Links und Formatierungen sind erlaubt."
+        }
+    }
+}

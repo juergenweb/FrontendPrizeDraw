@@ -1,0 +1,839 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FrontendPrizeDraw;
+
+/*
+ * Database access for the participants of all prize draws.
+ * Participants are stored in a custom table (not as pages), so they can be
+ * queried fast and removed completely (GDPR) with a single statement.
+ *
+ * File name: ParticipantRepository.php
+ */
+
+use PDO;
+use ProcessWire\Wire;
+
+class ParticipantRepository extends Wire
+{
+    public const TABLE = 'frontend_prizedraw_participants';
+    public const STATS_TABLE = 'frontend_prizedraw_statistics'; // anonymous statistics kept after the deletion of the participants
+
+    public const STATUS_PENDING = 0; // registered, but email address not confirmed yet (double opt-in)
+    public const STATUS_CONFIRMED = 1; // email address confirmed -> takes part in the draw
+
+    /**
+     * Create the participants table (called on module install)
+     * @return void
+     */
+    public function createTable(): void
+    {
+        $config = $this->wire('config');
+        $engine = $config->dbEngine ?: 'InnoDB';
+        $charset = $config->dbCharset ?: 'utf8mb4';
+        $table = self::TABLE;
+
+        $sql = "CREATE TABLE IF NOT EXISTS `$table` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `draw_id` INT UNSIGNED NOT NULL,
+            `email` VARCHAR(250) NOT NULL,
+            `firstname` VARCHAR(128) NOT NULL DEFAULT '',
+            `lastname` VARCHAR(128) NOT NULL DEFAULT '',
+            `birthdate` DATE NULL DEFAULT NULL,
+            `answer` VARCHAR(255) NULL DEFAULT NULL,
+            `answer_correct` TINYINT UNSIGNED NULL DEFAULT NULL,
+            `status` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `token` CHAR(64) NULL DEFAULT NULL,
+            `is_winner` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `place` INT UNSIGNED NULL DEFAULT NULL,
+            `excluded` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `drawn_at` DATETIME NULL DEFAULT NULL,
+            `notified_at` DATETIME NULL DEFAULT NULL,
+            `queued_at` DATETIME NULL DEFAULT NULL,
+            `mail_attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `mail_failed` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `consolation_queued_at` DATETIME NULL DEFAULT NULL,
+            `consolation_sent_at` DATETIME NULL DEFAULT NULL,
+            `page_id` INT UNSIGNED NULL DEFAULT NULL,
+            `language_id` INT UNSIGNED NULL DEFAULT NULL,
+            `reminder_token` CHAR(64) NULL DEFAULT NULL,
+            `reminded_at` DATETIME NULL DEFAULT NULL,
+            `claim_deadline` DATETIME NULL DEFAULT NULL,
+            `claim_reminded` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `claimed_at` DATETIME NULL DEFAULT NULL,
+            `street` VARCHAR(250) NULL DEFAULT NULL,
+            `zip` VARCHAR(20) NULL DEFAULT NULL,
+            `city` VARCHAR(128) NULL DEFAULT NULL,
+            `country` VARCHAR(128) NULL DEFAULT NULL,
+            `phone` VARCHAR(64) NULL DEFAULT NULL,
+            `shipped_at` DATETIME NULL DEFAULT NULL,
+            `forfeited_at` DATETIME NULL DEFAULT NULL,
+            `created` DATETIME NOT NULL,
+            `confirmed_at` DATETIME NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `draw_email` (`draw_id`, `email`),
+            UNIQUE KEY `token` (`token`),
+            KEY `draw_status` (`draw_id`, `status`),
+            KEY `draw_winner` (`draw_id`, `is_winner`),
+            KEY `queued` (`queued_at`),
+            KEY `consolation_queued` (`consolation_queued_at`),
+            KEY `reminder_token` (`reminder_token`)
+        ) ENGINE=$engine DEFAULT CHARSET=$charset";
+
+        $this->wire('database')->exec($sql);
+        $this->addMissingColumns();
+        $this->wire('database')->exec('CREATE TABLE IF NOT EXISTS `' . self::STATS_TABLE . '` (
+            `draw_id` INT UNSIGNED NOT NULL,
+            `data` MEDIUMTEXT NOT NULL,
+            `created` DATETIME NOT NULL,
+            PRIMARY KEY (`draw_id`)
+        ) ENGINE=' . $engine . ' DEFAULT CHARSET=' . $charset);
+    }
+
+    /**
+     * Columns added in later versions (tables created by older versions get them on upgrade)
+     * @return array column name => definition
+     */
+    protected function laterColumns(): array
+    {
+        return [
+            'answer' => "VARCHAR(255) NULL DEFAULT NULL AFTER `birthdate`",
+            'answer_correct' => "TINYINT UNSIGNED NULL DEFAULT NULL AFTER `answer`",
+            'place' => "INT UNSIGNED NULL DEFAULT NULL AFTER `is_winner`",
+            'excluded' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `place`",
+            'drawn_at' => "DATETIME NULL DEFAULT NULL AFTER `excluded`",
+            'queued_at' => "DATETIME NULL DEFAULT NULL AFTER `notified_at`",
+            'mail_attempts' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `queued_at`",
+            'mail_failed' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `mail_attempts`",
+            'consolation_queued_at' => "DATETIME NULL DEFAULT NULL AFTER `mail_failed`",
+            'consolation_sent_at' => "DATETIME NULL DEFAULT NULL AFTER `consolation_queued_at`",
+            'page_id' => "INT UNSIGNED NULL DEFAULT NULL AFTER `consolation_sent_at`",
+            'reminder_token' => "CHAR(64) NULL DEFAULT NULL AFTER `page_id`, ADD KEY `reminder_token` (`reminder_token`)",
+            'reminded_at' => "DATETIME NULL DEFAULT NULL AFTER `reminder_token`",
+            // confirmation of the prize by the winner: deadline, reminders, postal address, shipping
+            'claim_deadline' => "DATETIME NULL DEFAULT NULL AFTER `reminded_at`",
+            'claim_reminded' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `claim_deadline`",
+            'claimed_at' => "DATETIME NULL DEFAULT NULL AFTER `claim_reminded`",
+            'street' => "VARCHAR(250) NULL DEFAULT NULL AFTER `claimed_at`",
+            'zip' => "VARCHAR(20) NULL DEFAULT NULL AFTER `street`",
+            'city' => "VARCHAR(128) NULL DEFAULT NULL AFTER `zip`",
+            'country' => "VARCHAR(128) NULL DEFAULT NULL AFTER `city`",
+            'phone' => "VARCHAR(64) NULL DEFAULT NULL AFTER `country`",
+            'shipped_at' => "DATETIME NULL DEFAULT NULL AFTER `phone`",
+            'forfeited_at' => "DATETIME NULL DEFAULT NULL AFTER `shipped_at`",
+            // language of the participant at the registration: every email goes out in this language
+            'language_id' => "INT UNSIGNED NULL DEFAULT NULL AFTER `page_id`",
+        ];
+    }
+
+    /**
+     * Add the columns of newer versions to an existing table
+     * @return void
+     */
+    public function addMissingColumns(): void
+    {
+        $database = $this->wire('database');
+        $existing = $database->query('SHOW COLUMNS FROM `' . self::TABLE . '`')->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($this->laterColumns() as $name => $definition) {
+            if (!in_array($name, $existing, true)) {
+                $database->exec('ALTER TABLE `' . self::TABLE . "` ADD `$name` $definition");
+            }
+        }
+    }
+
+    /**
+     * Add a new (not yet confirmed) participant
+     * @param int $drawId
+     * @param array $data keys: email, firstname, lastname, birthdate (YYYY-MM-DD or null), answer, answer_correct (bool|null), token (hash), page_id (page with the form),
+     *     language_id (language of the participant, 0 = default)
+     * @param int|null $now timestamp
+     * @return int id of the new row
+     */
+    public function add(int $drawId, array $data, ?int $now = null): int
+    {
+        $sql = 'INSERT INTO `' . self::TABLE . '`
+            (`draw_id`, `email`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `status`, `token`, `page_id`, `language_id`, `created`)
+            VALUES (:draw, :email, :firstname, :lastname, :birthdate, :answer, :correct, :status, :token, :page, :language, :created)';
+        $correct = $data['answer_correct'] ?? null;
+        $query = $this->wire('database')->prepare($sql);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':email', mb_strtolower(trim((string)$data['email'])));
+        $query->bindValue(':firstname', trim((string)($data['firstname'] ?? '')));
+        $query->bindValue(':lastname', trim((string)($data['lastname'] ?? '')));
+        $query->bindValue(':birthdate', ($data['birthdate'] ?? '') !== '' ? $data['birthdate'] : null);
+        $query->bindValue(':answer', ($data['answer'] ?? '') !== '' ? mb_substr((string)$data['answer'], 0, 255) : null);
+        $query->bindValue(':correct', $correct === null ? null : (int)(bool)$correct, $correct === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
+        $query->bindValue(':token', $data['token'] ?? null);
+        $page = (int)($data['page_id'] ?? 0);
+        $query->bindValue(':page', $page ?: null, $page ? PDO::PARAM_INT : PDO::PARAM_NULL);
+        $language = (int)($data['language_id'] ?? 0);
+        $query->bindValue(':language', $language ?: null, $language ? PDO::PARAM_INT : PDO::PARAM_NULL);
+        $query->bindValue(':created', date('Y-m-d H:i:s', $now ?? time()));
+        $query->execute();
+        return (int)$this->wire('database')->lastInsertId();
+    }
+
+    /**
+     * Confirm a participation with the token from the confirmation link.
+     * The token confirms only once; its hash is kept so that a second click can be recognized (confirmedByToken()).
+     * @param int $drawId
+     * @param string $tokenHash hash of the token (Rules::hashToken)
+     * @param int|null $now
+     * @return array|null the confirmed participant, null if the token is unknown or already used
+     */
+    public function confirm(int $drawId, string $tokenHash, ?int $now = null): ?array
+    {
+        $database = $this->wire('database');
+        $query = $database->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND (`token` = :token OR `reminder_token` = :token2) AND `status` = :status LIMIT 1');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':token', $tokenHash);
+        $query->bindValue(':token2', $tokenHash);
+        $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return null;
+        }
+        $update = $database->prepare('UPDATE `' . self::TABLE . '` SET `status` = :status, `confirmed_at` = :confirmed WHERE `id` = :id');
+        $update->bindValue(':status', self::STATUS_CONFIRMED, PDO::PARAM_INT);
+        $update->bindValue(':confirmed', date('Y-m-d H:i:s', $now ?? time()));
+        $update->bindValue(':id', (int)$row['id'], PDO::PARAM_INT);
+        $update->execute();
+        $row['status'] = self::STATUS_CONFIRMED;
+        return $row;
+    }
+
+    /**
+     * The participant whose participation was already confirmed with this token (second click on the link)
+     * @param int $drawId
+     * @param string $tokenHash hash of the token (Rules::hashToken)
+     * @return array|null null if the token is unknown or not confirmed yet
+     */
+    public function confirmedByToken(int $drawId, string $tokenHash): ?array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND (`token` = :token OR `reminder_token` = :token2) AND `status` <> :status LIMIT 1');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':token', $tokenHash);
+        $query->bindValue(':token2', $tokenHash);
+        $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
+     * Unconfirmed participants who registered at least $after seconds ago and got no reminder yet
+     * @param int[] $drawIds only these draws (running, not drawn yet)
+     * @param int $limit
+     * @param int|null $now
+     * @param int $after seconds after the registration
+     * @return array rows, oldest first
+     */
+    public function dueReminders(array $drawIds, int $limit, ?int $now = null, int $after = 86400): array
+    {
+        $drawIds = array_values(array_filter(array_map('intval', $drawIds)));
+        if (!$drawIds || $limit < 1) {
+            return [];
+        }
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '`
+            WHERE `draw_id` IN (' . implode(',', $drawIds) . ') AND `status` = :status AND `reminded_at` IS NULL AND `created` <= :before
+            ORDER BY `created`, `id` LIMIT ' . $limit);
+        $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
+        $query->bindValue(':before', date('Y-m-d H:i:s', ($now ?? time()) - $after));
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Remember the reminder: only one per participant; its link has a new token, the first link stays valid
+     * @param int $participantId
+     * @param string $tokenHash hash of the token in the reminder link
+     * @param int|null $now
+     * @return void
+     */
+    public function markReminded(int $participantId, string $tokenHash, ?int $now = null): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `reminded_at` = :now, `reminder_token` = :token WHERE `id` = :id');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':token', $tokenHash);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
+     * IDs of the pages on which the participants of a draw registered (the pages that show the draw), most used first
+     * @param int $drawId
+     * @return int[]
+     */
+    public function pageIds(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT `page_id`, COUNT(*) AS `n` FROM `' . self::TABLE . '`
+            WHERE `draw_id` = :draw AND `page_id` IS NOT NULL GROUP BY `page_id` ORDER BY `n` DESC, `page_id`');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * The columns of the participants that the statistics need (no names, no email addresses)
+     * @param int $drawId
+     * @return array
+     */
+    public function statisticRows(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT `created`, `confirmed_at`, `reminded_at`, `status`, `answer`, `answer_correct`, `page_id`
+            FROM `' . self::TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Store the anonymous statistics of a draw (snapshot before the deletion of the participants)
+     * @param int $drawId
+     * @param array $statistics Statistics::aggregate()
+     * @param int|null $now
+     * @return void
+     */
+    public function saveStatistics(int $drawId, array $statistics, ?int $now = null): void
+    {
+        $database = $this->wire('database');
+        $database->prepare('DELETE FROM `' . self::STATS_TABLE . '` WHERE `draw_id` = :draw')->execute([':draw' => $drawId]);
+        $query = $database->prepare('INSERT INTO `' . self::STATS_TABLE . '` (`draw_id`, `data`, `created`) VALUES (:draw, :data, :created)');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':data', json_encode($statistics, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        $query->bindValue(':created', date('Y-m-d H:i:s', $now ?? time()));
+        $query->execute();
+    }
+
+    /**
+     * The stored statistics of a draw
+     * @param int $drawId
+     * @return array|null null if there is no snapshot
+     */
+    public function loadStatistics(int $drawId): ?array
+    {
+        $query = $this->wire('database')->prepare('SELECT `data` FROM `' . self::STATS_TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $data = $query->fetchColumn();
+        $statistics = is_string($data) ? json_decode($data, true) : null;
+        return is_array($statistics) ? $statistics : null;
+    }
+
+    /**
+     * Remove the stored statistics (the draw page was deleted)
+     * @param int $drawId
+     * @return void
+     */
+    public function deleteStatistics(int $drawId): void
+    {
+        $this->wire('database')->prepare('DELETE FROM `' . self::STATS_TABLE . '` WHERE `draw_id` = :draw')->execute([':draw' => $drawId]);
+    }
+
+    /**
+     * Drop the participants table (called on module uninstall)
+     * @return void
+     */
+    public function dropTable(): void
+    {
+        $this->wire('database')->exec('DROP TABLE IF EXISTS `' . self::TABLE . '`');
+        $this->wire('database')->exec('DROP TABLE IF EXISTS `' . self::STATS_TABLE . '`');
+    }
+
+    /**
+     * Number of participants of a draw, optionally filtered by status
+     * @param int $drawId
+     * @param int|null $status
+     * @return int
+     */
+    public function countByDraw(int $drawId, ?int $status = null): int
+    {
+        $sql = 'SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `draw_id` = :draw';
+        if ($status !== null) {
+            $sql .= ' AND `status` = :status';
+        }
+        $query = $this->wire('database')->prepare($sql);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        if ($status !== null) {
+            $query->bindValue(':status', $status, PDO::PARAM_INT);
+        }
+        $query->execute();
+        return (int)$query->fetchColumn();
+    }
+
+    /**
+     * Statistics for all draws in one query
+     * "eligible" = confirmed and the prize question answered correctly (or no question)
+     * @return array [drawId => ['total' => int, 'confirmed' => int, 'eligible' => int, 'winners' => int]]
+     */
+    public function statsForAllDraws(): array
+    {
+        $sql = 'SELECT `draw_id`, COUNT(*) AS total,
+                SUM(`status` = ' . self::STATUS_CONFIRMED . ') AS confirmed,
+                SUM(`status` = ' . self::STATUS_CONFIRMED . ' AND (`answer_correct` IS NULL OR `answer_correct` = 1)) AS eligible,
+                SUM(`is_winner` = 1) AS winners
+                FROM `' . self::TABLE . '` GROUP BY `draw_id`';
+        $stats = [];
+        foreach ($this->wire('database')->query($sql)->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $stats[(int)$row['draw_id']] = [
+                'total' => (int)$row['total'],
+                'confirmed' => (int)$row['confirmed'],
+                'eligible' => (int)$row['eligible'],
+                'winners' => (int)$row['winners'],
+            ];
+        }
+        return $stats;
+    }
+
+    /**
+     * Check if an email address already takes part in a draw
+     * @param int $drawId
+     * @param string $email
+     * @return bool
+     */
+    public function emailExists(int $drawId, string $email): bool
+    {
+        $query = $this->wire('database')->prepare('SELECT 1 FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `email` = :email LIMIT 1');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':email', mb_strtolower(trim($email)));
+        $query->execute();
+        return (bool)$query->fetchColumn();
+    }
+
+    /**
+     * Delete all participants of a draw (GDPR)
+     * @param int $drawId
+     * @return int number of deleted rows
+     */
+    public function deleteByDraw(int $drawId): int
+    {
+        $query = $this->wire('database')->prepare('DELETE FROM `' . self::TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount();
+    }
+
+    /**
+     * Delete one participant (the participation is withdrawn)
+     * @param int $drawId
+     * @param int $participantId
+     * @return bool false if the participant does not exist (any more)
+     */
+    public function deleteParticipant(int $drawId, int $participantId): bool
+    {
+        $query = $this->wire('database')->prepare('DELETE FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `id` = :id');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
+    }
+
+    // ------------------------------------------------------------------ draw
+
+    /**
+     * SQL condition for participants that take part in the draw:
+     * confirmed, correct answer (or no question), not yet a winner, not excluded
+     */
+    protected const ELIGIBLE = '`status` = 1 AND (`answer_correct` IS NULL OR `answer_correct` = 1) AND `is_winner` = 0 AND `excluded` = 0';
+
+    /**
+     * Ids of all participants that can still be drawn
+     * @param int $drawId
+     * @return int[]
+     */
+    public function eligibleIds(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT `id` FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND ' . self::ELIGIBLE . ' ORDER BY `id`');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Make a participant the winner of a place
+     * @param int $drawId
+     * @param int $participantId
+     * @param int $place
+     * @param int|null $now
+     * @return bool false if the participant cannot be drawn (anymore)
+     */
+    public function setWinner(int $drawId, int $participantId, int $place, ?int $now = null): bool
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `is_winner` = 1, `place` = :place, `drawn_at` = :drawn
+            WHERE `id` = :id AND `draw_id` = :draw AND ' . self::ELIGIBLE);
+        $query->bindValue(':place', $place, PDO::PARAM_INT);
+        $query->bindValue(':drawn', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
+    }
+
+    /**
+     * All winners of a draw, sorted by place
+     * @param int $drawId
+     * @return array rows
+     */
+    public function winners(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `is_winner` = 1 ORDER BY `place`, `id`');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Get one participant of a draw
+     * @param int $drawId
+     * @param int $participantId
+     * @return array|null
+     */
+    public function get(int $drawId, int $participantId): ?array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `id` = :id');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * All participants of a draw: winners first (by place), then by date of registration
+     * @param int $drawId
+     * @param int $limit
+     * @return array rows
+     */
+    public function listByDraw(int $drawId, int $limit = 1000): array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw
+            ORDER BY `is_winner` DESC, `place`, `created`, `id` LIMIT ' . max(1, $limit));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * A winner gives up the place (does not answer, ...): no winner any more and excluded from further draws
+     * @param int $drawId
+     * @param int $participantId
+     * @return int|null the place that is free now, null if the participant is no winner
+     */
+    public function removeWinner(int $drawId, int $participantId): ?int
+    {
+        $winner = $this->get($drawId, $participantId);
+        if (!$winner || !(int)$winner['is_winner']) {
+            return null;
+        }
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `is_winner` = 0, `place` = NULL, `excluded` = 1, `queued_at` = NULL WHERE `id` = :id');
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return (int)$winner['place'];
+    }
+
+    /**
+     * Remember that a winner was notified by email
+     * @param int $participantId
+     * @param int|null $now
+     * @return void
+     */
+    public function markNotified(int $participantId, ?int $now = null): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `notified_at` = :now, `queued_at` = NULL, `mail_failed` = 0 WHERE `id` = :id');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    // ------------------------------------------------------------------ mail queue (winner emails in batches)
+
+    /** After this many failed attempts a winner email is not tried again */
+    public const MAX_MAIL_ATTEMPTS = 3;
+
+    /**
+     * Put the winner emails of a draw into the queue
+     * @param int $drawId
+     * @param bool $onlyNew only winners who have not been informed yet
+     * @param int|null $now
+     * @return int number of queued emails
+     */
+    public function queueWinners(int $drawId, bool $onlyNew = true, ?int $now = null): int
+    {
+        $sql = 'UPDATE `' . self::TABLE . '` SET `queued_at` = :now, `mail_attempts` = 0, `mail_failed` = 0
+            WHERE `draw_id` = :draw AND `is_winner` = 1 AND `queued_at` IS NULL' . ($onlyNew ? ' AND `notified_at` IS NULL' : '');
+        $query = $this->wire('database')->prepare($sql);
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount();
+    }
+
+    /**
+     * The next queued winner emails of all draws, oldest first
+     * @param int $limit
+     * @return array rows of the participants table
+     */
+    public function queuedBatch(int $limit): array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '`
+            WHERE `queued_at` IS NOT NULL AND `is_winner` = 1 ORDER BY `queued_at`, `draw_id`, `place`, `id` LIMIT ' . max(1, $limit));
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * A queued email could not be sent: count the attempt, give up after MAX_MAIL_ATTEMPTS
+     * @param int $participantId
+     * @return bool true if the email is given up (failed for good)
+     */
+    public function markMailAttempt(int $participantId): bool
+    {
+        $database = $this->wire('database');
+        $query = $database->prepare('UPDATE `' . self::TABLE . '` SET `mail_attempts` = `mail_attempts` + 1 WHERE `id` = :id');
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        $query = $database->prepare('UPDATE `' . self::TABLE . '` SET `mail_failed` = 1, `queued_at` = NULL
+            WHERE `id` = :id AND `mail_attempts` >= ' . self::MAX_MAIL_ATTEMPTS);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
+    }
+
+    /**
+     * State of the winner emails of a draw
+     * @param int $drawId
+     * @return array ['sent' => int, 'queued' => int, 'failed' => int, 'total' => int]
+     */
+    public function mailStats(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT COUNT(*) AS total,
+                SUM(`notified_at` IS NOT NULL) AS sent,
+                SUM(`queued_at` IS NOT NULL) AS queued,
+                SUM(`mail_failed` = 1) AS failed
+            FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `is_winner` = 1');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC) ?: [];
+        return [
+            'sent' => (int)($row['sent'] ?? 0),
+            'queued' => (int)($row['queued'] ?? 0),
+            'failed' => (int)($row['failed'] ?? 0),
+            'total' => (int)($row['total'] ?? 0),
+        ];
+    }
+
+    /**
+     * Total number of queued emails of all draws
+     * @return int
+     */
+    public function countQueued(): int
+    {
+        return (int)$this->wire('database')->query('SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `queued_at` IS NOT NULL AND `is_winner` = 1')->fetchColumn()
+            + $this->countQueuedConsolations();
+    }
+
+    // ------------------------------------------------------------------ "Sorry, you have not won" emails (in the same queue, after the winners)
+
+    /** Confirmed participants who did not win and were not removed as a winner */
+    protected const NOT_WON = '`status` = 1 AND `is_winner` = 0 AND `excluded` = 0';
+
+    /**
+     * Put the "not won" emails of a draw into the queue: every confirmed participant who did not win, only once
+     * @param int $drawId
+     * @param int|null $now
+     * @return int number of queued emails
+     */
+    public function queueConsolations(int $drawId, ?int $now = null): int
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `consolation_queued_at` = :now
+            WHERE `draw_id` = :draw AND ' . self::NOT_WON . ' AND `consolation_queued_at` IS NULL AND `consolation_sent_at` IS NULL');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount();
+    }
+
+    /**
+     * The next queued "not won" emails of all draws, oldest first. Participants who became a winner in the meantime
+     * (replacement draw) are not in it.
+     * @param int $limit
+     * @return array rows of the participants table
+     */
+    public function queuedConsolationBatch(int $limit): array
+    {
+        if ($limit < 1) {
+            return [];
+        }
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '`
+            WHERE `consolation_queued_at` IS NOT NULL AND `is_winner` = 0 ORDER BY `consolation_queued_at`, `draw_id`, `id` LIMIT ' . $limit);
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * A "not won" email was sent, or could not be sent (it is not tried again)
+     * @param int $participantId
+     * @param bool $sent
+     * @param int|null $now
+     * @return void
+     */
+    public function markConsolation(int $participantId, bool $sent, ?int $now = null): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `consolation_queued_at` = NULL'
+            . ($sent ? ', `consolation_sent_at` = :now' : '') . ' WHERE `id` = :id');
+        if ($sent) {
+            $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        }
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
+     * State of the "not won" emails of a draw
+     * @param int $drawId
+     * @return array ['sent' => int, 'queued' => int]
+     */
+    public function consolationStats(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT SUM(`consolation_sent_at` IS NOT NULL) AS sent, SUM(`consolation_queued_at` IS NOT NULL AND `is_winner` = 0) AS queued
+            FROM `' . self::TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC) ?: [];
+        return ['sent' => (int)($row['sent'] ?? 0), 'queued' => (int)($row['queued'] ?? 0)];
+    }
+
+    /**
+     * Number of queued "not won" emails of all draws
+     * @return int
+     */
+    public function countQueuedConsolations(): int
+    {
+        return (int)$this->wire('database')->query('SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `consolation_queued_at` IS NOT NULL AND `is_winner` = 0')->fetchColumn();
+    }
+
+    // ------------------------------------------------------------------ confirmation of the prize by the winner
+
+    /**
+     * Start the time to confirm the prize: the deadline is set with the first winner email and kept afterwards
+     * @param int $participantId
+     * @param int $deadline timestamp
+     * @return void
+     */
+    public function startClaim(int $participantId, int $deadline): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `claim_deadline` = :deadline
+            WHERE `id` = :id AND `is_winner` = 1 AND `claim_deadline` IS NULL AND `claimed_at` IS NULL');
+        $query->bindValue(':deadline', date('Y-m-d H:i:s', $deadline));
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
+     * The winner confirms the prize and enters the postal address
+     * @param int $drawId
+     * @param int $participantId
+     * @param array $data street, zip, city, country, phone
+     * @param int|null $now
+     * @return bool false if the participant is no winner (any more) or has already confirmed
+     */
+    public function claim(int $drawId, int $participantId, array $data, ?int $now = null): bool
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `claimed_at` = :now,
+            `street` = :street, `zip` = :zip, `city` = :city, `country` = :country, `phone` = :phone
+            WHERE `id` = :id AND `draw_id` = :draw AND `is_winner` = 1 AND `claimed_at` IS NULL');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        foreach (['street' => 250, 'zip' => 20, 'city' => 128, 'country' => 128, 'phone' => 64] as $name => $length) {
+            $query->bindValue(':' . $name, mb_substr(trim((string)($data[$name] ?? '')), 0, $length));
+        }
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
+    }
+
+    /**
+     * Winners of a draw who have not confirmed their prize yet (with a deadline)
+     * @param int $drawId
+     * @return array rows
+     */
+    public function openClaims(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `is_winner` = 1
+            AND `claimed_at` IS NULL AND `claim_deadline` IS NOT NULL ORDER BY `place`, `id`');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Remember which reminder to confirm the prize was sent (1 = first, 2 = last)
+     * @param int $participantId
+     * @param int $level
+     * @return void
+     */
+    public function markClaimReminded(int $participantId, int $level): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `claim_reminded` = :level WHERE `id` = :id');
+        $query->bindValue(':level', $level, PDO::PARAM_INT);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
+     * The prize was not confirmed in time
+     * @param int $participantId
+     * @param int|null $now
+     * @return void
+     */
+    public function markForfeited(int $participantId, ?int $now = null): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `forfeited_at` = :now WHERE `id` = :id');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
+     * The prize has been sent to the winner (or not any more)
+     * @param int $drawId
+     * @param int $participantId
+     * @param bool $shipped
+     * @param int|null $now
+     * @return bool false if the participant is no winner
+     */
+    public function markShipped(int $drawId, int $participantId, bool $shipped, ?int $now = null): bool
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `shipped_at` = ' . ($shipped ? ':now' : 'NULL')
+            . ' WHERE `id` = :id AND `draw_id` = :draw AND `is_winner` = 1');
+        if ($shipped) {
+            $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        }
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
+    }
+
+    /**
+     * State of the confirmations of a draw
+     * @param int $drawId
+     * @return array ['claimed' => int, 'open' => int, 'shipped' => int, 'forfeited' => int]
+     */
+    public function claimStats(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT
+            SUM(`is_winner` = 1 AND `claimed_at` IS NOT NULL) AS claimed,
+            SUM(`is_winner` = 1 AND `claimed_at` IS NULL AND `claim_deadline` IS NOT NULL) AS open,
+            SUM(`is_winner` = 1 AND `shipped_at` IS NOT NULL) AS shipped,
+            SUM(`forfeited_at` IS NOT NULL) AS forfeited
+            FROM `' . self::TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC) ?: [];
+        return ['claimed' => (int)($row['claimed'] ?? 0), 'open' => (int)($row['open'] ?? 0),
+            'shipped' => (int)($row['shipped'] ?? 0), 'forfeited' => (int)($row['forfeited'] ?? 0)];
+    }
+}

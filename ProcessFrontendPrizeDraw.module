@@ -1,0 +1,1203 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ProcessWire;
+
+/*
+ * Admin page for FrontendPrizeDraw (Setup > Prize draws)
+ * Lists all prize draws with their participants. Drawing winners, notifying them,
+ * CSV export and deleting personal data follow in step 3.
+ *
+ * Created by Jürgen K.
+ * https://github.com/juergenweb
+ * File name: ProcessFrontendPrizeDraw.module
+ * Created: 14.12.2026
+ */
+
+use FrontendPrizeDraw\Rules;
+use FrontendPrizeDraw\Statistics;
+
+class ProcessFrontendPrizeDraw extends Process
+{
+    public const PERMISSION = 'frontend-prizedraw';
+    /** id of a card: prefix + name, e.g. #fpd-card-cancel (the tab "Management" in the page editor links to them) */
+    public const ANCHOR_PREFIX = 'fpd-card-';
+
+    /**
+     * Translations come entity encoded from ProcessWire (e.g. &quot;) as soon as a translation exists.
+     * This module escapes every text itself where it is output, so it works with plain text
+     * (otherwise quotes and umlauts would be encoded twice: &amp;quot;).
+     * @param string $text
+     * @return string
+     */
+    public function _($text)
+    {
+        return Rules::plainText((string)parent::_($text));
+    }
+
+    /**
+     * Plural version of _(), as plain text
+     * @param string $textSingular
+     * @param string $textPlural
+     * @param int $count
+     * @return string
+     */
+    public function _n($textSingular, $textPlural, $count)
+    {
+        return Rules::plainText((string)parent::_n($textSingular, $textPlural, $count));
+    }
+
+    public static function getModuleInfo(): array
+    {
+        return [
+            'title' => __('Prize draws', __FILE__),
+            'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
+            'author' => 'Jürgen Kern',
+            'version' => '1.0.0',
+            'icon' => 'gift',
+            'requires' => ['FrontendPrizeDraw'],
+            'permission' => self::PERMISSION,
+            'permissions' => [self::PERMISSION => __('Manage prize draws (FrontendPrizeDraw)', __FILE__)],
+            'page' => [
+                'name' => 'prize-draws',
+                'parent' => 'setup',
+                'title' => __('Prize draws', __FILE__),
+            ],
+        ];
+    }
+
+    /**
+     * @return FrontendPrizeDraw
+     */
+    protected function prizeDraw(): FrontendPrizeDraw
+    {
+        return $this->wire('modules')->get('FrontendPrizeDraw');
+    }
+
+    /**
+     * Get the status of a draw as text
+     * @param Page $draw
+     * @return string
+     */
+    protected function getStatusLabel(Page $draw): string
+    {
+        $now = time();
+        $start = (int)$draw->getUnformatted('fpd_start');
+        $end = (int)$draw->getUnformatted('fpd_end');
+
+        if ($draw->getUnformatted('fpd_deleted_at')) {
+            return $this->_('Finished, data deleted');
+        }
+        if ($draw->getUnformatted('fpd_cancelled_at')) {
+            return $this->_('Cancelled');
+        }
+        if ($draw->getUnformatted('fpd_drawn_at')) {
+            return $this->_('Drawn');
+        }
+        if ($start && $now < $start) {
+            return $this->_('Scheduled');
+        }
+        if ($end && $now > $end) {
+            return $this->_('Ended, not drawn yet');
+        }
+        return $this->_('Running');
+    }
+
+    /**
+     * A date field of a draw as text (in the admin, the output formatting of pages is off and dates are timestamps)
+     * @param Page $draw
+     * @param string $field
+     * @return string
+     */
+    public function formatDate(Page $draw, string $field): string
+    {
+        $timestamp = (int)$draw->getUnformatted($field);
+        return $timestamp ? date('d.m.Y H:i', $timestamp) : '';
+    }
+
+    /**
+     * Status of a draw as key: scheduled, running, ended, drawn, cancelled, deleted
+     * @param Page $draw
+     * @param int|null $now timestamp, null = now
+     * @return string
+     */
+    public function getStatusKey(Page $draw, ?int $now = null): string
+    {
+        $now = $now ?? time();
+        $start = (int)$draw->getUnformatted('fpd_start');
+        $end = (int)$draw->getUnformatted('fpd_end');
+        if ($draw->getUnformatted('fpd_deleted_at')) {
+            return 'deleted';
+        }
+        if ($draw->getUnformatted('fpd_cancelled_at')) {
+            return 'cancelled';
+        }
+        if ($draw->getUnformatted('fpd_drawn_at')) {
+            return 'drawn';
+        }
+        if ($start && $now < $start) {
+            return 'scheduled';
+        }
+        if ($end && $now > $end) {
+            return 'ended';
+        }
+        return 'running';
+    }
+
+    /**
+     * Status of a draw as colored badge
+     * @param Page $draw
+     * @return string
+     */
+    public function renderStatusBadge(Page $draw): string
+    {
+        $look = $this->getStatusLook($draw);
+        return $this->badge($this->getStatusLabel($draw), $look[0], $look[1]);
+    }
+
+    /**
+     * The phases of a draw as steps (scheduled, running, ended, drawn, data deleted), the current one highlighted
+     * @param Page $draw
+     * @param bool $automatic winners are drawn automatically after the end
+     * @param int|null $now timestamp, null = now
+     * @return string
+     */
+    public function renderTimeline(Page $draw, bool $automatic, ?int $now = null): string
+    {
+        $now = $now ?? time();
+        $key = $this->getStatusKey($draw, $now);
+        $start = (int)$draw->getUnformatted('fpd_start');
+        $end = (int)$draw->getUnformatted('fpd_end');
+        $drawn = (int)$draw->getUnformatted('fpd_drawn_at');
+        $deleted = (int)$draw->getUnformatted('fpd_deleted_at');
+        $date = fn(int $timestamp) => date('d.m.Y H:i', $timestamp);
+
+        $steps = [
+            'scheduled' => [$this->_('Scheduled'), 'clock-o', $start ? sprintf($this->_('starts on %s'), $date($start)) : ''],
+            'running' => [$this->_('Running'), 'play', $start && $start <= $now ? sprintf($this->_('since %s'), $date($start)) : ''],
+            'ended' => [$this->_('Ended'), 'flag-checkered', $end ? sprintf($this->_('on %s'), $date($end)) : ''],
+            'drawn' => [$this->_('Drawn'), 'trophy', $drawn ? sprintf($this->_('on %s'), $date($drawn))
+                : ($deleted ? $this->_('no draw') : ($automatic ? $this->_('automatically after the end') : $this->_('manually by the managers')))],
+        ];
+        $cancelled = (int)$draw->getUnformatted('fpd_cancelled_at');
+        if ($cancelled) {
+            // cancelled: no end and no draw any more
+            $steps = [
+                'scheduled' => $steps['scheduled'],
+                'running' => [$this->_('Running'), 'play', $start && $start <= $cancelled ? sprintf($this->_('since %s'), $date($start)) : ''],
+                'cancelled' => [$this->_('Cancelled'), 'ban', sprintf($this->_('on %s'), $date($cancelled))],
+            ];
+        }
+        if ($deleted) {
+            $steps['deleted'] = [$this->_('Data deleted'), 'lock', sprintf($this->_('on %s'), $date($deleted))];
+        }
+        // extra line for the current phase
+        if ($key === 'scheduled' && $start > $now) {
+            $steps['scheduled'][2] .= '<br>' . sprintf($this->_('in %s'), $this->formatDuration($start - $now));
+        } elseif ($key === 'running' && $end > $now) {
+            $steps['running'][2] .= '<br>' . sprintf($this->_('%s left'), $this->formatDuration($end - $now));
+        }
+
+        $keys = array_keys($steps);
+        $current = array_search($key, $keys, true);
+        $color = $this->getStatusLook($draw, $now)[0];
+        $out = '<ol class="FpdSteps Fpd--' . $color . '" style="--fpd-steps:' . count($steps) . '">';
+        foreach ($keys as $i => $step) {
+            [$title, $icon, $sub] = $steps[$step];
+            $state = $i < $current ? 'done' : ($i === $current ? 'now' : 'todo');
+            if ($step === 'drawn' && $deleted && !$drawn) {
+                $state = 'skipped';
+            }
+            if ($step === 'running' && $cancelled && $start > $cancelled) {
+                $state = 'skipped'; // cancelled before the start
+            }
+            $out .= '<li class="FpdStep FpdStep--' . $state . '"' . ($state === 'now' ? ' aria-current="step"' : '') . '>'
+                . '<span class="FpdStep__dot" aria-hidden="true"><i class="fa fa-' . ($state === 'done' ? 'check' : $icon) . '"></i></span>'
+                . '<span class="FpdStep__title">' . $title . '</span>'
+                . ($sub !== '' ? '<span class="FpdStep__sub">' . $sub . '</span>' : '')
+                . '</li>';
+        }
+        return $out . '</ol>';
+    }
+
+    /**
+     * Notice whether there are already enough participants for all prizes
+     * @param int $eligible confirmed participants in the draw (with the correct answer, if there is a question)
+     * @param int $places places with a prize
+     * @param int $pending registrations not confirmed yet
+     * @param bool $question the draw has a prize question
+     * @return string
+     */
+    public function renderParticipantCheck(int $eligible, int $places, int $pending = 0, bool $question = false): string
+    {
+        if ($places < 1) {
+            return '';
+        }
+        $ok = $eligible >= $places;
+        $text = $ok
+            ? sprintf($this->_('%1$d participant(s) in the draw for %2$d prize(s). All prizes can be awarded.'), $eligible, $places)
+            : sprintf($this->_('%1$d participant(s) in the draw for %2$d prize(s), %3$d still missing. Now is a good time to promote the prize draw.'), $eligible, $places, $places - $eligible);
+        $hint = $question ? $this->_('Only confirmed participants with the correct answer count.') : $this->_('Only confirmed participants count.');
+        if ($pending > 0) {
+            $hint .= ' ' . sprintf($this->_('In addition there are %d registration(s) that are not confirmed yet.'), $pending);
+        }
+        return '<div class="FpdCheck FpdCheck--' . ($ok ? 'ok' : 'warning') . '" role="status">'
+            . '<i class="fa fa-' . ($ok ? 'check-circle' : 'exclamation-triangle') . '" aria-hidden="true"></i>'
+            . '<div><strong class="FpdCheck__title">' . ($ok ? $this->_('Enough participants') : $this->_('Not enough participants yet')) . '</strong>'
+            . '<span class="FpdCheck__text">' . $text . '</span>'
+            . '<span class="FpdCheck__hint">' . $hint . '</span></div>'
+            . '</div>';
+    }
+
+    /**
+     * A duration in days and hours, hours and minutes or minutes
+     * @param int $seconds
+     * @return string
+     */
+    public function formatDuration(int $seconds): string
+    {
+        $seconds = max(60, $seconds);
+        $days = intdiv($seconds, 86400);
+        $hours = intdiv($seconds % 86400, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+        if ($days) {
+            return sprintf($this->_('%1$d d, %2$d h'), $days, $hours);
+        }
+        if ($hours) {
+            return sprintf($this->_('%1$d h, %2$d min'), $hours, $minutes);
+        }
+        return sprintf($this->_('%d min'), $minutes);
+    }
+
+    /**
+     * Color and icon of the status
+     * @param Page $draw
+     * @return array [color, Font Awesome icon]
+     */
+    protected function getStatusLook(Page $draw, ?int $now = null): array
+    {
+        return [
+            'scheduled' => ['blue', 'clock-o'],
+            'running' => ['green', 'play-circle'],
+            'ended' => ['amber', 'hourglass-end'],
+            'drawn' => ['violet', 'trophy'],
+            'deleted' => ['slate', 'lock'],
+            'cancelled' => ['red', 'ban'],
+        ][$this->getStatusKey($draw, $now)];
+    }
+
+    /**
+     * A pill shaped badge
+     * @param string $text plain text
+     * @param string $color slate, blue, green, violet, orange, teal, pink, indigo, cyan, red, amber
+     * @param string $icon Font Awesome icon name without "fa-"
+     * @param string $title tooltip
+     * @return string
+     */
+    protected function badge(string $text, string $color, string $icon = '', string $title = ''): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        return '<span class="FpdBadge Fpd--' . $color . '"' . ($title !== '' ? ' title="' . $sanitizer->entities($title) . '"' : '') . '>'
+            . ($icon ? '<i class="fa fa-' . $icon . '" aria-hidden="true"></i>' : '')
+            . $sanitizer->entities($text) . '</span>';
+    }
+
+    /**
+     * Participants and winners of a draw whose personal data was deleted, from the anonymous statistics:
+     * the number of participants in the draw, and the winners (one per place, at most one per participant)
+     * @param Page $draw
+     * @return array [participants html, winners html]
+     */
+    public function renderDeletedCounts(Page $draw): array
+    {
+        $places = $this->prizeDraw()->getNumberOfWinners($draw);
+        if (!$draw->getUnformatted('fpd_drawn_at')) {
+            $notDrawn = $this->badge($this->_('not drawn'), 'slate', 'ban', $this->_('The personal data was deleted without a draw.'));
+            return ['<span style="opacity:.6">–</span>', $notDrawn];
+        }
+        $total = (int)$draw->getUnformatted('fpd_participants_total');
+        return [
+            $this->badge((string)$total, 'green', 'ticket', $this->_('Participants in the draw')),
+            $this->badge(min($total, $places) . ' / ' . $places, 'orange', 'trophy', $this->_('Drawn / places with a prize')),
+        ];
+    }
+
+    /**
+     * A round icon badge
+     * @param string $icon
+     * @param string $color
+     * @param bool $solid
+     * @return string
+     */
+    protected function icon(string $icon, string $color, bool $solid = false): string
+    {
+        return '<span class="FpdIcon Fpd--' . $color . ($solid ? ' FpdIcon--solid' : '') . '" aria-hidden="true"><i class="fa fa-' . $icon . '"></i></span>';
+    }
+
+    /**
+     * A card with a heading, a round icon badge in the color of the card and the content
+     * @param string $title plain text
+     * @param string $icon
+     * @param string $color
+     * @param string $body markup
+     * @param string $aside markup on the right of the heading
+     * @param string $class additional class
+     * @return string
+     */
+    protected function card(string $title, string $icon, string $color, string $body, string $aside = '', string $class = '', string $anchor = ''): string
+    {
+        return '<section class="FpdCard Fpd--' . $color . ($class ? ' ' . $class : '') . '"' . ($anchor !== '' ? ' id="' . self::ANCHOR_PREFIX . $anchor . '"' : '') . '>'
+            . '<div class="FpdCard__head">' . $this->icon($icon, $color, true)
+            . '<h2 class="FpdCard__title">' . $this->wire('sanitizer')->entities($title) . '</h2>'
+            . ($aside !== '' ? '<div class="FpdCard__aside">' . $aside . '</div>' : '') . '</div>'
+            . $body . '</section>';
+    }
+
+    /**
+     * A note with an icon (warning, hint)
+     * @param string $html
+     * @param string $color
+     * @param string $icon
+     * @return string
+     */
+    protected function note(string $html, string $color = 'amber', string $icon = 'exclamation-triangle'): string
+    {
+        return '<div class="FpdNote Fpd--' . $color . '"><i class="fa fa-' . $icon . '" aria-hidden="true" style="margin-top:0.2em"></i><div>' . $html . '</div></div>';
+    }
+
+    /**
+     * A link that looks like a pill button
+     * @param string $href
+     * @param string $label
+     * @param string $icon
+     * @param string $color
+     * @param bool $outline
+     * @return string
+     */
+    protected function linkButton(string $href, string $label, string $icon, string $color = 'blue', bool $outline = false): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        return '<a class="FpdBtn Fpd--' . $color . ($outline ? ' FpdBtn--outline' : '') . '" href="' . $sanitizer->entities($href) . '">'
+            . '<i class="fa fa-' . $icon . '" aria-hidden="true"></i> ' . $sanitizer->entities($label) . '</a>';
+    }
+
+    /**
+     * A stat tile: number with label and icon
+     * @param int|string $value
+     * @param string $label
+     * @param string $icon
+     * @param string $color
+     * @return string
+     */
+    protected function stat(int|string $value, string $label, string $icon, string $color): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        return '<div class="FpdStat Fpd--' . $color . '">' . $this->icon($icon, $color)
+            . '<div><span class="FpdStat__value">' . $sanitizer->entities((string)$value) . '</span>'
+            . '<span class="FpdStat__label">' . $sanitizer->entities($label) . '</span></div></div>';
+    }
+
+    /** Colors of the charts: the palette of the admin styles (same as SwiperSlider) */
+    public const CHART_COLORS = [
+        'slate' => '#475569', 'blue' => '#2f8cff', 'green' => '#16a34a', 'violet' => '#8b5cf6', 'orange' => '#d97706',
+        'teal' => '#0d9488', 'pink' => '#db2777', 'indigo' => '#4f46e5', 'cyan' => '#0891b2', 'red' => '#b3283a',
+    ];
+
+    /**
+     * A chart of FrontendForms (Chart.js, shipped with FrontendForms 3.1.0)
+     * @param string $type
+     * @return \FrontendForms\Chart|null null if FrontendForms has no charts (older version)
+     */
+    protected function chart(string $type = 'bar'): ?\FrontendForms\Chart
+    {
+        return class_exists('FrontendForms\\Chart') ? new \FrontendForms\Chart($type) : null;
+    }
+
+    /**
+     * Statistics of a draw: key figures and charts (registrations per day, answers, time of day, pages)
+     * @param Page $draw
+     * @return string a card, empty without statistics
+     */
+    public function ___renderStatistics(Page $draw): string
+    {
+        $module = $this->prizeDraw();
+        $stats = $module->getStatistics($draw);
+        if (!$stats || !(int)$stats['total']) {
+            return '';
+        }
+        $c = self::CHART_COLORS;
+        $total = (int)$stats['total'];
+
+        // key figures
+        $tiles = $this->stat(Statistics::percent((int)$stats['confirmed'], $total) . ' %', $this->_('Confirmation rate'), 'check', 'blue');
+        if ((int)$stats['reminded']) {
+            $tiles .= $this->stat((int)$stats['confirmedAfterReminder'] . ' / ' . (int)$stats['reminded'], $this->_('Confirmed after the reminder'), 'bell-o', 'teal');
+        }
+        if ((int)$stats['correct'] + (int)$stats['wrong']) {
+            $tiles .= $this->stat(Statistics::percent((int)$stats['correct'], (int)$stats['correct'] + (int)$stats['wrong']) . ' %', $this->_('Correct answers'), 'check-circle', 'green');
+        }
+        $out = '<div class="FpdStats">' . $tiles . '</div>';
+
+        $charts = [];
+        // registrations and confirmations per day
+        $days = Statistics::fillDays((array)$stats['days']);
+        if ($days && ($chart = $this->chart('line'))) {
+            $line = fn(string $color) => ['borderColor' => $color, 'backgroundColor' => $color, 'tension' => 0.3, 'pointRadius' => 3, 'fill' => false];
+            $charts[] = $chart->setTitle($this->_('Registrations per day'))
+                ->setLabels(array_map(fn($day) => date('d.m.', strtotime($day)), array_keys($days)))
+                ->addDataset($this->_('Registrations'), array_column($days, 'registrations'), $line($c['teal']))
+                ->addDataset($this->_('Confirmations'), array_column($days, 'confirmations'), $line($c['blue']))
+                ->setIntegerSteps()->setHeight(280)->setDataTable()->render()
+                . $this->chartNote($this->_('New registrations and confirmed participations per day. A confirmation is counted on the day the confirmation link was clicked, so it can be later than the registration.'));
+        }
+        // answers to the prize question
+        if (!$draw->getUnformatted('fpd_answer_free') && $stats['answers']) {
+            $answers = Statistics::answerCounts((array)$stats['answers'], Rules::parseAnswerOptions($module->inLanguage(0, fn() => (string)$draw->getUnformatted('fpd_answer_options'))));
+            if ($answers && ($chart = $this->chart('bar'))) {
+                $charts[] = $chart->setTitle($this->_('Answers to the prize question'))
+                    ->setLabels(array_column($answers, 'label'))
+                    ->addDataset($this->_('Participants'), array_column($answers, 'count'), [
+                        'backgroundColor' => array_map(fn($a) => $a['correct'] === null ? $c['slate'] : ($a['correct'] ? $c['green'] : $c['red']), $answers),
+                    ])
+                    ->setOptions(['indexAxis' => 'y'])
+                    ->setIntegerSteps()->setHeight(max(160, 50 + 36 * count($answers)))->setDataTable()->render()
+                    . $this->chartNote($this->_('How many participants chose each answer: green is the correct answer, red a wrong one. Grey bars are answers that are no longer among the options because they were changed later.'));
+            }
+        } elseif ((int)$stats['correct'] + (int)$stats['wrong'] && ($chart = $this->chart('doughnut'))) {
+            $charts[] = $chart->setTitle($this->_('Answers to the prize question'))
+                ->setLabels([$this->_('correct'), $this->_('wrong')])
+                ->addDataset($this->_('Participants'), [(int)$stats['correct'], (int)$stats['wrong']], ['backgroundColor' => [$c['green'], $c['red']]])
+                ->setHeight(260)->setDataTable()->render()
+                . $this->chartNote($this->_('Share of correct and wrong answers to the prize question. Free-text answers are compared with the correct answer when they are submitted.'));
+        }
+        // time of day
+        if ($chart = $this->chart('bar')) {
+            $charts[] = $chart->setTitle($this->_('Registrations by time of day'))
+                ->setLabels(array_map(fn($hour) => sprintf('%02d', $hour), range(0, 23)))
+                ->addDataset($this->_('Registrations'), array_values((array)$stats['hours']), ['backgroundColor' => $c['indigo']])
+                ->setAxisTitles($this->_('Hour'), '')
+                ->setIntegerSteps()->setHeight(260)->setDataTable()->render()
+                . $this->chartNote($this->_('Total number of registrations per hour of the day over the whole duration of the prize draw (not an average). The bar at 14, for example, counts all registrations between 14:00 and 14:59 on all days.'));
+        }
+        // pages with the form (only if there are several)
+        if (count((array)$stats['pages']) > 1 && ($chart = $this->chart('bar'))) {
+            $labels = [];
+            foreach (array_keys((array)$stats['pages']) as $id) {
+                $page = $this->wire('pages')->get((int)$id);
+                $labels[] = $page->id ? (string)$page->getUnformatted('title') . ' (' . $page->url . ')' : '#' . (int)$id;
+            }
+            $charts[] = $chart->setTitle($this->_('Registrations per page'))
+                ->setLabels($labels)
+                ->addDataset($this->_('Registrations'), array_values((array)$stats['pages']), ['backgroundColor' => $c['cyan']])
+                ->setOptions(['indexAxis' => 'y'])
+                ->setIntegerSteps()->setHeight(max(160, 50 + 36 * count($labels)))->setDataTable()->render()
+                . $this->chartNote($this->_('On which page the form was filled in, if the prize draw is shown on more than one page.'));
+        }
+        if ($charts) {
+            $out .= '<div class="FpdCharts">' . implode('', array_map(fn($chart) => '<div class="FpdChart">' . $chart . '</div>', $charts)) . '</div>';
+        } else {
+            $out .= $this->note($this->_('The charts need FrontendForms 3.1.0 or newer.'), 'amber');
+        }
+        $aside = $draw->getUnformatted('fpd_deleted_at') ? $this->badge($this->_('anonymous, kept after the deletion'), 'slate', 'lock') : '';
+        return $this->card($this->_('Statistics'), 'bar-chart', 'teal', $out, $aside);
+    }
+
+    /**
+     * Comparison of the draws on the overview page: participants and confirmed participants per draw
+     * @param PageArray $draws
+     * @param array $live ParticipantRepository::statsForAllDraws()
+     * @return string a card, empty with fewer than 2 draws with participants
+     */
+    public function renderComparison(PageArray $draws, array $live): string
+    {
+        $labels = $totals = $confirmed = [];
+        foreach ($draws as $draw) {
+            $id = (int)$draw->id;
+            if ($draw->getUnformatted('fpd_deleted_at')) {
+                $snapshot = $this->prizeDraw()->participants()->loadStatistics($id);
+                $row = $snapshot ? ['total' => (int)$snapshot['total'], 'confirmed' => (int)$snapshot['confirmed']] : null;
+            } else {
+                $row = $live[$id] ?? null;
+            }
+            if (!$row || !$row['total']) {
+                continue;
+            }
+            $labels[] = (string)$draw->getUnformatted('title');
+            $totals[] = (int)$row['total'];
+            $confirmed[] = (int)$row['confirmed'];
+            if (count($labels) === 12) {
+                break; // the newest 12
+            }
+        }
+        if (count($labels) < 2 || !($chart = $this->chart('bar'))) {
+            return '';
+        }
+        $c = self::CHART_COLORS;
+        $chart->setTitle($this->_('Participants per prize draw'))
+            ->setLabels(array_reverse($labels)) // oldest first
+            ->addDataset($this->_('Participants in total'), array_reverse($totals), ['backgroundColor' => $c['slate']])
+            ->addDataset($this->_('Confirmed'), array_reverse($confirmed), ['backgroundColor' => $c['blue']])
+            ->setIntegerSteps()->setHeight(300)->setDataTable();
+        return $this->card($this->_('Comparison'), 'bar-chart', 'teal', '<div class="FpdChart">' . $chart->render()
+            . $this->chartNote($this->_('Number of participants of the newest prize draws (at most 12), oldest first. Grey are all registrations, blue the confirmed participations.')) . '</div>');
+    }
+
+    /**
+     * Short explanation below a chart
+     * @param string $text
+     * @return string
+     */
+    protected function chartNote(string $text): string
+    {
+        return '<p class="FpdChartNote">' . $text . '</p>';
+    }
+
+    /**
+     * Load the admin styles (same look as SwiperSlider)
+     * @return void
+     */
+    public function init(): void
+    {
+        parent::init();
+        $this->wire('modules')->get('FrontendPrizeDraw')->addAdminStyles(); // with the file time: a changed file is loaded at once
+    }
+
+    /**
+     * Who does the scheduled tasks (cron job, LazyCron fallback or LazyCron only) as badge
+     * @return string
+     */
+    public function renderCronBadge(): string
+    {
+        $module = $this->prizeDraw();
+        $last = $module->getCronHeartbeat();
+        $ago = $last ? $this->wire('datetime')->relativeTimeStr($last) : '';
+        return match ($module->getCronState()) {
+            \FrontendPrizeDraw\Rules::CRON_ACTIVE => $this->badge(sprintf($this->_('Cron job active (last run %s)'), $ago), 'green', 'heartbeat'),
+            \FrontendPrizeDraw\Rules::CRON_FALLBACK => $this->badge(sprintf($this->_('Fallback: LazyCron (cron job last ran %s)'), $ago), 'amber', 'exclamation-triangle'),
+            default => $this->badge($this->_('LazyCron (no cron job set up)'), 'slate', 'clock-o'),
+        };
+    }
+
+    /**
+     * The period of a draw for the overview: one line per date, never wrapped.
+     * Start and end on the same day: the date once, then the times ("14.12.2026" / "14:32 – 15:00").
+     * @param Page $draw
+     * @return string
+     */
+    public function renderPeriod(Page $draw): string
+    {
+        $start = (int)$draw->getUnformatted('fpd_start');
+        $end = (int)$draw->getUnformatted('fpd_end');
+        if (!$start || !$end) {
+            return '<span style="opacity:.5">–</span>';
+        }
+        $row = fn(string $icon, string $date, string $time) => '<span class="FpdPeriod__row"><i class="fa fa-' . $icon . '" aria-hidden="true"></i>'
+            . '<span class="FpdPeriod__date">' . $date . '</span><span class="FpdPeriod__time">' . $time . '</span></span>';
+        if (date('Y-m-d', $start) === date('Y-m-d', $end)) {
+            return '<span class="FpdPeriod">' . $row('calendar', date('d.m.Y', $start), '')
+                . $row('clock-o', '', date('H:i', $start) . ' – ' . date('H:i', $end)) . '</span>';
+        }
+        return '<span class="FpdPeriod">' . $row('calendar-o', date('d.m.Y', $start), date('H:i', $start))
+            . $row('calendar-check-o', date('d.m.Y', $end), date('H:i', $end)) . '</span>';
+    }
+
+    /**
+     * Overview of all prize draws
+     * @return string
+     * @throws WireException
+     */
+    public function ___execute(): string
+    {
+        $module = $this->prizeDraw();
+        $sanitizer = $this->wire('sanitizer');
+        $adminUrl = $this->wire('config')->urls->admin;
+        $template = $this->wire('templates')->get(FrontendPrizeDraw::TEMPLATE);
+        $parent = $module->getDrawsParent();
+        $stats = $module->participants()->statsForAllDraws();
+        $draws = $module->getDraws();
+
+        $addButton = '';
+        if ($parent->id && $template) {
+            $addButton = $this->linkButton($adminUrl . 'page/add/?parent_id=' . $parent->id . '&template_id=' . $template->id, $this->_('Add new prize draw'), 'plus', 'blue');
+        }
+
+        if (!$draws->count()) {
+            return $this->card($this->_('Prize draws'), 'gift', 'blue',
+                '<p class="FpdCard__text">' . $this->_('There are no prize draws yet.') . '</p><div class="FpdActions">' . $addButton . '</div>');
+        }
+
+        /** @var MarkupAdminDataTable $table */
+        $table = $this->wire('modules')->get('MarkupAdminDataTable');
+        $table->setEncodeEntities(false);
+        $table->headerRow([
+            $this->_('Prize draw'),
+            $this->_('Period'),
+            $this->_('Status'),
+            $this->_('Participants'),
+            $this->_('Winners'),
+            $this->_('Embed code'),
+        ]);
+
+        foreach ($draws as $draw) {
+            $id = (int)$draw->id;
+            $s = $stats[$id] ?? ['total' => 0, 'confirmed' => 0, 'eligible' => 0, 'winners' => 0];
+            // editing the page: button "Edit" on the page of the draw
+            $title = '<a href="./draw/?id=' . $id . '"><strong>' . $sanitizer->entities($draw->title) . '</strong></a>';
+            if ($module->isAutomatic($draw)) {
+                $title = '<span class="FpdStack">' . $title
+                    . $this->badge($this->_('Automatic draw'), 'green', 'magic', $this->_('The winners are drawn and informed automatically after the end of participation.'))
+                    . '</span>';
+            }
+            $period = $this->renderPeriod($draw);
+            if ($draw->getUnformatted('fpd_deleted_at')) {
+                // the participants are deleted: only the anonymous statistics of the draw are left
+                [$participants, $winners] = $this->renderDeletedCounts($draw);
+                $table->row([$title, $period, $this->renderStatusBadge($draw), $participants, $winners, '']);
+                continue;
+            }
+            $participants = '<span class="FpdBadges">'
+                . $this->badge((string)$s['eligible'], 'green', 'ticket', $this->_('In the draw'))
+                . $this->badge((string)$s['confirmed'], 'blue', 'check', $this->_('Confirmed'))
+                . $this->badge((string)$s['total'], 'slate', 'users', $this->_('Total'))
+                . '</span>';
+            $winners = $this->badge($s['winners'] . ' / ' . $module->getNumberOfWinners($draw), 'orange', 'trophy', $this->_('Drawn / places with a prize'));
+            $placeErrors = $module->checkPlaces(array_map(fn($prize) => [$prize['from'], $prize['to']], $module->getPrizes($draw)));
+            if ($placeErrors) {
+                $winners .= $this->badge(implode(' ', $placeErrors), 'red', 'exclamation-triangle');
+            }
+            $winners = '<span class="FpdStack">' . $winners . '</span>'; // same spacing as the participant badges
+            $code = '<code class="FpdCode">$modules->get(\'FrontendPrizeDraw\')->render(' . $id . ')</code>';
+
+            $table->row([$title, $period, $this->renderStatusBadge($draw), $participants, $winners, $code]);
+        }
+
+        $legend = '<p class="detail">' . $this->badge($this->_('In the draw'), 'green', 'ticket') . ' '
+            . $this->badge($this->_('Confirmed'), 'blue', 'check') . ' '
+            . $this->badge($this->_('Total'), 'slate', 'users') . '</p>';
+
+        return $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . '</div>',
+            $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'))
+            . $this->renderComparison($draws, $stats);
+    }
+
+    /**
+     * Get the draw of the current request (?id=...)
+     * @return Page
+     * @throws WireException
+     */
+    protected function getRequestedDraw(): Page
+    {
+        $draw = $this->prizeDraw()->getDraw((int)$this->wire('input')->get('id'));
+        if (!$draw->id) {
+            throw new Wire404Exception($this->_('Prize draw not found'));
+        }
+        return $draw;
+    }
+
+    /**
+     * Process the buttons of the draw page (POST with CSRF protection)
+     * @param Page $draw
+     * @return void
+     */
+    protected function processDrawActions(Page $draw): void
+    {
+        $input = $this->wire('input');
+        $action = (string)$input->post('fpd_action');
+        if ($action === '') {
+            return;
+        }
+        $session = $this->wire('session');
+        $module = $this->prizeDraw();
+        try {
+            $session->CSRF->validate();
+            switch ($action) {
+                case 'draw':
+                    $count = $module->drawWinners($draw);
+                    $this->message(sprintf($this->_n('%d winner has been drawn.', '%d winners have been drawn.', $count), $count));
+                    $places = $module->getNumberOfWinners($draw);
+                    if ($count < $places) {
+                        $this->warning(sprintf($this->_('There were not enough participants: %d of %d places have a winner.'), $count, $places));
+                    }
+                    break;
+                case 'redraw':
+                    $new = $module->redrawPlace($draw, (int)$input->post('participant'));
+                    if ($new) {
+                        $this->message(sprintf($this->_('New winner of place %d: %s'), $new['place'], $new['firstname'] . ' ' . $new['lastname']));
+                    } else {
+                        $this->warning($this->_('There is nobody left to draw: the place stays empty.'));
+                    }
+                    break;
+                case 'shipped':
+                case 'notshipped':
+                    $module->markPrizeShipped($draw, (int)$input->post('participant'), $action === 'shipped');
+                    $this->message($action === 'shipped' ? $this->_('The prize has been marked as sent.') : $this->_('The prize has been marked as not sent.'));
+                    break;
+                case 'testmails':
+                    $types = array_values(array_intersect(array_map('strval', (array)$input->post('fpd_testmail_types')), array_keys($module->getTestMailTypes())));
+                    if (!$types) {
+                        throw new WireException($this->_('Please choose at least one email.'));
+                    }
+                    $count = $module->sendTestMails($draw, null, $types);
+                    $this->message(sprintf($this->_('%1$d test emails have been sent to %2$s.'), $count, $module->getTestRecipient($draw)));
+                    break;
+                case 'notify':
+                    $result = $module->informWinners($draw, true);
+                    if ($result['queued']) {
+                        $this->message(sprintf($this->_('%d winner emails are queued and will be sent in batches.'), $result['queued']));
+                    } else {
+                        $this->message(sprintf($this->_n('%d winner has been notified.', '%d winners have been notified.', $result['sent']), $result['sent']));
+                    }
+                    break;
+                case 'sendbatch':
+                    $count = $module->processMailQueue(null, true);
+                    $this->message(sprintf($this->_n('%d winner email has been sent.', '%d winner emails have been sent.', $count), $count));
+                    break;
+                case 'cancel':
+                    $count = $module->cancelDraw($draw, (string)$input->post('fpd_cancel_reason'));
+                    $this->message(sprintf($this->_('The prize draw has been cancelled. %d confirmed participant(s) are informed by email.'), $count));
+                    break;
+                case 'delete':
+                    if (!$input->post('fpd_confirm_delete')) {
+                        throw new WireException($this->_('Please confirm the deletion.'));
+                    }
+                    $count = $module->deletePersonalData($draw);
+                    $this->message(sprintf($this->_('The personal data of %d participant(s) has been deleted.'), $count));
+                    break;
+            }
+        } catch (WireException $e) {
+            $this->error($e->getMessage());
+        }
+        $session->redirect('./?id=' . $draw->id);
+    }
+
+    /**
+     * Checkboxes to choose the test emails: all checked, grouped by recipients, one checkbox for all
+     * @return string
+     */
+    protected function renderTestMailPicker(): string
+    {
+        return $this->prizeDraw()->renderTestMailPicker();
+    }
+
+    /**
+     * Cell "Prize confirmed" of the winners table: date and postal address, or the deadline
+     * @param array $winner
+     * @return string
+     */
+    protected function renderClaimCell(array $winner): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        if (!empty($winner['claimed_at'])) {
+            $address = $this->prizeDraw()->formatAddress($winner);
+            return $this->badge(date('d.m.Y H:i', strtotime((string)$winner['claimed_at'])), 'green', 'check')
+                . '<div class="FpdAddress">' . nl2br($sanitizer->entities($address))
+                . (!empty($winner['phone']) ? '<br><i class="fa fa-phone" aria-hidden="true"></i> ' . $sanitizer->entities((string)$winner['phone']) : '') . '</div>';
+        }
+        if (!empty($winner['claim_deadline'])) {
+            return $this->badge(sprintf($this->_('open until %s'), date('d.m.Y H:i', strtotime((string)$winner['claim_deadline']))), 'amber', 'hourglass-half')
+                . ((int)$winner['claim_reminded'] ? ' ' . $this->badge(sprintf($this->_('%d reminder(s)'), (int)$winner['claim_reminded']), 'slate', 'bell-o') : '');
+        }
+        return '<span style="opacity:.6">' . $this->_('after the winner email') . '</span>';
+    }
+
+    /**
+     * Buttons of a winner: prize sent / not sent, draw a replacement
+     * @param array $winner
+     * @return string
+     */
+    protected function renderWinnerActions(array $winner): string
+    {
+        $out = '';
+        if (!empty($winner['shipped_at'])) {
+            $out .= $this->badge(sprintf($this->_('sent on %s'), date('d.m.Y', strtotime((string)$winner['shipped_at']))), 'green', 'truck')
+                . $this->renderActionButton('notshipped', $this->_('Not sent'), 'undo', 'slate', ['participant' => $winner['id']], '', false, true, true);
+        } elseif (!empty($winner['claimed_at'])) {
+            $out .= $this->renderActionButton('shipped', $this->_('Prize sent'), 'truck', 'green', ['participant' => $winner['id']], '', false, true, true);
+        }
+        if (empty($winner['claimed_at'])) {
+            $out .= $this->renderActionButton('redraw', $this->_('Draw a replacement'), 'refresh', 'orange', ['participant' => $winner['id']], '', false, true, true);
+        }
+        return '<div class="FpdWinnerActions">' . $out . '</div>';
+    }
+
+    /**
+     * A pill button inside its own small POST form (with CSRF token)
+     * @param string $action
+     * @param string $label
+     * @param string $icon
+     * @param string $color
+     * @param array $hidden additional hidden fields
+     * @param string $extra additional markup inside the form (e.g. a confirmation checkbox)
+     * @param bool $disabled
+     * @param bool $outline
+     * @param bool $small
+     * @return string
+     */
+    protected function renderActionButton(string $action, string $label, string $icon, string $color = 'blue', array $hidden = [], string $extra = '', bool $disabled = false, bool $outline = false, bool $small = false): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $fields = $this->wire('session')->CSRF->renderInput();
+        foreach ($hidden as $name => $value) {
+            $fields .= '<input type="hidden" name="' . $sanitizer->entities($name) . '" value="' . $sanitizer->entities((string)$value) . '">';
+        }
+        $class = 'FpdBtn Fpd--' . $color . ($outline ? ' FpdBtn--outline' : '') . ($small ? ' FpdBtn--small' : '');
+        $button = '<button type="submit" name="fpd_action" value="' . $sanitizer->entities($action) . '" class="' . $class . '"' . ($disabled ? ' disabled' : '') . '>'
+            . '<i class="fa fa-' . $icon . '" aria-hidden="true"></i> ' . $sanitizer->entities($label) . '</button>';
+        return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '">' . $fields . $extra . $button . '</form>';
+    }
+
+    /**
+     * Manage one prize draw: draw winners, notify them, export them, delete the personal data
+     * @return string
+     * @throws WireException
+     */
+    public function ___executeDraw(): string
+    {
+        $draw = $this->getRequestedDraw();
+        $this->processDrawActions($draw);
+
+        $module = $this->prizeDraw();
+        $sanitizer = $this->wire('sanitizer');
+        $repository = $module->participants();
+        $stats = $repository->statsForAllDraws()[(int)$draw->id] ?? ['total' => 0, 'confirmed' => 0, 'eligible' => 0, 'winners' => 0];
+        $winners = $repository->winners((int)$draw->id);
+        $drawn = (bool)$draw->getUnformatted('fpd_drawn_at');
+        $deleted = (bool)$draw->getUnformatted('fpd_deleted_at');
+        $places = $module->getNumberOfWinners($draw);
+
+        $this->headline($draw->title);
+        if ($this->wire('breadcrumbs')) { // not set outside the admin (e.g. command line, tests)
+            $this->breadcrumb('../', $this->_('Prize draws'));
+        }
+
+        // ---- head: status, period, mode, manager
+        $managers = $module->getManagers($draw);
+        $meta = function (string $icon, string $color, string $label, string $valueHtml): string {
+            return '<div class="FpdMeta__item">' . $this->icon($icon, $color)
+                . '<div><span class="FpdMeta__label">' . $this->wire('sanitizer')->entities($label) . '</span>'
+                . '<span class="FpdMeta__value">' . $valueHtml . '</span></div></div>';
+        };
+        $head = $this->renderTimeline($draw, $module->isAutomatic($draw))
+            // enough participants for all prizes? Only while there is still time to promote the draw
+            . (in_array($this->getStatusKey($draw), ['scheduled', 'running'], true)
+                ? $this->renderParticipantCheck((int)$stats['eligible'], $places, (int)$stats['total'] - (int)$stats['confirmed'], trim((string)$draw->getUnformatted('fpd_question')) !== '')
+                : '')
+            . '<div class="FpdMeta FpdMeta--below">'
+            . $meta($module->isAutomatic($draw) ? 'magic' : 'hand-pointer-o', 'green', $this->_('Mode'),
+                $module->isAutomatic($draw) ? $this->_('automatic (winners are drawn and informed after the end)') : $this->_('manual'))
+            . $meta('user-circle', 'indigo', $this->_('Prize draw managers'),
+                $managers
+                    ? implode('<br>', array_map(fn($manager) => $sanitizer->entities($manager->name . ' <' . $manager->email . '>'), $managers))
+                    : '<span style="opacity:.6">' . $this->_('none') . '</span>')
+            . '</div>';
+        $edit = $this->linkButton($this->wire('config')->urls->admin . 'page/edit/?id=' . $draw->id, $this->_('Edit'), 'pencil', 'blue', true);
+        $out = $this->card($this->_('Overview'), 'info-circle', 'blue', $head, $edit, anchor: 'overview');
+
+        if ($deleted) {
+            $out .= '<div class="FpdStats">'
+                . ($drawn ? $this->stat((int)$draw->getUnformatted('fpd_participants_total'), $this->_('Participants in the draw'), 'users', 'slate')
+                    . $this->stat(min((int)$draw->getUnformatted('fpd_participants_total'), $places), $this->_('Winners drawn'), 'star', 'violet') : '')
+                . $this->stat($this->formatDate($draw, 'fpd_deleted_at'), $this->_('Personal data deleted'), 'lock', 'slate')
+                . '</div>';
+            $out .= $this->renderStatistics($draw); // the snapshot stored before the deletion
+            if ($module->isCancelled($draw)) {
+                $out .= $this->renderCancelledCard($draw);
+            }
+            if (!$drawn) {
+                return $out . $this->note(sprintf(
+                    $this->_('The personal data was deleted on %s. There was no draw.'),
+                    $this->formatDate($draw, 'fpd_deleted_at')
+                ), 'slate', 'lock');
+            }
+            return $out . $this->note(sprintf(
+                $this->_('The personal data was deleted on %1$s. %2$d participant(s) took part in the draw.'),
+                $this->formatDate($draw, 'fpd_deleted_at'),
+                (int)$draw->getUnformatted('fpd_participants_total')
+            ), 'slate', 'lock');
+        }
+
+        // ---- stat tiles
+        $out .= '<div class="FpdStats">'
+            . $this->stat($stats['total'], $this->_('Participants in total'), 'users', 'slate')
+            . $this->stat($stats['confirmed'], $this->_('Confirmed'), 'check', 'blue')
+            . $this->stat($stats['eligible'], $this->_('In the draw'), 'ticket', 'green')
+            . $this->stat($places, $this->_('Places with a prize'), 'trophy', 'orange')
+            . $this->stat(count($winners), $this->_('Winners drawn'), 'star', 'violet')
+            . '</div>';
+
+        // ---- draw
+        $body = '<div class="FpdActions">';
+        $notes = '';
+        if (!$drawn) {
+            // the button is always visible: disabled with the reasons if the winners cannot be drawn yet
+            $blockers = $module->drawBlockers($draw);
+            $body .= $this->renderActionButton('draw', $this->_('Draw winners'), 'random', 'violet', [], '', (bool)$blockers);
+            if ($blockers) {
+                $items = array_map([$sanitizer, 'entities'], $blockers);
+                // one reason as plain text, several as a list
+                $notes .= $this->note(count($items) === 1 ? reset($items) : '<ul><li>' . implode('</li><li>', $items) . '</li></ul>');
+            } elseif ($stats['eligible'] < $places) {
+                $notes .= $this->note(sprintf(
+                    $this->_('There are fewer participants (%1$d) than places (%2$d): only places 1 to %1$d get a winner.'),
+                    $stats['eligible'], $places
+                ), 'blue', 'info-circle');
+            }
+            if ($module->isAutomatic($draw)) {
+                $notes .= $this->note($this->_('This prize draw is drawn automatically after the end. You can also draw it manually.'), 'green', 'magic');
+            }
+            // nobody draws: the module draws itself some days after the end (shown once the participation has ended)
+            $fallback = $module->getFallbackDrawTime($draw);
+            if ($fallback && $this->getStatusKey($draw) === 'ended') {
+                $notes .= $this->note($sanitizer->entities(sprintf($this->_('If nobody draws the winners, the module draws them automatically on %s.'), date('d.m.Y H:i', $fallback))), 'orange', 'clock-o');
+            }
+        } else {
+            $open = count(array_filter($winners, fn($w) => !$w['notified_at'] && !$w['queued_at']));
+            $mailStats = $repository->mailStats((int)$draw->id);
+            if ($open) {
+                $body .= $this->renderActionButton('notify', sprintf($this->_('Notify winners by email (%d)'), $open), 'envelope', 'green');
+            } elseif (!$mailStats['queued']) {
+                $body .= $this->badge($this->_('All winners have been informed'), 'green', 'check-circle');
+            }
+            $body .= $this->linkButton('../csv/?id=' . $draw->id, $this->_('Download winners (CSV)'), 'download', 'teal', true);
+        }
+        $body .= '</div>' . $notes;
+        // a cancelled draw: the reason and the emails about the cancellation instead of the draw
+        $out .= $module->isCancelled($draw) ? $this->renderCancelledCard($draw) : $this->card($this->_('Draw'), 'random', 'violet', $body, anchor: 'draw');
+
+        // ---- winner emails in batches
+        if ($drawn) {
+            $mailStats = $repository->mailStats((int)$draw->id);
+            if ($mailStats['queued'] || $mailStats['failed']) {
+                $percent = $mailStats['total'] ? (int)round(100 * $mailStats['sent'] / $mailStats['total']) : 0;
+                $body = '<div class="FpdProgress Fpd--teal" title="' . $percent . ' %"><span style="width:' . $percent . '%"></span></div>'
+                    . '<p class="FpdBadges">'
+                    . $this->badge(sprintf($this->_('%d sent'), $mailStats['sent']), 'green', 'check')
+                    . $this->badge(sprintf($this->_('%d in the queue'), $mailStats['queued']), 'amber', 'clock-o')
+                    . ($mailStats['failed'] ? $this->badge(sprintf($this->_('%d failed'), $mailStats['failed']), 'red', 'times') : '')
+                    . '</p>'
+                    . ($mailStats['failed'] ? $this->note($this->_('Failed emails were tried 3 times. Use "Notify winners by email" to queue them again.'), 'red', 'times-circle') : '')
+                    . '<p class="FpdCard__text">' . sprintf($this->_('Batches of %1$d emails every %2$d minute(s).'), $module->getBatchSize(), $module->getBatchInterval())
+                    . ' ' . $this->renderCronBadge() . '</p>'
+                    . '<div class="FpdActions">';
+                if ($mailStats['queued']) {
+                    $body .= $this->renderActionButton('sendbatch', $this->_('Send next batch now'), 'paper-plane', 'teal');
+                }
+                $body .= '</div>';
+                $out .= $this->card($this->_('Winner emails'), 'paper-plane', 'teal', $body,
+                    $this->badge($mailStats['sent'] . ' / ' . $mailStats['total'], 'teal', 'envelope'), anchor: 'winner-emails');
+            }
+            // emails to the participants who did not win
+            $consolation = $repository->consolationStats((int)$draw->id);
+            if ($module->informsOtherParticipants($draw) || $consolation['sent'] || $consolation['queued']) {
+                $body = '<p class="FpdBadges">'
+                    . $this->badge(sprintf($this->_('%d sent'), $consolation['sent']), 'green', 'check')
+                    . $this->badge(sprintf($this->_('%d in the queue'), $consolation['queued']), 'amber', 'clock-o')
+                    . '</p><p class="FpdCard__text">' . $this->_('They are queued when the winners are informed and sent after the winner emails, in the batches of the cron job.') . '</p>';
+                if ($consolation['queued']) {
+                    $body .= '<div class="FpdActions">' . $this->renderActionButton('sendbatch', $this->_('Send next batch now'), 'paper-plane', 'teal') . '</div>';
+                }
+                $out .= $this->card($this->_('Emails to the other participants'), 'envelope', 'teal', $body);
+            }
+        }
+
+        // ---- winners
+        if ($winners) {
+            $table = $this->wire('modules')->get('MarkupAdminDataTable');
+            $table->setEncodeEntities(false);
+            $table->setSortable(false);
+            $claims = $module->getClaimDays($draw) > 0;
+            $table->headerRow(array_merge([$this->_('Place'), $this->_('Prize'), $this->_('Name'), $this->_('Email'), $this->_('Notified at')],
+                $claims ? [$this->_('Prize confirmed')] : [], ['']));
+            foreach ($winners as $winner) {
+                $prize = $module->getPrizeForPlace($draw, (int)$winner['place']);
+                $table->row(array_merge([
+                    '<span class="FpdPlace Fpd--orange">' . (int)$winner['place'] . '</span>',
+                    $sanitizer->entities($sanitizer->truncate(strip_tags($prize['description'] ?? ''), 80)),
+                    '<strong>' . $sanitizer->entities($winner['firstname'] . ' ' . $winner['lastname']) . '</strong>',
+                    $sanitizer->entities($winner['email']),
+                    match (true) {
+                        (bool)$winner['notified_at'] => $this->badge(date('d.m.Y H:i', strtotime((string)$winner['notified_at'])), 'green', 'envelope'),
+                        (bool)$winner['queued_at'] => $this->badge($this->_('in the queue'), 'teal', 'clock-o'),
+                        (bool)$winner['mail_failed'] => $this->badge($this->_('failed'), 'red', 'times'),
+                        default => $this->badge($this->_('open'), 'amber', 'clock-o'),
+                    }],
+                    $claims ? [$this->renderClaimCell($winner)] : [],
+                    [$this->renderWinnerActions($winner)]
+                ));
+            }
+            $out .= $this->card($this->_('Winners'), 'trophy', 'orange', $table->render()
+                . $this->note($this->_('"Draw a replacement": the winner is excluded (e.g. no answer) and a new winner is drawn for the same place.'), 'orange', 'info-circle'),
+                $this->badge(count($winners) . ' / ' . $places, 'orange', 'trophy'), anchor: 'winners');
+        }
+
+        // ---- statistics
+        $out .= $this->renderStatistics($draw);
+
+        // ---- all participants
+        $participants = $repository->listByDraw((int)$draw->id);
+        if ($participants) {
+            $table = $this->wire('modules')->get('MarkupAdminDataTable');
+            $table->setEncodeEntities(false);
+            $table->headerRow([$this->_('Name'), $this->_('Email'), $this->_('Registered'), $this->_('Status'), $this->_('Answer'), $this->_('Place')]);
+            foreach ($participants as $p) {
+                if ((int)$p['excluded']) {
+                    $status = $this->badge($this->_('Excluded'), 'red', 'ban');
+                } elseif ((int)$p['status'] === \FrontendPrizeDraw\ParticipantRepository::STATUS_CONFIRMED) {
+                    $status = $this->badge($this->_('Confirmed'), 'green', 'check');
+                } else {
+                    $status = $this->badge($this->_('Not confirmed'), 'amber', 'clock-o');
+                }
+                if ($p['answer'] === null) {
+                    $answer = '<span style="opacity:.5">–</span>';
+                } elseif ($p['answer_correct'] === null) {
+                    $answer = $sanitizer->entities($p['answer']);
+                } else {
+                    $answer = $this->badge($p['answer'], (int)$p['answer_correct'] ? 'green' : 'red', (int)$p['answer_correct'] ? 'check' : 'times');
+                }
+                $table->row([
+                    $sanitizer->entities($p['firstname'] . ' ' . $p['lastname']),
+                    $sanitizer->entities($p['email']),
+                    $sanitizer->entities(date('d.m.Y H:i', strtotime((string)$p['created']))),
+                    $status,
+                    $answer,
+                    $p['place'] ? '<span class="FpdPlace Fpd--orange">' . (int)$p['place'] . '</span>' : '',
+                ]);
+            }
+            $out .= $this->card($this->_('All participants'), 'users', 'slate', $table->render(), $this->badge((string)count($participants), 'slate', 'users'), anchor: 'participants');
+        }
+
+        // ---- test emails
+        $recipient = $module->getTestRecipient($draw);
+        $body = '<p class="FpdCard__text">' . $this->_('Sends the chosen emails of this prize draw once with sample data. So you can check them before the prize draw goes online. Nothing is stored.') . '</p>';
+        if ($recipient) {
+            $body .= '<div class="FpdActions FpdActions--testmails">' . $this->renderActionButton('testmails', sprintf($this->_('Send test emails to %s'), $recipient), 'paper-plane', 'indigo', [], $this->renderTestMailPicker(), false, true) . '</div>';
+        } else {
+            $body .= $this->note($this->_('Choose a prize draw manager with an email address to send test emails.'));
+        }
+        $out .= $this->card($this->_('Test emails'), 'envelope-o', 'indigo', $body, anchor: 'testmails');
+
+        // ---- cancel the draw (only before the winners have been drawn)
+        if ($module->cancelBlocker($draw) === '') {
+            $out .= $this->renderCancelForm($draw, (int)$stats['confirmed']);
+        }
+
+        // ---- GDPR
+        $canDelete = $module->canDeletePersonalData($draw);
+        $checkbox = $canDelete
+            ? '<label class="FpdConfirm"><input type="checkbox" class="uk-checkbox" name="fpd_confirm_delete" value="1" required> '
+                . $this->_('Yes, delete all personal data of this prize draw irrevocably') . '</label>'
+            : '';
+        $body = '<p class="FpdCard__text">' . $this->_('Deletes all participants including the winners. Only the anonymous statistics are kept. Export the winners before, if you still need them.') . '</p>'
+            . '<div class="FpdActions">' . $this->renderActionButton('delete', $this->_('Delete personal data'), 'trash', 'red', [], $checkbox, !$canDelete) . '</div>';
+        if (!$canDelete) {
+            $body .= $this->note($this->_('The personal data can only be deleted after the end of participation.'), 'slate', 'lock');
+        }
+        $autoDelete = $module->getAutoDeleteTime($draw);
+        if ($autoDelete) {
+            $text = sprintf($this->_('The personal data is deleted automatically on %s.'), date('d.m.Y', $autoDelete));
+            if (time() >= $autoDelete && ($waits = $module->autoDeleteBlockers($draw))) {
+                $text .= ' ' . $this->_('It waits:') . ' ' . implode(' ', $waits);
+            }
+            $body .= $this->note($this->wire('sanitizer')->entities($text), 'amber', 'clock-o');
+        }
+        $out .= $this->card($this->_('Delete personal data'), 'shield', 'red', $body, '', 'FpdCard--danger', 'gdpr');
+
+        return $out;
+    }
+
+    /**
+     * Card to cancel a draw: the reason (editor, required), the button that is enabled as soon as a reason has been
+     * entered, and a confirmation in the browser before the form is sent
+     * @param Page $draw
+     * @param int $confirmed number of confirmed participants (they get the email)
+     * @return string
+     */
+    protected function renderCancelForm(Page $draw, int $confirmed): string
+    {
+        $modules = $this->wire('modules');
+        $config = $this->wire('config');
+        $sanitizer = $this->wire('sanitizer');
+        $file = 'assets/admin/cancel.js';
+        $version = (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file);
+        $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . $version);
+
+        /** @var InputfieldForm $form */
+        $form = $modules->get('InputfieldForm');
+        $form->attr('id', 'fpd-cancel-form');
+        $form->attr('method', 'post');
+        $form->attr('action', './?id=' . (int)$draw->id);
+
+        // the editor of the field fpd_cancel_reason (CKEditor), as an empty, editable field
+        $field = $this->wire('fields')->get('fpd_cancel_reason');
+        $f = $field ? $field->getInputfield($draw) : null;
+        if (!$f) {
+            $f = $modules->get('InputfieldTextarea');
+            $f->attr('name', 'fpd_cancel_reason');
+        }
+        $f->attr('value', '');
+        $f->collapsed = Inputfield::collapsedNo;
+        $f->label = $this->_('Reason for the cancellation');
+        $f->description = $this->_('Sent to all confirmed participants and shown on the page of the prize draw instead of the form.');
+        $f->notes = $this->_('Placeholders: {firstname}, {lastname}');
+        $f->required = true;
+        $f->icon = 'comment-o';
+        $form->add($f);
+
+        $question = sprintf($this->_('Do you really want to cancel this prize draw? %d confirmed participant(s) will get an email with the reason. This cannot be undone.'), $confirmed);
+        /** @var InputfieldMarkup $markup */
+        $markup = $modules->get('InputfieldMarkup');
+        $markup->attr('name', 'fpd_cancel_actions');
+        $markup->skipLabel = Inputfield::skipLabelHeader;
+        $markup->value = $this->wire('session')->CSRF->renderInput()
+            . '<div class="FpdActions"><button type="submit" name="fpd_action" value="cancel" class="FpdBtn Fpd--red" disabled'
+            . ' data-confirm="' . $sanitizer->entities($question) . '">'
+            . '<i class="fa fa-ban" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Cancel prize draw')) . '</button></div>'
+            . $this->note($sanitizer->entities($this->_('The button can only be clicked when the reason for the cancellation has been entered.')), 'slate', 'info-circle');
+        $form->add($markup);
+
+        $body = '<p class="FpdCard__text">' . $this->_('Cancels the prize draw before the winners are drawn, e.g. because a sponsor withdrew. All confirmed participants get an email with the reason, and the page shows the reason instead of the form. Nothing is drawn or sent any more. This cannot be undone.') . '</p>'
+            . $form->render();
+        return $this->card($this->_('Cancel prize draw'), 'ban', 'red', $body, '', 'FpdCard--danger', 'cancel');
+    }
+
+    /**
+     * Card of a cancelled draw: when, why, and the state of the emails to the participants
+     * @param Page $draw
+     * @return string
+     */
+    protected function renderCancelledCard(Page $draw): string
+    {
+        $module = $this->prizeDraw();
+        $body = '<p class="FpdCard__text">' . sprintf($this->_('The prize draw was cancelled on %s. The reason:'), $this->formatDate($draw, 'fpd_cancelled_at')) . '</p>'
+            . '<div class="FpdCancelReason">' . (string)$draw->getUnformatted('fpd_cancel_reason') . '</div>';
+        if (!$draw->getUnformatted('fpd_deleted_at')) {
+            $mails = $module->participants()->consolationStats((int)$draw->id);
+            $body .= '<p class="FpdBadges">'
+                . $this->badge(sprintf($this->_('%d sent'), $mails['sent']), 'green', 'check')
+                . ($mails['queued'] ? $this->badge(sprintf($this->_('%d in the queue'), $mails['queued']), 'amber', 'clock-o') : '')
+                . '</p>';
+            if ($mails['queued']) {
+                $body .= '<div class="FpdActions">' . $this->renderActionButton('sendbatch', $this->_('Send next batch now'), 'paper-plane', 'teal') . '</div>';
+            }
+        }
+        return $this->card($this->_('Cancelled'), 'ban', 'red', $body, $this->renderStatusBadge($draw), anchor: 'draw');
+    }
+
+    /**
+     * Download of the winners as CSV
+     * @return void
+     * @throws WireException
+     */
+    public function ___executeCsv(): void
+    {
+        $draw = $this->getRequestedDraw();
+        $csv = $this->prizeDraw()->winnersCsv($draw);
+        $filename = $this->wire('sanitizer')->name($draw->name) . '-winners.csv';
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Length: ' . strlen($csv));
+        echo $csv;
+        exit;
+    }
+}

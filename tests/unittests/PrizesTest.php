@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FrontendPrizeDraw\Tests;
+
+use PHPUnit\Framework\TestCase;
+use ProcessWire\FrontendPrizeDraw;
+use ProcessWire\HookEvent;
+use ProcessWire\Page;
+
+/**
+ * The prizes of a draw (repeater): image, description and the places "from" and "to".
+ */
+final class PrizesTest extends TestCase
+{
+    /** A repeater item */
+    private function prize(int|string|null $from, int|string|null $to = null, string $description = 'Prize', ?object $image = null, bool $unpublished = false): Page
+    {
+        $images = new class($image) {
+            public function __construct(private ?object $image) {}
+            public function first() { return $this->image; }
+        };
+        return new Page([
+            'fpd_prize_from' => $from,
+            'fpd_prize_to' => $to,
+            'fpd_prize_description' => $description,
+            'fpd_prize_image' => $images,
+            'unpublished' => $unpublished,
+        ]);
+    }
+
+    private function draw(array $prizes): Page
+    {
+        return new Page(['id' => 1234, 'template' => (object)['name' => FrontendPrizeDraw::TEMPLATE], 'fpd_prizes' => $prizes]);
+    }
+
+    // ------------------------------------------------------------------ places
+
+    public function testEmptyToMeansASinglePlace(): void
+    {
+        $this->assertSame([3, 3], FrontendPrizeDraw::normalizePlaces(3, null));
+        $this->assertSame([3, 3], FrontendPrizeDraw::normalizePlaces('3', ''));
+        $this->assertSame([3, 3], FrontendPrizeDraw::normalizePlaces(3, 0));
+        $this->assertSame([4, 10], FrontendPrizeDraw::normalizePlaces('4', '10'));
+    }
+
+    public function testPlacesLabel(): void
+    {
+        $this->assertSame('1.', FrontendPrizeDraw::placesLabel(['from' => 1, 'to' => 1]));
+        $this->assertSame('4.–10.', FrontendPrizeDraw::placesLabel(['from' => 4, 'to' => 10]));
+    }
+
+    // ------------------------------------------------------------------ prizes of a draw
+
+    public function testPrizesAreSortedByPlace(): void
+    {
+        $image = (object)['url' => '/site/assets/files/1/ipad.jpg'];
+        $prizes = (new FrontendPrizeDraw())->getPrizes($this->draw([
+            $this->prize(4, 10, 'Kinogutschein'),
+            $this->prize(1, null, '<p>iPad <a href="https://example.com">Link</a></p>', $image),
+            $this->prize(2, 3, 'Gutschein'),
+        ]));
+
+        $this->assertSame([[1, 1], [2, 3], [4, 10]], array_map(fn($p) => [$p['from'], $p['to']], $prizes));
+        $this->assertSame('<p>iPad <a href="https://example.com">Link</a></p>', $prizes[0]['description']);
+        $this->assertSame($image, $prizes[0]['image']);
+        $this->assertNull($prizes[1]['image'], 'the image is optional');
+    }
+
+    /** Prepared repeater items that the editor did not add yet do not count */
+    public function testUnpublishedItemsAreIgnored(): void
+    {
+        $module = new FrontendPrizeDraw();
+        $draw = $this->draw([$this->prize(1), $this->prize(null, null, '', null, true)]);
+        $this->assertCount(1, $module->getPrizes($draw));
+        $this->assertSame(1, $module->getNumberOfWinners($draw));
+    }
+
+    public function testNumberOfWinnersIsTheNumberOfPlaces(): void
+    {
+        $module = new FrontendPrizeDraw();
+        $this->assertSame(10, $module->getNumberOfWinners($this->draw([$this->prize(1), $this->prize(2, 3), $this->prize(4, 10)])));
+        $this->assertSame(0, $module->getNumberOfWinners($this->draw([])));
+        $this->assertSame(0, $module->getNumberOfWinners(new Page(['fpd_prizes' => null])));
+    }
+
+    public function testPrizeForPlace(): void
+    {
+        $module = new FrontendPrizeDraw();
+        $draw = $this->draw([$this->prize(1, null, 'iPad'), $this->prize(2, 3, 'Gutschein'), $this->prize(4, 10, 'Kino')]);
+        $this->assertSame('iPad', $module->getPrizeForPlace($draw, 1)['description']);
+        $this->assertSame('Gutschein', $module->getPrizeForPlace($draw, 3)['description']);
+        $this->assertSame('Kino', $module->getPrizeForPlace($draw, 7)['description']);
+        $this->assertNull($module->getPrizeForPlace($draw, 11));
+    }
+
+    // ------------------------------------------------------------------ checking the places
+
+    public function testCompletePlacesAreValid(): void
+    {
+        $module = new FrontendPrizeDraw();
+        $this->assertSame([], $module->checkPlaces([[1, 1], [2, 3], [4, 10]]));
+        $this->assertSame([], $module->checkPlaces([[4, 10], [1, 1], [2, 3]]), 'the order of the entries does not matter');
+        $this->assertSame([], $module->checkPlaces([[1, 5]]), 'one prize for all winners');
+    }
+
+    public function testNoPrize(): void
+    {
+        $this->assertSame(['Please add at least one prize.'], (new FrontendPrizeDraw())->checkPlaces([]));
+    }
+
+    public function testPlacesMustStartAtOne(): void
+    {
+        $this->assertSame(['Place 1 has no prize.'], (new FrontendPrizeDraw())->checkPlaces([[2, 3]]));
+    }
+
+    public function testGap(): void
+    {
+        $this->assertSame(['Places 2 to 3 have no prize.'], (new FrontendPrizeDraw())->checkPlaces([[1, 1], [4, 10]]));
+    }
+
+    public function testOverlap(): void
+    {
+        $this->assertSame(['Place 3 has more than one prize.'], (new FrontendPrizeDraw())->checkPlaces([[1, 3], [3, 5]]));
+        $this->assertSame(['Place 1 has more than one prize.'], (new FrontendPrizeDraw())->checkPlaces([[1, 1], [1, 1]]));
+    }
+
+    public function testToLowerThanFrom(): void
+    {
+        $errors = (new FrontendPrizeDraw())->checkPlaces([[1, 1], [5, 2]]);
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('Place 5 to 2', $errors[0]);
+    }
+
+    public function testMissingPlace(): void
+    {
+        $this->assertSame(['Every prize needs a place (1 or higher).'], (new FrontendPrizeDraw())->checkPlaces([[0, 0], [0, 0]]));
+    }
+
+    // ------------------------------------------------------------------ check in the page editor
+
+    /** Calls the hook after ProcessPageEdit::processInput and returns the errors of the prizes inputfield */
+    private function validate(Page $page, int $level = 0): array
+    {
+        $inputfield = new class {
+            public array $errors = [];
+            public function error(string $text): void { $this->errors[] = $text; }
+        };
+        $form = new class($inputfield) {
+            public function __construct(private object $inputfield) {}
+            public function getChildByName(string $name) { return $name === 'fpd_prizes' ? $this->inputfield : null; }
+        };
+        $event = new HookEvent();
+        $event->object = new class($page) {
+            public function __construct(private Page $page) {}
+            public function getPage(): Page { return $this->page; }
+        };
+        $event->args = [$form, $level];
+
+        (new \ReflectionMethod(FrontendPrizeDraw::class, 'hookValidateDraw'))->invoke(new FrontendPrizeDraw(), $event);
+        return $inputfield->errors;
+    }
+
+    public function testEditorAcceptsCompletePlaces(): void
+    {
+        $this->assertSame([], $this->validate($this->draw([$this->prize(1), $this->prize(2, 3)])));
+    }
+
+    public function testEditorShowsGaps(): void
+    {
+        $this->assertSame(['Place 2 has no prize.'], $this->validate($this->draw([$this->prize(1), $this->prize(3)])));
+    }
+
+    public function testOtherTemplatesAreIgnored(): void
+    {
+        $page = new Page(['template' => (object)['name' => 'basic-page'], 'fpd_prizes' => [$this->prize(5)]]);
+        $this->assertSame([], $this->validate($page));
+    }
+
+    /** processInput() is called recursively for fieldsets: only the root form is checked (no double errors) */
+    public function testOnlyTheRootFormIsChecked(): void
+    {
+        $this->assertSame([], $this->validate($this->draw([$this->prize(5)]), 1));
+    }
+}

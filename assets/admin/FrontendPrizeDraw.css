@@ -1,0 +1,446 @@
+/*
+ * FrontendPrizeDraw admin styles - same look as the SwiperSlider module:
+ * cards with rounded corners, pill buttons, round icon badges in group colors, status badges, toggle switches.
+ */
+
+/* ---------------------------------------------------------------- colors (exactly the palette of SwiperSlider: FieldSettings.css + red/amber/blue of InputfieldSwiperSlider.css) */
+.Fpd, .FpdCfg { --fpd: #2a6ebb; --fpd-tint: rgba(42, 110, 187, 0.12); }
+.Fpd--slate, .FpdCfg--slate { --fpd: #475569; --fpd-tint: rgba(71, 85, 105, 0.13); }
+.Fpd--blue, .FpdCfg--blue { --fpd: #2f8cff; --fpd-tint: rgba(47, 140, 255, 0.13); }
+.Fpd--green, .FpdCfg--green { --fpd: #16a34a; --fpd-tint: rgba(22, 163, 74, 0.13); }
+.Fpd--violet, .FpdCfg--violet { --fpd: #8b5cf6; --fpd-tint: rgba(139, 92, 246, 0.14); }
+.Fpd--orange, .FpdCfg--orange { --fpd: #d97706; --fpd-tint: rgba(245, 158, 11, 0.16); }
+.Fpd--teal, .FpdCfg--teal { --fpd: #0d9488; --fpd-tint: rgba(13, 148, 136, 0.13); }
+.Fpd--pink, .FpdCfg--pink { --fpd: #db2777; --fpd-tint: rgba(219, 39, 119, 0.12); }
+.Fpd--indigo, .FpdCfg--indigo { --fpd: #4f46e5; --fpd-tint: rgba(79, 70, 229, 0.12); }
+.Fpd--cyan, .FpdCfg--cyan { --fpd: #0891b2; --fpd-tint: rgba(8, 145, 178, 0.13); }
+.Fpd--red, .FpdCfg--red { --fpd: #b3283a; --fpd-tint: rgba(190, 40, 55, 0.08); }
+.Fpd--amber, .FpdCfg--amber { --fpd: #d98a00; --fpd-tint: rgba(255, 179, 0, 0.18); }
+
+/* ---------------------------------------------------------------- round icon badge */
+.FpdIcon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	box-sizing: border-box;
+	width: 2.2em;
+	height: 2.2em;
+	border-radius: 50%;
+	background: var(--fpd-tint);
+	color: var(--fpd);
+	font-size: 0.95em;
+	line-height: 1;
+	vertical-align: middle;
+	transition: background-color 0.15s, color 0.15s;
+}
+.FpdIcon--solid { background: var(--fpd); color: #fff; }
+.FpdIcon--small { width: 1.9em; height: 1.9em; font-size: 0.85em; }
+
+/* ---------------------------------------------------------------- status badge (pill) */
+.FpdBadge {
+	/* same as the language pills of SwiperSlider (.SwiperCheckHint__lang): white, border and text in the color */
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	padding: 0.1em 0.7em 0.1em 0.5em;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	background: #fff;
+	color: var(--fpd);
+	font-size: 0.9em;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+.FpdBadge .fa { font-size: 0.85em; }
+.FpdBadge--count { min-width: 1.6em; justify-content: center; padding: 0.1em 0.6em; }
+.FpdBadges { display: inline-flex; flex-wrap: wrap; gap: 0.35em; }
+.FpdStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.35em; }
+
+/* place: round number */
+.FpdPlace {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2em;
+	height: 2em;
+	border-radius: 50%;
+	background: var(--fpd);
+	color: #fff;
+	font-weight: 700;
+	font-size: 0.9em;
+}
+
+/* ---------------------------------------------------------------- pill buttons */
+.FpdBtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45em;
+	min-height: 2.3em;
+	padding: 0.35em 1.1em 0.35em 0.95em;
+	border: 1px solid var(--fpd);
+	border-radius: 999px;
+	background: var(--fpd);
+	color: #fff !important;
+	font: inherit;
+	font-weight: 600;
+	line-height: 1.3;
+	text-decoration: none !important;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+	transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.FpdBtn:hover,
+.FpdBtn:focus-visible {
+	filter: brightness(0.9);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+	outline: none;
+}
+.FpdBtn:focus-visible { outline: 2px solid var(--fpd); outline-offset: 2px; }
+.FpdBtn:active { transform: translateY(1px); }
+
+/* outline variant: tint background, colored text */
+.FpdBtn--outline {
+	background: var(--fpd-tint);
+	color: var(--fpd) !important;
+	border-color: var(--fpd);
+	box-shadow: none;
+}
+.FpdBtn--outline:hover,
+.FpdBtn--outline:focus-visible {
+	background: var(--fpd);
+	border-color: var(--fpd);
+	color: #fff !important;
+}
+/* in the page editor the admin theme styles every button: keep the colors of the module */
+.InputfieldForm .FpdBtn--outline {
+	background: var(--fpd-tint) !important;
+	border: 1px solid var(--fpd) !important;
+	color: var(--fpd) !important;
+}
+.InputfieldForm .FpdBtn--outline:hover,
+.InputfieldForm .FpdBtn--outline:focus-visible {
+	background: var(--fpd) !important;
+	color: #fff !important;
+}
+.FpdBtn--small { min-height: 0; padding: 0.2em 0.85em 0.2em 0.7em; font-size: 0.85em; }
+
+.FpdBtn[disabled],
+.FpdBtn[disabled]:hover {
+	background: #e3e7ec;
+	border-color: #d3d7dd;
+	color: #7a7f87 !important;
+	box-shadow: none;
+	cursor: not-allowed;
+	transform: none;
+}
+
+/* round icon button (edit) */
+.FpdIconBtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.9em;
+	height: 1.9em;
+	margin-left: 0.4em;
+	border-radius: 50%;
+	background: var(--fpd-tint);
+	color: var(--fpd) !important;
+	font-size: 0.85em;
+	text-decoration: none !important;
+	vertical-align: middle;
+	transition: background-color 0.15s, color 0.15s;
+}
+.FpdIconBtn:hover, .FpdIconBtn:focus-visible { background: var(--fpd); color: #fff !important; outline: none; }
+
+.FpdActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; }
+.FpdActions form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0; }
+
+/* ---------------------------------------------------------------- cards */
+.FpdCard {
+	margin: 0 0 1.2em;
+	padding: 1em 1.2em;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	border-radius: 10px;
+	background: #fff;
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+.FpdCard:hover { border-color: rgba(0, 0, 0, 0.2); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08); }
+.FpdCard__head {
+	display: flex;
+	align-items: center;
+	gap: 0.7em;
+	margin: -0.1em 0 0.9em;
+	padding-bottom: 0.6em;
+	border-bottom: 2px solid var(--fpd-tint);
+}
+.FpdCard__title { margin: 0 !important; font-size: 1.15em; font-weight: 700; }
+.FpdCard__aside { margin-left: auto; }
+.FpdCard__text { margin: 0 0 0.8em; }
+.FpdCard--danger { border-color: rgba(190, 40, 55, 0.3); }
+.FpdCard--danger:hover { border-color: rgba(190, 40, 55, 0.5); }
+.FpdCard .AdminDataTable { margin-bottom: 0.4em; }
+
+/* key/value line in the head card */
+.FpdMeta { display: flex; flex-wrap: wrap; gap: 0.8em 1.6em; align-items: center; }
+.FpdMeta__item { display: inline-flex; align-items: center; gap: 0.55em; }
+.FpdMeta__label { display: block; font-size: 0.8em; opacity: 0.7; line-height: 1.2; }
+.FpdMeta__value { display: block; font-weight: 600; line-height: 1.3; }
+
+/* ---------------------------------------------------------------- stat tiles */
+.FpdStats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+	gap: 0.8em;
+	margin: 0 0 1.2em;
+}
+/* icon and number at the top of every card: a label on two lines does not move them, all cards have the same height */
+.FpdStat {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.8em;
+	padding: 0.8em 1em;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	border-left: 4px solid var(--fpd);
+	border-radius: 10px;
+	background: #fff;
+}
+.FpdStat__value { display: block; font-size: 1.6em; font-weight: 700; line-height: 1.1; color: var(--fpd); }
+.FpdStat > div { min-width: 0; }
+.FpdStat__label { display: block; margin-top: 0.15em; font-size: 0.85em; line-height: 1.3; opacity: 0.75; overflow-wrap: break-word; }
+
+/* ---------------------------------------------------------------- notes */
+.FpdNote {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6em;
+	margin: 0.8em 0 0;
+	padding: 0.6em 0.9em;
+	border-radius: 6px;
+	border-left: 4px solid var(--fpd);
+	background: var(--fpd-tint);
+	color: var(--fpd);
+}
+.FpdNote ul { margin: 0; padding-left: 1.1em; }
+.FpdNote p { margin: 0; }
+
+.FpdCode {
+	display: inline-block;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 0.2em 0.6em;
+	border-radius: 6px;
+	background: #f2f6fb;
+	color: #1f5a9e;
+	font-size: 0.85em;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+/* period in the overview: one line per date, icon, date and time never wrap */
+.FpdPeriod { display: inline-flex; flex-direction: column; gap: 0.3em; }
+.FpdPeriod__row { display: inline-flex; align-items: center; gap: 0.5em; white-space: nowrap; }
+.FpdPeriod__row .fa { width: 1.1em; text-align: center; opacity: 0.55; }
+.FpdPeriod__time { opacity: 0.75; }
+.FpdPeriod__date:empty, .FpdPeriod__time:empty { display: none; }
+
+.FpdConfirm { display: inline-flex; align-items: center; gap: 0.4em; font-weight: 600; color: #b3283a; }
+
+/* ---------------------------------------------------------------- page editor and module configuration */
+/* round badge behind the icon of every field, in the color of its group */
+.FpdCfg .InputfieldHeader .InputfieldHeaderIcon,
+.FpdCfg.InputfieldHeader .InputfieldHeaderIcon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 1.9em;
+	height: 1.9em;
+	margin-right: 0.6em;
+	border-radius: 50%;
+	background: var(--fpd-tint);
+	color: var(--fpd);
+	font-size: 0.85em;
+	line-height: 1;
+	vertical-align: middle;
+	transition: background-color 0.15s, color 0.15s;
+}
+.FpdCfg:hover > .InputfieldHeader .InputfieldHeaderIcon,
+.FpdCfg .Inputfield:hover > .InputfieldHeader .InputfieldHeaderIcon {
+	background: var(--fpd);
+	color: #fff;
+}
+
+/* yes/no checkboxes as toggle switches */
+.FpdCfg.InputfieldCheckbox input[type="checkbox"],
+.FpdCfg .InputfieldCheckbox input[type="checkbox"] {
+	-webkit-appearance: none;
+	appearance: none;
+	position: relative;
+	box-sizing: border-box;
+	flex: none;
+	width: 2.7em;
+	height: 1.5em;
+	margin: 0 0.6em 0 0;
+	border: 0;
+	border-radius: 1.5em;
+	background: #cbd5e1 none;
+	vertical-align: middle;
+	cursor: pointer;
+	transition: background-color 0.18s;
+}
+.FpdCfg.InputfieldCheckbox input[type="checkbox"]::after,
+.FpdCfg .InputfieldCheckbox input[type="checkbox"]::after {
+	content: "";
+	position: absolute;
+	top: 0.2em;
+	left: 0.2em;
+	width: 1.1em;
+	height: 1.1em;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+	transition: transform 0.18s;
+}
+.FpdCfg.InputfieldCheckbox input[type="checkbox"]:checked,
+.FpdCfg.InputfieldCheckbox input[type="checkbox"]:checked:focus,
+.FpdCfg .InputfieldCheckbox input[type="checkbox"]:checked,
+.FpdCfg .InputfieldCheckbox input[type="checkbox"]:checked:focus {
+	background: var(--fpd) none;
+}
+.FpdCfg.InputfieldCheckbox input[type="checkbox"]:checked::after,
+.FpdCfg .InputfieldCheckbox input[type="checkbox"]:checked::after { transform: translateX(1.2em); }
+.FpdCfg.InputfieldCheckbox input[type="checkbox"]:focus-visible,
+.FpdCfg .InputfieldCheckbox input[type="checkbox"]:focus-visible { outline: 2px solid var(--fpd); outline-offset: 2px; }
+
+/* progress of the winner emails */
+.FpdProgress {
+	height: 0.7em;
+	margin: 0.2em 0 0.9em;
+	border-radius: 999px;
+	background: var(--fpd-tint);
+	overflow: hidden;
+}
+.FpdProgress > span {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--fpd);
+	transition: width 0.3s;
+}
+
+/* commands in the module configuration */
+.FpdCmd {
+	display: block;
+	margin: 0.3em 0 0.8em;
+	padding: 0.5em 0.8em;
+	border-radius: 6px;
+	background: #f2f6fb;
+	color: #1f5a9e;
+	font-size: 0.9em;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+	.FpdCard { padding: 0.8em; }
+	.FpdCard__head { flex-wrap: wrap; }
+}
+
+/* email template picker: every preview in the size of the previews of FrontendForms (200 x 200), a larger picture (e.g. of a custom template) is scaled down */
+.FpdCfg ul.thumbnails.image_picker_selector li .thumbnail img {
+	display: block;
+	width: 200px;
+	max-width: 100%;
+	height: 200px;
+	object-fit: contain;
+	object-position: center top;
+	background: #f0f1f3;
+}
+.FpdCfg ul.thumbnails.image_picker_selector li .thumbnail p {
+	max-width: 200px;
+	margin-left: auto;
+	margin-right: auto;
+}
+
+/* statistics: charts of FrontendForms (Chart.js) in a grid */
+.FpdCharts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(26em, 1fr));
+	gap: 1.25em;
+	margin-top: 1.25em;
+}
+.FpdChart {
+	min-width: 0;
+	padding: 0.9em 1em;
+	border: 1px solid #e3e7ec;
+	border-radius: 10px;
+	background: #fff;
+}
+.FpdChart .ff-chart-data { margin-top: 0.6em; font-size: 0.9em; }
+.FpdChart .FpdChartNote { margin: 0.6em 0 0; font-size: 0.85em; line-height: 1.4; color: #64748b; }
+.FpdChart .ff-chart-data summary { cursor: pointer; color: var(--fpd, #0d9488); }
+.FpdChart .ff-chart-data table { width: 100%; margin-top: 0.5em; border-collapse: collapse; }
+.FpdChart .ff-chart-data th,
+.FpdChart .ff-chart-data td { padding: 0.25em 0.5em; border-bottom: 1px solid #eef0f3; text-align: left; }
+.FpdChart .ff-chart-data td { text-align: right; }
+
+/* phases of a draw as steps (overview of a draw) */
+.FpdSteps { list-style: none; margin: 0.3em 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--fpd-steps, 4), minmax(0, 1fr)); gap: 0.75em; }
+.FpdSteps .FpdStep { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3em; margin: 0; padding: 0; text-align: center; }
+.FpdStep::before { content: ""; position: absolute; top: calc(1.25em - 1.5px); left: calc(-50% - 0.75em); right: 50%; height: 3px; background: #e2e8f0; }
+.FpdStep:first-child::before { display: none; }
+.FpdStep--done::before { background: #2f8cff; }
+.FpdStep--now::before { background: var(--fpd); }
+.FpdStep__dot { position: relative; z-index: 1; box-sizing: border-box; width: 2.5em; height: 2.5em; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; color: #94a3b8; display: flex; align-items: center; justify-content: center; margin-bottom: 0.2em; }
+.FpdStep--done .FpdStep__dot { background: #2f8cff; border-color: #2f8cff; color: #fff; }
+.FpdStep--now .FpdStep__dot { background: var(--fpd); border-color: var(--fpd); color: #fff; box-shadow: 0 0 0 5px var(--fpd-tint); }
+.FpdStep--skipped .FpdStep__dot { border-style: dashed; }
+.FpdStep__title { font-weight: 700; }
+.FpdStep--now .FpdStep__title { color: var(--fpd); }
+.FpdStep--todo .FpdStep__title, .FpdStep--skipped .FpdStep__title { opacity: 0.65; }
+.FpdStep__sub { font-size: 0.85em; line-height: 1.4; opacity: 0.75; }
+.FpdCheck { display: flex; align-items: flex-start; gap: 0.8em; margin: 1.2em 0 0; padding: 0.8em 1.1em; border: 1px solid; border-radius: 10px; color: #334155; }
+.FpdCheck > .fa { font-size: 1.35em; margin-top: 0.05em; }
+.FpdCheck > div { display: flex; flex-direction: column; gap: 0.2em; min-width: 0; }
+.FpdCheck__title { font-weight: 700; }
+.FpdCheck__text { line-height: 1.5; }
+.FpdCheck__hint { font-size: 0.85em; opacity: 0.8; line-height: 1.4; }
+.FpdCheck--warning { border-color: #f59e0b; background: #fffbeb; }
+.FpdCheck--warning > .fa, .FpdCheck--warning .FpdCheck__title { color: #b45309; }
+.FpdCheck--ok { border-color: #22c55e; background: #f0fdf4; }
+.FpdCheck--ok > .fa, .FpdCheck--ok .FpdCheck__title { color: #15803d; }
+.FpdMeta--below { margin-top: 1.2em; padding-top: 1em; border-top: 1px solid #e8edf3; }
+@media (max-width: 640px) {
+	.FpdSteps { grid-template-columns: 1fr; }
+	.FpdStep::before { display: none; }
+}
+
+/* cancellation of a draw */
+.FpdCancelReason { margin: 0.6em 0 0.8em; padding: 0.8em 1em; border-left: 4px solid #b3283a; border-radius: 6px; background: rgba(190, 40, 55, 0.06); }
+.FpdCancelReason > :first-child { margin-top: 0; }
+.FpdCancelReason > :last-child { margin-bottom: 0; }
+#fpd-cancel-form .FpdActions { margin-top: 0.4em; }
+
+/* links from the tab "Management" in the page editor land on a card: space for the sticky header, short highlight */
+.FpdCard[id] { scroll-margin-top: 90px; }
+.FpdCard:target { box-shadow: 0 0 0 3px rgba(59, 130, 246, .45); transition: box-shadow .3s; }
+.FpdManageHint { margin: 0; }
+
+/* winners table: postal address of a confirmed prize, buttons "Prize sent" / "Draw a replacement" */
+.FpdAddress { margin-top: .35em; font-size: .9em; line-height: 1.4; }
+.FpdWinnerActions { display: flex; flex-wrap: wrap; gap: .35em; align-items: center; }
+.FpdWinnerActions form { margin: 0; }
+
+/* choice of the test emails: one checkbox for all, two groups (participants, managers) */
+.FpdActions--testmails form { display: flex; flex-direction: column; align-items: flex-start; gap: .9em; width: 100%; }
+.FpdMailPicker { width: 100%; }
+.FpdMailPicker__all { display: inline-flex; align-items: center; gap: .45em; font-weight: 600; margin-bottom: .6em; }
+.FpdMailPicker__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .8em 1.5em; }
+.FpdMailPicker__group { border: 1px solid rgba(100, 116, 139, .25); border-radius: 10px; padding: .6em .9em .7em; margin: 0; }
+.FpdMailPicker__group legend { padding: 0 .35em; font-weight: 600; color: var(--fpd, #4f46e5); }
+.FpdMailPicker__item { display: flex; align-items: center; gap: .45em; padding: .15em 0; }
+.FpdMailPicker__groupAll { display: inline-flex; align-items: center; gap: .45em; cursor: pointer; }

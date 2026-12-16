@@ -1,0 +1,36 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/ClaimForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--claimform-php",
+    "translations": {
+        "4d62b4da10ebdc5f72fe408418739161": {
+            "text": "Straße und Hausnummer"
+        },
+        "572ed696f21038e6cc6c86bb272a3222": {
+            "text": "PLZ"
+        },
+        "57d056ed0984166336b7879c2af3657f": {
+            "text": "Ort"
+        },
+        "59716c97497eb9694541f7c3d37b1a4d": {
+            "text": "Land"
+        },
+        "1f8261d17452a959e013666c5df45e07": {
+            "text": "Telefonnummer"
+        },
+        "7724076d0ccc93dbb00326dbedfeee14": {
+            "text": "Bitte gib eine gültige Telefonnummer ein."
+        },
+        "2a6f277c262444b8e33da43807376bf1": {
+            "text": "Nur für Rückfragen zur Zustellung deines Gewinns."
+        },
+        "08ba566c51ce79f9e754de8f840c15cc": {
+            "text": "Gewinn bestätigen"
+        },
+        "516a917ab1a6a6c6061897bf0149cbf1": {
+            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu."
+        },
+        "4ba017e20508763baff7871e27203762": {
+            "text": "Leider konnte dein Gewinn nicht bestätigt werden. Möglicherweise ist der Link abgelaufen."
+        }
+    }
+}

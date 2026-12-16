@@ -1,0 +1,746 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FrontendPrizeDraw\Tests\Integration;
+
+use PHPUnit\Framework\TestCase;
+use ProcessWire\HookEvent;
+use ProcessWire\Page;
+use ProcessWire\User;
+
+/**
+ * Prize draw manager (notifications by email) and automatic draws.
+ * Works with its own role and user, which are removed afterwards. No email is really sent.
+ */
+final class QuizAdminTest extends TestCase
+{
+    use SeedsDraw;
+
+    private const ROLE = 'fpd-test-manager';
+
+    /** @var \ProcessWire\WireMail[] */
+    private array $mails = [];
+    private string $hookId = '';
+    private array $adminRolesBefore = [];
+    private ?User $admin = null;
+
+    protected function setUp(): void
+    {
+        $this->mails = [];
+        $this->hookId = $this->api()->addHookBefore('WireMail::send', function (HookEvent $event) {
+            $event->replace = true;
+            $event->return = 1;
+            $this->mails[] = $event->object;
+        }, ['priority' => 200]);
+
+        $role = $this->api('roles')->get(self::ROLE);
+        if (!$role->id) {
+            $role = $this->api('roles')->add(self::ROLE);
+        }
+        $user = $this->api('users')->add('fpd-test-admin-' . bin2hex(random_bytes(3)));
+        $user->of(false);
+        $user->email = 'manager@example.com';
+        $user->addRole($role);
+        $this->api('users')->save($user);
+        $this->admin = $user;
+
+        $this->adminRolesBefore = (array)$this->module()->get('adminRoles');
+        $this->setAdminRoles([self::ROLE]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->api()->removeHook($this->hookId);
+        $this->removeSeeds();
+        foreach ($this->api('users')->find('name^=fpd-test-admin-, include=all') as $user) {
+            $this->api('users')->delete($user);
+        }
+        $this->setAdminRoles($this->adminRolesBefore);
+    }
+
+    /** The role is removed once after all tests: deleting and adding it in every test would leave a stale role in the cache of $roles */
+    public static function tearDownAfterClass(): void
+    {
+        $roles = \ProcessWire\wire('roles');
+        $role = $roles->get(self::ROLE);
+        if ($role->id) {
+            $roles->delete($role);
+        }
+    }
+
+    private function setAdminRoles(array $roles): void
+    {
+        $this->module()->set('adminRoles', $roles);
+        $method = new \ReflectionMethod($this->module(), 'updateFieldSettings');
+        $method->invoke($this->module()); // as after saving the module configuration
+    }
+
+    /** @return \ProcessWire\WireMail[] the emails to the prize draw manager */
+    private function adminMails(): array
+    {
+        return array_values(array_filter($this->mails, fn($mail) => array_key_exists('manager@example.com', $mail->to)));
+    }
+
+    private function addConfirmedParticipants(Page $draw, int $count): void
+    {
+        $repository = $this->module()->participants();
+        for ($i = 1; $i <= $count; $i++) {
+            $token = bin2hex(random_bytes(8));
+            $repository->add($draw->id, ['email' => "fpd-admin-$i-" . bin2hex(random_bytes(3)) . '@example.com', 'firstname' => "First$i", 'lastname' => "Last$i", 'token' => $token]);
+            $repository->confirm($draw->id, $token);
+        }
+    }
+
+    private function endedDraw(array $values = []): Page
+    {
+        return $this->createDraw(array_merge(['fpd_start' => time() - 7200, 'fpd_end' => time() - 60, 'fpd_admin' => $this->admin], $values));
+    }
+
+    // ------------------------------------------------------------------ prize draw manager
+
+    public function testOnlyUsersWithAnAllowedRoleCanBeChosen(): void
+    {
+        $draw = $this->createDraw();
+        $field = $this->api('fields')->get('fpd_admin');
+        $selectable = $field->getInputfield($draw)->getSelectablePages($draw);
+        $this->assertTrue($selectable->has($this->admin));
+        $this->assertFalse($selectable->has($this->api('users')->get('guest')), 'guest has no other role');
+
+        $this->setAdminRoles(['superuser']);
+        $selectable = $this->api('fields')->get('fpd_admin')->getInputfield($draw)->getSelectablePages($draw);
+        $this->assertFalse($selectable->has($this->admin), 'the role is no longer allowed');
+    }
+
+    public function testTheManagerMustStillHaveAnAllowedRole(): void
+    {
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $this->assertTrue($draw->getUnformatted('fpd_admin')->has($this->admin), 'the prize draw manager was saved');
+        $this->assertSame([$this->admin->id], array_map(fn($user) => $user->id, $this->module()->getManagers($draw)));
+        $this->setAdminRoles(['superuser']);
+        $this->assertSame([], $this->module()->getManagers($draw), 'no notifications any more');
+        $this->assertSame([], $this->module()->getManagers($this->createDraw()), 'no prize draw manager chosen');
+    }
+
+    /** Several managers: every one gets the notifications, with their own name */
+    public function testSeveralManagers(): void
+    {
+        $second = $this->api('users')->add('fpd-test-admin-' . bin2hex(random_bytes(3)));
+        $second->of(false);
+        $second->email = 'second@example.com';
+        $second->addRole($this->api('roles')->get(self::ROLE));
+        $this->api('users')->save($second);
+        $noEmail = $this->api('users')->add('fpd-test-admin-' . bin2hex(random_bytes(3)));
+        $noEmail->of(false);
+        $noEmail->addRole($this->api('roles')->get(self::ROLE));
+        $this->api('users')->save($noEmail);
+
+        $field = $this->api('fields')->get('fpd_admin');
+        $this->assertSame(\ProcessWire\FieldtypePage::derefAsPageArray, (int)$field->get('derefAsPage'), 'several users can be chosen');
+        $this->assertSame('InputfieldAsmSelect', $field->get('inputfield'));
+
+        $draw = $this->createDraw();
+        $draw->of(false);
+        $draw->fpd_admin->add($this->admin);
+        $draw->fpd_admin->add($second);
+        $draw->fpd_admin->add($noEmail);
+        $draw->save('fpd_admin');
+        $draw = $this->api('pages')->getFresh($draw->id);
+
+        $this->assertSame([$this->admin->id, $second->id], array_map(fn($user) => $user->id, $this->module()->getManagers($draw)), 'only users with an email address');
+        $this->assertTrue($this->module()->notifyDailyReport($draw, ['total' => 1, 'confirmed' => 1, 'eligible' => 1]));
+        $recipients = array_map(fn($mail) => array_key_first($mail->to), $this->mails);
+        $this->assertSame(['manager@example.com', 'second@example.com'], $recipients, 'one email per manager');
+        $this->assertStringContainsString($second->name, $this->mails[1]->body, 'with the name of the manager');
+        $this->assertSame('manager@example.com', $this->module()->getTestRecipient($draw), 'test emails: the first manager');
+        $hint = 'So far there are not enough participants: {eligible} in the draw for {places} prize(s), {missing} still missing. We recommend promoting the prize draw, for example in a newsletter or on social media.';
+        $this->assertStringContainsString($this->t($hint, ['eligible' => 1, 'places' => 3, 'missing' => 2]), $this->mails[0]->body, '1 participant for 3 prizes: recommend promoting the draw');
+
+        $this->mails = [];
+        $this->module()->notifyDailyReport($draw, ['total' => 4, 'confirmed' => 3, 'eligible' => 3]);
+        $this->assertStringNotContainsString($this->t($hint, ['eligible' => 3, 'places' => 3, 'missing' => 0]), $this->mails[0]->body, 'as many participants as prizes: no hint');
+    }
+
+    public function testNotificationsWhenWinnersAreDrawnAndInformed(): void
+    {
+        $draw = $this->endedDraw();
+        $this->addConfirmedParticipants($draw, 4);
+        $this->module()->drawWinners($draw);
+        $this->module()->sendWinnerMails($draw);
+
+        $admin = $this->adminMails();
+        $this->assertCount(2, $admin, 'drawn + informed');
+        $this->assertStringContainsString((string)$draw->title, $admin[0]->subject);
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{count} winner(s) of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}", 'count', ['count' => 3, 'participants' => 4, 'title' => (string)$draw->title]), $admin[0]->body);
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{sent} winner(s) of \"{title}\" have been informed by email:\n\n{winners}", 'sent', ['sent' => 3, 'title' => (string)$draw->title]), $admin[1]->body);
+        $this->assertStringContainsString('draw/?id=' . $draw->id, $admin[1]->body, 'link to the prize draw');
+
+        // both emails list the winners with place, name, email and prize
+        foreach ($this->module()->participants()->winners($draw->id) as $winner) {
+            $line = sprintf('%d. %s %s <%s>', $winner['place'], $winner['firstname'], $winner['lastname'], $winner['email']);
+            $this->assertStringContainsString($line, $admin[0]->body, 'drawn: ' . $line);
+            $this->assertStringContainsString($line, $admin[1]->body, 'informed: ' . $line);
+            $this->assertStringContainsString(htmlspecialchars($line), $admin[1]->bodyHTML, 'escaped in the HTML version');
+        }
+        $this->assertStringContainsString('1. First', $admin[0]->body);
+        $this->assertStringContainsString('– 1st prize', $admin[0]->body, 'the prize as text');
+        $this->assertStringContainsString('– 2nd prize', $admin[0]->body, 'the prize without its link');
+    }
+
+    public function testNoNotificationsWithoutManager(): void
+    {
+        $draw = $this->endedDraw(['fpd_admin' => null]);
+        $this->addConfirmedParticipants($draw, 2);
+        $this->module()->drawWinners($draw);
+        $this->module()->sendWinnerMails($draw);
+        $this->assertCount(0, $this->adminMails());
+    }
+
+    public function testStatisticsEmailOnTheChosenWeekdays(): void
+    {
+        $friday = strtotime('next friday 12:00');
+        $running = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday - 3 * 86400, 'fpd_end' => $friday + 3600]); // also running on Thursday
+        $this->addConfirmedParticipants($running, 3);
+        $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday - 10 * 86400, 'fpd_end' => $friday - 5 * 86400]); // ended, not drawn yet
+        $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday - 10 * 86400, 'fpd_end' => $friday - 5 * 86400, 'fpd_drawn_at' => $friday - 4 * 86400]); // drawn
+        $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday + 3600, 'fpd_end' => $friday + 7200]); // not started yet
+
+        $this->module()->sendDailyReports($friday);
+        $about = fn(Page $draw) => array_values(array_filter($this->adminMails(), fn($mail) => preg_match('/[?&]id=' . $draw->id . '\\b/', $mail->body)));
+        $this->assertCount(1, $this->adminMails(), 'Friday (default): only while the form is shown, not before the start, not after the end (drawn or not)');
+        $this->assertCount(1, $about($running));
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe current numbers of \"{title}\":\n\nParticipants in total: {total}\nConfirmed: {confirmed}\nIn the draw (confirmed and correct answer): {eligible}\n\nParticipation ends on {end}.", 'confirmed', ['confirmed' => 3]), $about($running)[0]->body);
+
+        $this->mails = [];
+        $this->module()->sendDailyReports($friday - 86400);
+        $this->assertCount(0, $this->adminMails(), 'Thursday: no statistics email');
+
+        // all weekdays checked = daily
+        $field = $this->api('fields')->get('fpd_report_days');
+        $this->assertNotNull($field, 'field of the weekdays');
+        $options = $field->type->getOptions($field);
+        $this->assertCount(7, $options, 'Monday to Sunday');
+        $running->of(false);
+        $running->set('fpd_report_days', array_map(fn($option) => (int)$option->id, iterator_to_array($options)));
+        $running->save('fpd_report_days');
+        $running = $this->api('pages')->getFresh($running->id);
+        $this->assertSame(range(1, 7), $this->module()->getReportDays($running));
+        $this->api('pages')->uncacheAll(); // the cron job finds the draws again (in a new request, as in real life)
+        $this->module()->sendDailyReports($friday - 86400);
+        $this->assertCount(1, $this->adminMails(), 'daily: also on Thursday');
+
+        // switched off: no statistics email at all
+        $running->of(false);
+        $running->set('fpd_report_off', 1);
+        $running->save('fpd_report_off');
+        $this->api('pages')->uncacheAll();
+        $this->mails = [];
+        $this->module()->sendDailyReports($friday);
+        $this->module()->sendDailyReports($friday - 86400);
+        $this->assertCount(0, $about($this->api('pages')->getFresh($running->id)), 'no statistics email when it is switched off');
+    }
+
+    /** Nobody draws: after 3 days one email to the superusers, after 7 days the module draws the winners itself */
+    public function testEscalationAndFallbackDraw(): void
+    {
+        $module = $this->module();
+        $since = $module->get('escalationSince');
+        $now = time();
+        $draw = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $now - 10 * 86400, 'fpd_end' => $now - 3600]);
+        $this->addConfirmedParticipants($draw, 2);
+        $empty = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $now - 10 * 86400, 'fpd_end' => $now - 3600]);
+        $draws = new \ProcessWire\PageArray();
+        $draws->import([$draw, $empty]); // only the test draws, never the real ones of the site
+        $cache = $this->api('cache');
+        foreach ($draws as $d) {
+            $cache->delete(\ProcessWire\FrontendPrizeDraw::CACHE_ESCALATED . $d->id);
+        }
+        // one fake superuser, so that no real superuser of the site is involved
+        $super = $this->api('users')->add('fpd-test-admin-super-' . bin2hex(random_bytes(3))); // deleted in tearDown()
+        $super->of(false);
+        $super->email = 'super@example.com';
+        $this->api('users')->save($super);
+        $superHook = $this->api()->addHookAfter('FrontendPrizeDraw::getSuperusers', fn(HookEvent $event) => $event->return = [$super]);
+        $superMails = fn() => array_values(array_filter($this->mails, fn($mail) => array_key_exists('super@example.com', $mail->to)));
+
+        try {
+            $module->set('escalationSince', 0);
+            $end = (int)$draw->getUnformatted('fpd_end');
+            $this->assertSame(3, $module->getEscalateAfterDays(), '3 days by default');
+            $this->assertSame(7, $module->getFallbackDrawAfterDays(), '7 days by default');
+            $this->assertSame($end + 3 * 86400, $module->getEscalationTime($draw));
+            $this->assertSame($end + 7 * 86400, $module->getFallbackDrawTime($draw));
+
+            $this->assertSame(0, $module->sendEscalations($now + 2 * 86400, $draws), 'not yet');
+            $this->assertSame(1, $module->sendEscalations($now + 3 * 86400, $draws), 'only the draw with participants');
+            $this->assertCount(1, $superMails());
+            $body = $superMails()[0]->body;
+            $this->assertStringContainsString('manager@example.com', $body, 'the managers are named');
+            $this->assertStringContainsString($this->t('If nobody draws the winners, they are drawn automatically on {fallback}.', ['fallback' => date('d.m.Y H:i', $end + 7 * 86400)]), $body);
+            $this->assertSame(0, $module->sendEscalations($now + 4 * 86400, $draws), 'only once');
+
+            $this->assertSame(0, $module->runFallbackDraws($now + 6 * 86400, $draws), 'not yet');
+            $this->mails = [];
+            $this->assertSame(1, $module->runFallbackDraws($now + 7 * 86400, $draws), 'the draw without participants stays blocked');
+            $this->api('pages')->uncacheAll();
+            $fresh = $this->api('pages')->getFresh($draw->id);
+            $this->assertNotEmpty($fresh->getUnformatted('fpd_drawn_at'), 'drawn');
+            $this->assertNotEmpty($module->participants()->winners((int)$draw->id));
+            $subject = $this->t('The winners were drawn automatically');
+            $this->assertNotEmpty(array_filter($this->adminMails(), fn($mail) => str_contains($mail->subject, $subject)), 'the managers are told why');
+            $this->assertNotEmpty(array_filter($superMails(), fn($mail) => str_contains($mail->subject, $subject)), 'the superusers too');
+            $this->assertSame(0, $module->getFallbackDrawTime($fresh), 'drawn: nothing to do any more');
+
+            $module->set('escalationSince', $now);
+            $this->assertSame($now + 7 * 86400, $module->getFallbackDrawTime($empty), 'draws that ended before the update count from the installation');
+            $module->set('fallbackDrawAfterDays', 0);
+            $this->assertSame(0, $module->getFallbackDrawTime($empty), '0 = off');
+        } finally {
+            $module->set('escalationSince', $since);
+            $module->set('fallbackDrawAfterDays', 7);
+            $this->api()->removeHook($superHook);
+            foreach ([$draw, $empty] as $d) {
+                $cache->delete(\ProcessWire\FrontendPrizeDraw::CACHE_ESCALATED . $d->id);
+            }
+        }
+    }
+
+    public function testReminderToDrawTheWinners(): void
+    {
+        $now = time();
+        $manual = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $now - 5 * 86400, 'fpd_end' => $now - 25 * 3600]);
+        $this->addConfirmedParticipants($manual, 2);
+        $automatic = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_auto_draw' => 1, 'fpd_start' => $now - 5 * 86400, 'fpd_end' => $now - 25 * 3600]);
+        $this->addConfirmedParticipants($automatic, 1);
+        $empty = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $now - 5 * 86400, 'fpd_end' => $now - 25 * 3600]);
+        $recent = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $now - 5 * 86400, 'fpd_end' => $now - 23 * 3600]); // ended less than 24 hours ago
+        $this->addConfirmedParticipants($recent, 1);
+        $drawn = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $now - 5 * 86400, 'fpd_end' => $now - 25 * 3600, 'fpd_drawn_at' => $now - 3600]);
+        $draws = new \ProcessWire\PageArray();
+        $draws->import([$manual, $automatic, $empty, $recent, $drawn]); // only the test draws, never the real ones of the site
+        $cache = $this->api('cache');
+        foreach ($draws as $draw) {
+            $cache->delete(\ProcessWire\FrontendPrizeDraw::CACHE_DRAW_REMINDER . $draw->id);
+        }
+        $about = fn(Page $draw) => array_values(array_filter($this->adminMails(), fn($mail) => preg_match('/[?&]id=' . $draw->id . '\\b/', $mail->body)));
+
+        try {
+            $this->assertSame(24, $this->module()->getDrawReminderAfterHours(), '24 hours by default');
+            $this->assertSame(3, $this->module()->sendDrawReminders($now, $draws));
+            $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe participation in \"{title}\" ended on {end}, but the winners have not been drawn yet. {eligible} participant(s) are waiting for the draw.\n\nPlease draw the winners.\n\nYou get this reminder every day until the winners have been drawn.", 'eligible', ['eligible' => 2, 'title' => $manual->title, 'end' => date('d.m.Y H:i', (int)$manual->getUnformatted('fpd_end'))]), $about($manual)[0]->body, 'manual draw');
+            $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe participation in \"{title}\" ended on {end}. The winners should have been drawn automatically, but this has not happened yet. Probably the cron job is not running or the draw is blocked.\n\n{eligible} participant(s) are waiting for the draw. Please check the prize draw and draw the winners manually if necessary.\n\nYou get this reminder every day until the winners have been drawn.", 'eligible', ['eligible' => 1]), $about($automatic)[0]->body, 'automatic draw that did not happen');
+            $this->assertCount(1, $about($empty), 'no participants: one email');
+            $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe participation in \"{title}\" ended on {end}. Nobody is in the draw (confirmed and, if there is a prize question, with the correct answer), so no winners can be drawn.\n\nYou will not get any more reminders for this prize draw.", 'title', ['title' => $empty->title, 'end' => date('d.m.Y H:i', (int)$empty->getUnformatted('fpd_end'))]), $about($empty)[0]->body);
+            $this->assertCount(0, $about($recent), 'not yet 24 hours after the end');
+            $this->assertCount(0, $about($drawn), 'already drawn');
+
+            $this->mails = [];
+            $this->assertSame(0, $this->module()->sendDrawReminders($now + 1800, $draws), 'not again on the same day (and the draw that ended 23 hours ago is still not due)');
+
+            $this->assertSame(3, $this->module()->sendDrawReminders($now + 86400, $draws), 'again after 24 hours, now also the draw that ended later');
+            $this->assertCount(0, $about($empty), 'no participants: no more emails');
+            $this->assertCount(1, $about($recent));
+
+            $this->mails = [];
+            $manual->of(false);
+            $manual->fpd_drawn_at = $now + 86400;
+            $manual->save('fpd_drawn_at');
+            $this->api('pages')->uncacheAll();
+            $draws = new \ProcessWire\PageArray();
+            foreach ([$manual, $automatic, $empty, $recent, $drawn] as $draw) {
+                $draws->add($this->api('pages')->getFresh($draw->id));
+            }
+            $this->module()->sendDrawReminders($now + 2 * 86400, $draws);
+            $this->assertCount(0, $about($manual), 'drawn: no more reminders');
+            $this->assertCount(1, $about($automatic), 'every day until it is drawn');
+
+            $this->module()->set('drawReminderAfterHours', 0);
+            $this->assertSame(0, $this->module()->sendDrawReminders($now + 3 * 86400, $draws), '0 = off');
+        } finally {
+            $this->module()->set('drawReminderAfterHours', 24);
+            foreach ([$manual, $automatic, $empty, $recent, $drawn] as $draw) {
+                $cache->delete(\ProcessWire\FrontendPrizeDraw::CACHE_DRAW_REMINDER . $draw->id);
+            }
+        }
+    }
+
+    public function testCancelADraw(): void
+    {
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $this->addConfirmedParticipants($draw, 2);
+        $repository = $this->module()->participants();
+        $repository->add($draw->id, ['email' => 'fpd-admin-pending-' . bin2hex(random_bytes(3)) . '@example.com', 'firstname' => 'Pending', 'lastname' => 'P', 'token' => bin2hex(random_bytes(8))]);
+
+        try {
+            $this->module()->cancelDraw($draw, '<p>&nbsp;</p>');
+            $this->fail('a reason is required');
+        } catch (\ProcessWire\WireException $e) {
+            $this->assertFalse($this->module()->isCancelled($this->api('pages')->getFresh($draw->id)), 'not cancelled without a reason');
+        }
+
+        $this->mails = [];
+        $this->assertSame(2, $this->module()->cancelDraw($draw, '<p>Sorry {firstname}, the <strong>sponsor</strong> withdrew.</p><script>alert(1)</script>'));
+        $participantMails = array_values(array_filter($this->mails, fn($mail) => str_starts_with((string)array_key_first($mail->to), 'fpd-admin-')));
+        $this->assertCount(2, $participantMails, 'only the confirmed participants get the email');
+        $this->assertStringContainsString('Sorry First', $participantMails[0]->body, 'placeholders, plain text');
+        $this->assertStringContainsString('<strong>sponsor</strong>', $participantMails[0]->bodyHTML, 'the formatted reason');
+        $this->assertCount(1, $this->adminMails(), 'the manager is informed');
+
+        $draw = $this->api('pages')->getFresh($draw->id);
+        $this->assertTrue($this->module()->isCancelled($draw));
+        $this->assertStringNotContainsString('<script', (string)$draw->getUnformatted('fpd_cancel_reason'), 'the reason is purified');
+        $this->assertSame(['sent' => 2, 'queued' => 0], $repository->consolationStats($draw->id));
+        $html = $this->module()->render($draw);
+        $this->assertStringContainsString('fpd-cancel-reason', $html, 'the reason instead of the form');
+        $this->assertStringNotContainsString('fpd-form-', $html);
+        $this->assertStringContainsString('class="fpd-prizedraw fpd-prizedraw--cancelled"', $html, 'wrapper with the status class');
+        $this->assertStringContainsString('<div class="fpd-cancelled">', $html, 'the notice in its own container');
+        $this->assertNotEmpty($this->module()->drawBlockers($draw), 'nothing to draw any more');
+        $this->assertTrue($this->module()->canDeletePersonalData($draw), 'the data can be deleted after the cancellation');
+        try {
+            $this->module()->cancelDraw($draw, '<p>Again</p>');
+            $this->fail('only once');
+        } catch (\ProcessWire\WireException $e) {
+            $this->assertNotSame('', $e->getMessage());
+        }
+    }
+
+    public function testManyParticipantsOfACancelledDrawAreInformedInBatches(): void
+    {
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $this->addConfirmedParticipants($draw, 3);
+        $threshold = $this->module()->get('batchThreshold');
+        $this->module()->set('batchThreshold', 2);
+        try {
+            $this->mails = [];
+            $this->assertSame(3, $this->module()->cancelDraw($draw, '<p>The sponsor withdrew.</p>'));
+            $this->assertSame(['sent' => 0, 'queued' => 3], $this->module()->participants()->consolationStats($draw->id), 'more than the threshold: in the queue of the cron job');
+            $this->assertCount(1, $this->mails, 'only the manager at once');
+        } finally {
+            $this->module()->set('batchThreshold', $threshold);
+        }
+    }
+
+    // ------------------------------------------------------------------ test emails
+
+    public function testTestEmailsGoToTheManager(): void
+    {
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $this->assertSame('manager@example.com', $this->module()->getTestRecipient($draw));
+
+        $this->assertSame(20, $this->module()->sendTestMails($draw));
+
+        $this->assertCount(20, $this->mails);
+        foreach ($this->mails as $mail) {
+            $this->assertSame(['manager@example.com'], array_keys($mail->to), 'every email goes to the manager');
+            $this->assertStringStartsWith('[TEST] ', $mail->subject);
+        }
+        $bodies = implode("\n", array_map(fn($mail) => $mail->body, $this->mails));
+        $this->assertStringContainsString($this->tFirstFixedLine("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address by clicking the following link. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part, simply ignore this email."), $bodies, 'confirmation');
+        $this->assertStringContainsString('1st prize', $bodies, 'winner email with the prize of place 1');
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe current numbers of \"{title}\":\n\nParticipants in total: {total}\nConfirmed: {confirmed}\nIn the draw (confirmed and correct answer): {eligible}\n\nParticipation ends on {end}.", 'confirmed', ['confirmed' => 38]), $bodies, 'daily report');
+        $this->assertStringContainsString($this->tLine("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}\n\nPlease check the prize draw in the admin.", 'title', ['title' => (string)$draw->title]), $bodies, 'automatic draw failed');
+
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe participation in \"{title}\" ended on {end}, but the winners have not been drawn yet. {eligible} participant(s) are waiting for the draw.\n\nPlease draw the winners.\n\nYou get this reminder every day until the winners have been drawn.", 'eligible', ['eligible' => 35, 'title' => (string)$draw->title, 'end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))]), $bodies, 'reminder to draw the winners');
+        $this->assertStringContainsString($this->t('We are very sorry, {firstname}, and hope you will take part again next time!', ['firstname' => $this->t('Jane')]), $bodies, 'cancellation email with the sample reason and the name');
+        $this->assertFalse($this->module()->isCancelled($this->api('pages')->getFresh($draw->id)), 'the test does not cancel the draw');
+        $this->assertSame(0, $this->module()->participants()->countByDraw($draw->id), 'nothing is stored');
+        $this->assertSame(0, (int)$this->api('pages')->getFresh($draw->id)->getUnformatted('fpd_drawn_at'));
+
+        $this->mails = [];
+        $this->module()->notifyWinnersDrawn($draw, [], 1);
+        $this->assertStringStartsWith('[' . (string)$draw->title . ']', $this->mails[0]->subject, 'normal emails have no TEST prefix afterwards');
+    }
+
+    /** Only the chosen test emails are sent */
+    public function testChosenTestEmails(): void
+    {
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $this->assertCount(20, $this->module()->getTestMailTypes(), 'one checkbox per email');
+        $this->assertSame(2, $this->module()->sendTestMails($draw, null, ['winner', 'drawreminder', 'unknown']));
+        $this->assertCount(2, $this->mails);
+        $this->assertStringContainsString('1st prize', $this->mails[0]->body, 'the winner email');
+        $this->mails = [];
+        $this->assertSame(0, $this->module()->sendTestMails($draw, null, []), 'none chosen: nothing');
+        $this->assertCount(0, $this->mails);
+    }
+
+    public function testTestEmailsWithoutManagerToAGivenAddress(): void
+    {
+        $draw = $this->createDraw();
+        $this->assertSame(20, $this->module()->sendTestMails($draw, 'someone@example.com'), 'the manager emails are sent as well');
+        foreach ($this->mails as $mail) {
+            $this->assertSame(['someone@example.com'], array_keys($mail->to));
+        }
+    }
+
+    /** The page editor of a draw (also a new one) has the button for the test emails */
+    public function testTestEmailsButtonInThePageEditor(): void
+    {
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $box = $this->module()->buildTestMailsInputfield($draw);
+        $this->assertSame('fpd_testmails_box', $box->attr('name'));
+        $this->assertStringContainsString('name="fpd_testmails"', $box->value);
+        $this->assertStringContainsString('data-fpd-testmails', $box->value);
+        $this->assertStringContainsString('manager@example.com', $box->value);
+        $this->assertSame(20, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $box->value), 'the same checkboxes as on the management page');
+        $this->assertStringContainsString('data-fpd-mailpicker-all checked', $box->value);
+        $this->assertStringContainsString('data-fpd-mailpicker-button', $box->value, 'the button that is disabled without a chosen email');
+
+        $this->assertSame(20, $this->module()->sendTestMailsFromEditor($draw), 'sent after the editor was saved');
+        $this->assertCount(20, $this->mails);
+
+        $this->mails = [];
+        $this->assertSame(2, $this->module()->sendTestMailsFromEditor($draw, ['winner', 'report', 'unknown']), 'only the chosen emails');
+        $this->assertCount(2, $this->mails);
+        $this->mails = [];
+        $this->assertSame(0, $this->module()->sendTestMailsFromEditor($draw, []), 'none chosen: nothing');
+        $this->assertCount(0, $this->mails);
+    }
+
+    /** The page editor shows the fields of a draw in groups (fieldsets), other fields stay where they are */
+    public function testGroupsInThePageEditor(): void
+    {
+        $module = $this->module();
+        $draw = $this->createDraw(['fpd_admin' => $this->admin]);
+        $form = $draw->getInputfields();
+        $form->add($module->buildTestMailsInputfield($draw));
+        /** @var \ProcessWire\InputfieldMarkup $other a field of the site, not of the module */
+        $other = $this->api('modules')->get('InputfieldMarkup');
+        $other->attr('name', 'site_extra');
+        $form->add($other);
+        $module->groupEditorFields($form);
+
+        $names = array_map(fn($f) => (string)$f->attr('name'), iterator_to_array($form->children()));
+        $groups = array_values(array_filter($names, fn($n) => str_starts_with($n, 'fpd_group_')));
+        $this->assertSame(array_keys(\ProcessWire\FrontendPrizeDraw::EDITOR_GROUPS), $groups, 'all groups in their order');
+        $this->assertContains('site_extra', $names, 'other fields stay outside');
+        $this->assertSame([], array_values(array_filter($names, fn($n) => str_starts_with($n, 'fpd_') && !str_starts_with($n, 'fpd_group_'))), 'no field of the module outside a group');
+
+        $draw_group = $form->getChildByName('fpd_group_draw');
+        $this->assertSame(['title', 'fpd_description', 'fpd_start', 'fpd_end'], array_map(fn($f) => (string)$f->attr('name'), iterator_to_array($draw_group->children())));
+        $this->assertSame($form->getChildByName('fpd_group_mails'), $form->getChildByName('fpd_testmails_box')->parent, 'test emails with the texts');
+        $this->assertSame(\ProcessWire\Inputfield::collapsedYes, $form->getChildByName('fpd_group_mails')->collapsed);
+        $this->assertSame(\ProcessWire\Inputfield::collapsedNo, $form->getChildByName('fpd_group_participation')->collapsed);
+        $this->assertStringContainsString('FpdCfg--pink', $form->getChildByName('fpd_group_participation')->wrapClass);
+        $this->assertNotNull($form->getChildByName('fpd_question'), 'the fields can still be found by name');
+    }
+
+    /** Page editor: subject and text of an email in one fieldset, the text that is used without own text in grey */
+    public function testEmailTextsOfADrawInThePageEditor(): void
+    {
+        $module = $this->module();
+        $draw = $this->createDraw(['fpd_admin' => $this->admin, 'fpd_mail_winner_subject' => 'Own subject {title}']);
+        $form = $draw->getInputfields();
+        $module->groupEditorFields($form);
+        $module->groupDrawMailFields($form);
+        $mails = $form->getChildByName('fpd_group_mails');
+        $definitions = $module->getMailDefinitions();
+        $order = [];
+        foreach (\ProcessWire\FrontendPrizeDraw::DRAW_MAIL_FIELDS as $key => $parts) {
+            $fs = $form->getChildByName('fpd_mails_' . $key);
+            $this->assertNotNull($fs, $key);
+            $this->assertSame($mails, $fs->parent, 'inside the group of the emails');
+            $order[] = 'fpd_mails_' . $key;
+            $this->assertSame($module->getDrawMailHints()[$key], $fs->description, 'why this email can be changed per draw');
+            foreach ($parts as $part => $name) {
+                $inputfield = $form->getChildByName($name);
+                $this->assertSame($fs, $inputfield->parent, "$key: subject and text together");
+                $this->assertSame($definitions[$key]['parts'][$part][0], $inputfield->label, 'the part is named, the email by the fieldset');
+                $this->assertSame($module->getMailText($key, $part), $inputfield->attr('placeholder'), 'the text that is used in light grey');
+                $this->assertStringContainsString('data-fpd-insert-default', $inputfield->appendMarkup);
+            }
+        }
+        $names = array_map(fn($f) => (string)$f->attr('name'), iterator_to_array($mails->children()));
+        $this->assertSame($order, array_values(array_filter($names, fn($n) => str_starts_with($n, 'fpd_mails_'))), 'the emails in the order they are sent');
+        $this->assertSame(['fpd_mails_winner', 'fpd_mails_loser'], $order, 'only the winner and the "not won" email per draw');
+        $this->assertNull($form->getChildByName('fpd_mails_optin'), 'the confirmation email only in the module configuration');
+        $this->assertSame(\ProcessWire\Inputfield::collapsedNo, $form->getChildByName('fpd_mails_winner')->collapsed, 'own text: open');
+        $this->assertSame(\ProcessWire\Inputfield::collapsedYes, $form->getChildByName('fpd_mails_loser')->collapsed, 'no own text: collapsed');
+        $this->assertSame('fpd_mail_losers=1', (string)$form->getChildByName('fpd_mails_loser')->getSetting('showIf'), 'only if the other participants are informed');
+    }
+
+    /** "Not won" email: the link to the winners only if a published page shows the draw */
+    public function testConsolationMailWithoutAPageHasNoWinnersLink(): void
+    {
+        $draw = $this->createDraw();
+        $this->assertNull($this->module()->getDrawPage($draw), 'no page shows the new draw');
+        $this->assertTrue($this->module()->sendConsolationMail($draw, ['email' => 'other@example.com', 'firstname' => 'Max', 'lastname' => 'Mustermann']));
+        $mail = end($this->mails);
+        $this->assertStringNotContainsString('{winnerslink}', $mail->body);
+        $this->assertStringNotContainsString(trim((string)strstr($this->t('You can see who has won on the page of the prize draw: {winnerslink}'), '{winnerslink}', true)), $mail->body);
+    }
+
+    /** Module configuration: only single-line text fields of the user template can be chosen for first and last name */
+    public function testUserTextFieldsForTheNameMapping(): void
+    {
+        $options = $this->module()->getUserTextFields();
+        $this->assertArrayNotHasKey('email', $options, 'no email field');
+        $this->assertArrayNotHasKey('pass', $options, 'no password');
+        $this->assertArrayNotHasKey('roles', $options, 'no page field');
+        foreach (array_keys($options) as $name) {
+            $type = $this->api('fields')->get($name)->type;
+            $this->assertInstanceOf(\ProcessWire\FieldtypeText::class, $type, $name);
+            $this->assertNotInstanceOf(\ProcessWire\FieldtypeTextarea::class, $type, $name);
+        }
+    }
+
+    /** Without the field "Prize draw" (renderComplete(1234)): the page is known from the registrations */
+    public function testThePageIsKnownFromTheRegistrations(): void
+    {
+        $draw = $this->createDraw();
+        $home = $this->api('pages')->get('/');
+        $this->module()->participants()->add($draw->id, ['email' => 'fpd-page-' . bin2hex(random_bytes(3)) . '@example.com', 'firstname' => 'P', 'page_id' => $home->id]);
+        $this->assertSame([$home->id], array_map(fn($page) => $page->id, $this->module()->getShowingPages($draw)));
+        $this->assertSame($home->id, $this->module()->getDrawPage($draw)?->id, 'the emails link to this page');
+    }
+
+    /** {image}: the image of the prize in the HTML version of the winner email, not in the text version */
+    public function testWinnerEmailWithThePrizeImage(): void
+    {
+        $draw = $this->createDraw();
+        $file = sys_get_temp_dir() . '/fpd-test-prize-' . bin2hex(random_bytes(3)) . '.png';
+        $gd = imagecreatetruecolor(800, 400);
+        imagepng($gd, $file);
+        try {
+            $draw->of(false);
+            $item = $draw->getUnformatted('fpd_prizes')->first();
+            $item->of(false);
+            $item->getUnformatted('fpd_prize_image')->add($file);
+            $item->save();
+            $draw = $this->api('pages')->getFresh($draw->id);
+            $this->assertNotNull($this->module()->getPrizeForPlace($draw, 1)['image'], 'the prize has an image');
+
+            $this->assertTrue($this->module()->sendWinnerMail($draw, ['email' => 'winner@example.com', 'firstname' => 'Max', 'lastname' => 'Mustermann', 'place' => 1]));
+            $mail = end($this->mails);
+            $this->assertMatchesRegularExpression('#<img src="https?://[^"]+/site/assets/files/[^"]+\.png" alt="[^"]*" width="' . \ProcessWire\FrontendPrizeDraw::MAIL_IMAGE_WIDTH . '"#', $mail->bodyHTML, 'absolute URL of the smaller copy');
+            $this->assertStringNotContainsString('<img', $mail->body);
+            $this->assertStringNotContainsString('{image}', $mail->body);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    // ------------------------------------------------------------------ automatic deletion
+
+    /** Only the test draws are passed: the real draws of the site are never touched */
+    private function runDeletions(array $draws, int $now): int
+    {
+        $list = new \ProcessWire\PageArray();
+        foreach ($draws as $draw) {
+            $list->add($this->api('pages')->getFresh($draw->id));
+        }
+        return $this->module()->runAutomaticDeletions($now, $list);
+    }
+
+    public function testPersonalDataIsDeletedAutomatically(): void
+    {
+        $before = $this->module()->get('deleteAfterDays');
+        $this->module()->set('deleteAfterDays', 2);
+        try {
+            $draw = $this->endedDraw(['fpd_claim_days' => 0]); // without confirmation of the prize (see the next test)
+            $this->addConfirmedParticipants($draw, 2);
+            $this->module()->drawWinners($draw);
+            $this->module()->sendWinnerMails($draw);
+            $this->mails = [];
+            $end = (int)$draw->getUnformatted('fpd_end');
+            $this->assertSame($end + 2 * 86400, $this->module()->getAutoDeleteTime($this->api('pages')->getFresh($draw->id)));
+
+            $this->assertSame(0, $this->runDeletions([$draw], $end + 86400), 'not before the time');
+            $this->assertSame(2, $this->module()->participants()->countByDraw($draw->id));
+
+            $this->assertSame(1, $this->runDeletions([$draw], $end + 2 * 86400 + 60));
+            $this->assertSame(0, $this->module()->participants()->countByDraw($draw->id));
+            $fresh = $this->api('pages')->getFresh($draw->id);
+            $this->assertGreaterThan(0, (int)$fresh->getUnformatted('fpd_deleted_at'));
+            $this->assertSame(0, $this->module()->getAutoDeleteTime($fresh), 'done');
+            $this->assertCount(1, $this->adminMails(), 'the manager is informed');
+            $this->assertStringContainsString($this->tLine("The personal data of {count} participant(s) of \"{title}\" was deleted automatically, {days} day(s) after the end of participation.\n\nOnly the anonymous statistics are kept.", 'count', ['count' => 2, 'days' => 2, 'title' => (string)$draw->title]), $this->adminMails()[0]->body);
+            $this->assertSame(0, $this->runDeletions([$draw], $end + 3 * 86400), 'only once');
+        } finally {
+            $this->module()->set('deleteAfterDays', $before);
+        }
+    }
+
+    /** The automatic deletion waits until every winner has confirmed the prize (or the prize was drawn again) and it was sent */
+    public function testTheAutomaticDeletionWaitsForTheConfirmationOfThePrizes(): void
+    {
+        $before = $this->module()->get('deleteAfterDays');
+        $this->module()->set('deleteAfterDays', 1);
+        try {
+            $draw = $this->endedDraw(); // 14 days to confirm
+            $this->addConfirmedParticipants($draw, 1);
+            $this->module()->drawWinners($draw);
+            $this->module()->sendWinnerMails($draw);
+            $later = (int)$draw->getUnformatted('fpd_end') + 2 * 86400;
+            $this->assertSame(0, $this->runDeletions([$draw], $later), 'the winner has not confirmed yet');
+            $this->assertContains($this->t('Not all winners have confirmed their prize yet.'), $this->module()->autoDeleteBlockers($draw));
+            $winner = $this->module()->participants()->winners($draw->id)[0];
+            $this->assertTrue($this->module()->claimPrize($draw, $winner, ['street' => 'Main Street 1', 'zip' => '1010', 'city' => 'Vienna', 'phone' => '+43 1 234567']));
+            $this->assertSame(0, $this->runDeletions([$draw], $later), 'confirmed, but not sent yet: the address is still needed');
+            $this->assertSame([$this->t('Not all confirmed prizes have been marked as sent yet.')], $this->module()->autoDeleteBlockers($draw));
+            $this->assertTrue($this->module()->participants()->markShipped((int)$draw->id, (int)$winner['id'], true));
+            $this->assertSame(1, $this->runDeletions([$draw], $later), 'confirmed and sent: the data can be deleted');
+        } finally {
+            $this->module()->set('deleteAfterDays', $before);
+        }
+    }
+
+    public function testTheAutomaticDeletionWaitsForTheDraw(): void
+    {
+        $before = $this->module()->get('deleteAfterDays');
+        $this->module()->set('deleteAfterDays', 1);
+        try {
+            $draw = $this->endedDraw(); // manual draw, winners not drawn yet
+            $this->addConfirmedParticipants($draw, 2);
+            $later = (int)$draw->getUnformatted('fpd_end') + 2 * 86400;
+            $this->assertSame(0, $this->runDeletions([$draw], $later));
+            $this->assertSame(2, $this->module()->participants()->countByDraw($draw->id), 'kept until the winners are drawn');
+            $this->assertNotEmpty($this->module()->autoDeleteBlockers($draw));
+
+            $this->module()->set('deleteAfterDays', 0);
+            $this->assertSame(0, $this->module()->getAutoDeleteTime($draw), 'switched off');
+        } finally {
+            $this->module()->set('deleteAfterDays', $before);
+            $this->api('cache')->delete('FrontendPrizeDraw_autoDeleteWaits_' . ($draw->id ?? 0));
+        }
+    }
+
+    // ------------------------------------------------------------------ automatic draws
+
+    public function testAutomaticDraw(): void
+    {
+        $auto = $this->endedDraw(['fpd_auto_draw' => 1]);
+        $this->addConfirmedParticipants($auto, 5);
+        $manual = $this->endedDraw();
+        $this->addConfirmedParticipants($manual, 5);
+        $later = $this->createDraw(['fpd_auto_draw' => 1]); // still running
+        $this->addConfirmedParticipants($later, 5);
+
+        $this->module()->runAutomaticDraws();
+
+        $this->assertCount(3, $this->module()->participants()->winners($auto->id));
+        foreach ($this->module()->participants()->winners($auto->id) as $winner) {
+            $this->assertNotNull($winner['notified_at'], 'the winners were informed');
+        }
+        $this->assertCount(0, $this->module()->participants()->winners($manual->id), 'manual draws are not touched');
+        $this->assertCount(0, $this->module()->participants()->winners($later->id), 'not before the end');
+
+        $this->mails = [];
+        $this->module()->runAutomaticDraws();
+        $this->assertCount(0, $this->mails, 'nothing happens a second time');
+    }
+
+    public function testAutomaticDrawWithoutParticipantsIsReportedOnce(): void
+    {
+        $draw = $this->endedDraw(['fpd_auto_draw' => 1]);
+        try {
+            $this->module()->runAutomaticDraws();
+            $this->module()->runAutomaticDraws();
+            $this->assertCount(1, $this->adminMails());
+            $this->assertStringContainsString($this->t('There are no participants who can be drawn (confirmed and with the correct answer).'), $this->adminMails()[0]->body);
+        } finally {
+            $this->api('cache')->delete('FrontendPrizeDraw_autoFailed_' . $draw->id);
+        }
+    }
+}

@@ -1,0 +1,470 @@
+# FrontendPrizeDraw
+
+Prize draw module for ProcessWire, based on FrontendForms.
+
+Status: version 1.0.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+
+## Screenshots
+
+| Participation form (UIkit 3) | Terms of participation in a modal window |
+|---|---|
+| ![Participation form](images/participation-form.png) | ![Terms of participation](images/terms-dialog.png) |
+
+**Setup > Prize draws**: all prize draws with their state, participants and winners, and a comparison chart
+
+![List of the prize draws](images/prize-draws.png)
+
+**Management page of a prize draw**: phases, key figures, winners with the state of the prize confirmation and shipping
+
+![Management page](images/management.png)
+
+**Statistics** of a prize draw (charts of FrontendForms)
+
+![Statistics](images/statistics.png)
+
+**Page editor** with the fields in groups and one value per language
+
+![Page editor](images/page-editor.png)
+
+## Requirements
+
+- ProcessWire 3.0.200 or newer (with the core module FieldtypeRepeater, installed automatically)
+- ProcessWire core module LazyCron (scheduled tasks: automatic draws, emails, reports, reminders,
+  deletion; also the fallback when the real cron job stops). Install it before this module.
+- PHP 8.1 or newer
+- FrontendForms 3.1.0 or newer (`FrontendForms\Chart` for the statistics)
+
+## Installation
+
+Install **FrontendPrizeDraw** (not "Prize draws"). The admin module `ProcessFrontendPrizeDraw` is installed automatically with it.
+If you click install on the admin module first, ProcessWire installs both modules but logs a harmless
+"Duplicate entry 'ProcessFrontendPrizeDraw'" error.
+
+## What gets installed
+
+- Module `FrontendPrizeDraw` (autoload) and admin page `Setup > Prize draws` (`ProcessFrontendPrizeDraw`)
+- Permission `frontend-prizedraw` to access the admin page
+- Template `frontend-prizedraw`: each prize draw is a page below the admin page
+- Fields (prefix `fpd_`): description, start, end, prizes (repeater: place from, place to, image, description as CKEditor; the number of winners is the number of places), minimum age, terms page, email texts, anonymous statistics
+- Table `frontend_prizedraw_participants` for the participants
+- Table `frontend_prizedraw_statistics` for the anonymous statistics kept after the deletion of the participants
+
+Uninstalling removes all of it, including all participants.
+
+## Embedding a prize draw
+
+The simplest way: choose the draw on the page (see "Choose the draw on a page") and add one line to the template file:
+
+```php
+echo $modules->get('FrontendPrizeDraw')->renderComplete();
+```
+
+This outputs everything of the draw chosen on the current page: the description, the countdown and the form (or the
+confirmation, the winners, ...) and, while the draw runs, the prizes. Nothing is output if no draw is chosen.
+
+For an own layout, the parts can be output separately. Without argument they use the draw chosen on the current page,
+otherwise pass the draw (page or id) or a page with the field:
+
+```php
+$prizeDraw = $modules->get('FrontendPrizeDraw');
+echo $prizeDraw->renderPrizes();  // list of the prizes (image, places, description)
+echo $prizeDraw->render();        // countdown, form, confirmation, winners
+echo $prizeDraw->render(1234);    // a certain draw (page id of the prize draw)
+$draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_description (NullPage if none is chosen)
+```
+
+`render()` shows
+
+- before the start / after the end: a message instead of the form,
+- while running: the form (first name, last name, email, date of birth if a minimum age is set, prize question if set,
+  terms of participation (the page of the draw, otherwise the generated terms), privacy policy),
+  the CAPTCHA of FrontendForms stands before the two consent checkboxes; these get less space between them through the
+  framework class of their wrapper (UIkit `uk-margin-small`, Bootstrap `mb-1`, Bulma `mb-2`; none/Pico unchanged)
+  and the class `fpd-checkbox` for own CSS,
+- after submitting: a message; the participant gets an email with a confirmation link (double opt-in),
+- after clicking the link (`?fpd_draw=1234&fpd_confirm=...` on the same page): the confirmation.
+
+Only confirmed participants with a correct answer (or without question) take part in the draw.
+
+### Wrapper and CSS classes
+
+`render()` and `renderComplete()` output everything of a draw inside one wrapper (with `renderComplete()` only once):
+
+```html
+<div class="fpd-prizedraw fpd-prizedraw--running" id="prizedraw-1098-3">...</div>
+```
+
+- id: `prizedraw-{id of the current page}-{id of the draw}`, also available via `$module->getWrapperId($draw)`,
+- status class: `fpd-prizedraw--scheduled`, `--running`, `--ended` or `--cancelled`,
+- inside: `fpd-description`, `fpd-countdown`, `fpd-form`, `fpd-winners`, `fpd-prizes-box`, ...,
+- a cancelled draw: `div.fpd-cancelled` with the notice and the reason in `div.fpd-cancel-reason`.
+A wrong answer is accepted without telling the participant, but does not take part in the draw.
+
+Prize question: one answer option per line, the correct one marked with `*` at the beginning (e.g. `*Vienna`).
+
+### Countdown
+
+While the draw runs, `render()` shows a countdown above the form ("Participation ends in 3 days 04:12:09").
+It also works on cached pages (template cache, ProCache): the page only contains the fixed end time with time zone,
+the browser counts down and hides the form at the end. Entries are always checked on the server, so nobody can take
+part after the end, even with a wrong clock. Own markup: hook `FrontendPrizeDraw::renderCountdown`.
+
+After the draw, a replacement draw and the deletion of the personal data, the module saves the pages that show the draw
+(field `fpd_select_draw`) quietly, which clears their template cache and ProCache, so the list of winners appears at once.
+Hook `FrontendPrizeDraw::clearPageCaches` for pages that show a draw in another way.
+
+### Winners on the page
+
+After the draw, `render()` shows the winners instead of the form, automatically: place, first name with the initial of
+the last name ("Max M.") and the prize. Email addresses and full names are never shown. Before the draw it shows
+"The winners will be drawn soon", after the deletion of the personal data only "This prize draw has ended".
+Participants agree to this publication with the terms of participation (the sample text contains it; mention it in own terms).
+The list alone: `echo $prizeDraw->renderWinners(1234);` (hookable), the data: `$prizeDraw->getPublicWinners($draw)`.
+
+### Choose the draw on a page
+
+The module creates the page reference field `fpd_select_draw` ("Prize draw"). Add it under **Setup > Templates** to the
+templates of the pages that should show a prize draw; editors then choose the draw on the page. Only draws that have
+not ended yet are offered. The module never adds the field to a template or removes it (only on uninstall).
+The module configuration lists the templates that have the field.
+
+Without the field, pass the ID of the draw: `echo $modules->get('FrontendPrizeDraw')->renderComplete(1234);`.
+Everything works the same: the module remembers the page on which each participant registered, so the emails link to
+that page and its cache is cleared after the draw.
+In the template file:
+
+```php
+echo $modules->get('FrontendPrizeDraw')->renderComplete();
+```
+
+
+## Managing a prize draw
+
+Setup > Prize draws > click on the title of a prize draw:
+
+- **Draw winners** (after the end of participation, only once): one winner per place, drawn with `random_int()`
+  (cryptographically secure) among the confirmed participants with a correct answer. Place 1 is drawn first.
+- **Draw a replacement** for a single place (e.g. the winner does not answer): the winner is excluded and a new winner
+  is drawn for the same place.
+- **Notify winners by email**: only winners that were not notified yet. Placeholders: `{firstname}`, `{lastname}`,
+  `{title}`, `{place}`, `{prize}`, `{image}`. `{image}` is the image of the prize, only in the HTML version (max. 560px wide,
+  loaded from the web site, so the site must be publicly reachable for the recipient).
+- **Inform the other participants** (checkbox per draw): when the winners are informed, all confirmed participants
+  who did not win get an email ("unfortunately not won", own subject and text possible, placeholders `{firstname}`,
+  `{lastname}`, `{title}`, `{winnerslink}`). The default text ends with a link to the page that shows the draw and its
+  winners (the first published page with the draw in the field "Prize draw"; without such a page the sentence is left out). These emails always go through the mail queue, after the winner emails, one try each.
+  A participant who is drawn as a replacement before the email was sent does not get it.
+- **Download winners (CSV)**: UTF-8 with BOM and semicolons for Excel.
+- **Delete personal data** (GDPR, only after the end of the draw): deletes all participants; the anonymous statistics (drawn at, number of participants,
+  deleted at) are kept on the prize draw page.
+
+All actions are written to the log `frontendprizedraw`.
+
+### Automatic draws
+
+Check **Draw automatically** on a prize draw: after the end of participation the winners are drawn
+and informed by email without anyone clicking a button.
+
+If the winners cannot be drawn (for example no participants), the prize draw manager gets one email with the reason.
+
+### Nobody draws the winners
+
+If the winners have still not been drawn some days after the end, although the managers were reminded every day:
+
+1. **Inform the superusers if nobody draws** (module configuration, default 3 days, 0 = off): all superusers with an
+   email address get one email with the prize draw managers and the date of the automatic draw.
+2. **Draw automatically if nobody draws** (default 7 days, 0 = never): the module draws and informs the winners itself,
+   also for prize draws with manual draw. The managers and the superusers get an email why. The reminders to the
+   managers and the management page show this date.
+
+Prize draws without anybody in the draw are not drawn (the managers were told that no winners can be drawn).
+Prize draws that ended before the update to this version count from the update, not from their end.
+Hookable: `sendEscalations()`, `runFallbackDraws()`, `getSuperusers()`.
+
+### Winners confirm their prize
+
+The winner email contains a personal link (`?fpd_draw=1234&fpd_claim=...`) and a deadline. The link opens a form on
+the page of the prize draw (FrontendForms): street and house number, postal code, city, country and phone number.
+After sending it
+
+- the winner gets an email with the entered address,
+- the prize draw managers get an email with the postal address and the phone number,
+- the management page shows the address in the list of winners; **Prize sent** marks the prize as sent,
+- the CSV export contains the address, the phone number and the dates.
+
+Field **Days to confirm the prize** of a draw: empty = 14 days, 0 = no confirmation (no link in the winner email).
+Not confirmed: a reminder 7 days after the winner email and a last one 2 days before the deadline. After the deadline
+the prize is drawn again for the same place (the new winner gets the winner email with an own deadline), and the
+managers get an email. The link is the same in every email (signed, nothing is stored). Placeholders of the winner
+email: `{claimlink}`, `{claimdeadline}`; without `{claimlink}` the text about the confirmation is added at the end.
+Mention the deadline in the terms of participation. CSS: `div.fpd-claim`, `div.fpd-claim-intro`, `div.fpd-claim-prize`.
+Hookable: `renderClaim()`, `claimPrize()`, `processClaims()`, `sendClaimReminderMail()`, `sendClaimConfirmationMail()`.
+
+### Withdraw the participation, decline the prize
+
+Every email to a participant contains a personal link (`?fpd_draw=1234&fpd_withdraw=...`, signed, nothing is stored):
+
+- confirmation email, reminder and email to the other participants: **Withdraw participation** (`{withdrawlink}`),
+- winner email and reminders to confirm the prize: **Decline prize** (`{declinelink}`); the page to confirm the prize
+  links to it as well.
+
+Without the placeholder in an own text of the draw the sentence with the link is added at the end. The link opens a page
+with a button: only the button changes something, because email scanners open links. After the click
+
+- a participant: the data is deleted at once (GDPR: withdrawal of the consent),
+- a winner whose prize has not been sent yet: the place is drawn again at once, the data is deleted, the new winner gets
+  the winner email (if the winners were informed already, otherwise with the others) and the managers get an email.
+
+A participant who has already received the email "unfortunately not won" and moves up (prize declined or not confirmed
+in time) gets an own subject and an extra paragraph in the winner email that explains the change.
+CSS: `div.fpd-withdraw`, `p.fpd-withdraw-intro`, `p.fpd-claim-decline`.
+Hookable: `renderWithdraw()`, `withdrawParticipant()`.
+
+### Winner emails in batches
+
+Up to **Send at once up to** winners (default 10) the winner emails are sent at once. Above it they are
+queued and sent in batches: **Emails per batch** (default 20) every **Interval** (default 1 minute), with a
+short pause between two emails. A failed email is tried 3 times. When the queue of a draw is empty,
+the prize draw manager gets one email with all informed winners. The management page shows the progress
+and has a button **Send next batch now**.
+
+### Cron job with LazyCron as fallback
+
+Automatic draws, the email batches and the daily reports run in a scheduled task:
+
+- **Cron job (recommended)**, every minute:
+  ```
+  * * * * * php /path/to/site/modules/FrontendPrizeDraw/cron.php >/dev/null 2>&1
+  ```
+- **Webcron** if the server has no cron jobs: a service like cron-job.org calls the URL shown in the
+  module configuration (`/?fpd_cron=KEY`) every minute.
+- **LazyCron** (on page views) works as long as no cron job runs. Every cron run stores a heartbeat;
+  while it is younger than three intervals, LazyCron does nothing. If the cron job stops, LazyCron takes over.
+
+A lock makes sure that two runs never send at the same time. The state (cron job active / fallback / LazyCron only)
+is shown in the module configuration and on the management pages.
+
+### Prize draw manager
+
+Every prize draw can have one or more **Prize draw managers**. Each of them gets all notifications about the draw by email
+(one email each, with their own name):
+
+- a statistics email with the number of participants, on the weekdays checked in the draw (field "Statistics email to the managers", Friday by default, all days = daily; checkbox "No statistics email" switches it off for the draw), only while the participation form is shown (from the start to the end of participation). If there are fewer participants in the draw than prizes, it recommends promoting the prize draw,
+- when the winners have been drawn,
+- when the winners have been informed (with the number of emails that could not be sent),
+- when an automatic draw was not possible,
+- a reminder to draw the winners 24 hours after the end of participation, repeated every 24 hours until the winners have been drawn (without participants in the draw: one email that no winners can be drawn). Module configuration > **Reminder to draw the winners**: number of hours (default 24, 0 = off),
+- when the personal data was deleted automatically.
+
+Which users can be chosen is set in the module configuration under **Roles of a prize draw manager**.
+None checked: every user with a role other than guest. A prize draw manager whose role is no longer allowed
+gets no more emails. All notifications go through the hookable method `notifyManager()`; `getManagers($draw)` returns the
+managers of a draw.
+
+### Page editor and management page
+
+- **Page editor** (Pages tree or "Edit"): everything the prize draw *is*: period, prizes, question, texts of the emails,
+  managers, weekdays of the statistics email, test emails. The fields are shown in groups: prize draw, prizes,
+  participation, draw and winners, managers and statistics, email texts and test emails (collapsed), status (collapsed).
+  The groups are only built in the editor (`$module->groupEditorFields()`, list in `FrontendPrizeDraw::EDITOR_GROUPS`):
+  the template keeps its fields, own fields of the template stay outside the groups.
+- **Management page** (Setup > Prize draws > the draw): everything that *happens* with the participants: draw, winner
+  emails, participants, cancellation, deletion of the personal data, statistics.
+
+The page editor of a draw has a tab **Management** with the phases, the participant check and links to the actions that
+are possible now. Every link jumps to its card on the management page (`#fpd-card-draw`, `#fpd-card-cancel`,
+`#fpd-card-gdpr`, ...). The actions themselves stay on the management page only: the page editor is a form itself.
+`$module->getManageUrl($draw, 'cancel')` returns such a link.
+
+### Cancel a prize draw
+
+On the management page of a prize draw, **Cancel prize draw** stops a draw before the winners are drawn (e.g. because a
+sponsor withdrew). A reason has to be entered in the editor first; the button is enabled only then, and the browser asks
+once more before the draw is cancelled. Then:
+
+- all confirmed participants get an email with the reason (placeholders `{firstname}`, `{lastname}`), at once up to the
+  threshold of the winner emails, above it in the batches of the cron job; unconfirmed registrations get nothing,
+- the page shows "This prize draw has been cancelled." with the reason instead of the form,
+- nothing is drawn or sent any more (no automatic draw, statistics emails or reminders),
+- the prize draw managers get an email, the reason and the time are stored with the draw,
+- the automatic deletion of the personal data counts from the cancellation.
+
+In code: `$module->cancelDraw($draw, '<p>Reason</p>')` (hookable), `$module->isCancelled($draw)`.
+
+### Terms of participation
+
+Module configuration > **Terms of participation**. If a prize draw has no page with terms (field "Terms of participation"),
+the link in the form opens generated terms in a modal window: a sample text
+that fits the way the module works (double opt-in, deadline to confirm the prize, new winner, declining, withdrawing,
+deletion of the data), filled with the values of the draw. **Sample text without guarantee: have it checked legally.**
+
+Without JavaScript the link opens the terms on the page of the draw (`?fpd_draw=1234&fpd_terms=1`, new tab); this address
+can also be used to print or save them. Pages with GET parameters of the module (terms, confirmation, prize, withdraw)
+are sent with `X-Robots-Tag: noindex`, so search engines don't index them as a copy of the page.
+The modal window uses the CSS framework set in FrontendForms, with one template per framework in `templates/modal/`:
+
+| FrontendForms | Template | Modal window |
+|---|---|---|
+| UIkit 3 | `uikit3.php` | component Modal (`UIkit.modal()`) |
+| Bootstrap 5 | `bootstrap5.php` | component Modal (`bootstrap.Modal`) |
+| Bulma 1 | `bulma1.php` | component Modal, opened and closed by the script of the module (also Esc) |
+| Pico 2 | `pico2.php` | element `dialog` with `article`, styles of Pico |
+| none / unknown | `none.php` | element `dialog` with the styles of the module |
+
+Own markup: copy a template to `site/templates/FrontendPrizeDraw/modal/` (same file name); a `none.php` there is used
+for every framework without own template. The root element needs the id and `data-fpd-modal` (`dialog`, `uikit`,
+`bootstrap`, `bulma`), see the comment in the templates. If the script of the framework is not loaded on the page, the
+link opens the terms with the GET parameter. Every root element has the class `fpd-terms-dialog`; without framework
+also `.fpd-terms-dialog-head`, `-title`, `-close`, `-body` (the styles of the module use `:where()`, so every rule of
+the template wins).
+
+- **Organizer**: name and address (`{organizer}`), empty: the sender name.
+- **Own terms of participation** (CKEditor): empty = the sample text in the language of the visitor. On multi-language
+  sites organizer and own terms have one tab per language (stored as `termsTemplate__{language id}`, as in
+  FrontendForms); an empty language uses the text of the default language. The sample text is shown below the field to
+  copy it.
+- Placeholders: `{title}`, `{organizer}`, `{start}`, `{end}`, `{minage}`, `{claimdays}`, `{winners}`, `{contactemail}`,
+  `{prizes}` (list), and the sentences `{agerule}`, `{questionrule}`, `{claimrule}`, `{deletionrule}`, which are left
+  out if they do not apply to the draw (empty paragraphs are removed).
+- Own place on the site: `echo $prizeDraw->renderTerms($draw);` (hookable). CSS: `div.fpd-terms`.
+
+### Address for returns and questions
+
+Module configuration > **Email address for returns and questions** (optional). If an address is entered,
+
+- it is the envelope sender (Return-Path) of all emails: undeliverable emails come back to it (with PHP `mail()`; an SMTP
+  module or mail server may set the return address itself),
+- it is the Reply-To address: replies of the participants go to it,
+- the confirmation after a prize was confirmed ends with "contact us by email: {address}",
+- every email text can show it with the placeholder `{contactemail}` (without an address: the sender address).
+
+Use an address of the domain of the site (SPF/DMARC), otherwise the emails may land in spam.
+
+### Test emails
+
+On the management page of a prize draw, **Send test emails** sends the chosen emails of the draw (checkboxes, grouped by recipients, all checked by default) once with
+sample data to the logged-in user if they are one of the prize draw managers, otherwise to the first prize draw manager
+(without managers to the logged-in user): the confirmation email,
+the winner email (also the one to a participant who moves up), the cancellation email with a sample reason and all notifications to the manager. The subjects start with `[TEST]`. Nothing is
+stored, so this can be done before the draw goes online. In code: `$module->sendTestMails($draw, 'me@example.com')`, only some: `$module->sendTestMails($draw, null, ['winner', 'claimreminder'])` (keys of `getTestMailTypes()`).
+
+The page editor of a prize draw has the same checkboxes and button at the end of the form, also for a new draw:
+**Save and send test emails** saves the page and sends the chosen emails with the texts just entered.
+
+### Logged-in users
+
+Module configuration > **Logged-in users**: choose the text fields of the user template that hold the first and the
+last name. For logged-in users they are filled in the participation form automatically (the participant can still
+change them). The email address of the account is always used and cannot be changed.
+
+### Reminder to confirm the participation
+
+Participants who have not clicked the confirmation link 24 hours after their registration get one reminder with a new
+link (the link of the first email stays valid). Only as long as the winners of the draw have not been drawn. The
+cron job (or LazyCron) sends at most one batch per run. Module configuration > **Reminder to confirm the participation**:
+number of hours (default 24, 0 = off).
+
+### Statistics
+
+The page of a prize draw shows anonymous statistics: confirmation rate, confirmations after the reminder, share of
+correct answers and charts of the registrations per day, the answers to the prize question, the registrations by time
+of day and (with several pages) per page. The overview compares the participants of the newest prize draws.
+The charts use `FrontendForms\Chart` (Chart.js, shipped with FrontendForms 3.1.0, no CDN); every chart has a table with
+its values. Before the personal data is deleted, the counts are stored (table `frontend_prizedraw_statistics`), so the
+statistics stay. They contain no names, email addresses or free text answers. In code:
+`$modules->get('FrontendPrizeDraw')->getStatistics($draw)` (hookable), own markup: hook
+`ProcessFrontendPrizeDraw::renderStatistics`.
+
+### Automatic deletion of the personal data
+
+Module configuration > **Delete personal data automatically**: number of days after the end of participation (default
+30, 0 = off). The cron job (or LazyCron) then deletes all participants of the draw, like the button does, and keeps the
+anonymous statistics. The deletion waits while the winners have not been drawn yet, winner emails are still queued,
+a winner has not confirmed the prize yet or a confirmed prize has not been marked as sent (the postal address is still
+needed). Existing installations keep their saved value.
+The page of the draw shows the date of the deletion. In code: `$module->runAutomaticDeletions()` (hookable).
+
+## Configuration
+
+Modules > FrontendPrizeDraw: sender email address (default: admin email of the site), sender name and email template
+(default: the template of FrontendForms).
+
+## Translations
+
+German translations are included, in two formats with the same content:
+
+- `RockLanguage/DE/*.json`: picked up automatically if the module RockLanguage is installed and the language is mapped to `DE`.
+- `languages/de.csv`: Setup > Languages > German > Site translation files > **Import CSV** (one file for all three textdomains).
+
+The page editor shows the field labels, descriptions and notes in the language of the user as soon as the translations
+are installed (set at runtime, labels changed under Setup > Fields are replaced by the module texts).
+The title of the admin page is set in every language after the next module upgrade; after importing translations later,
+saving the module configuration sets it again.
+
+### Texts of the emails to participants
+
+Module configuration > **Texts of the emails to participants**: one fieldset per email with subject and text
+(confirmation, reminder to confirm, winner email, winner email to a participant who moved up, "not won", prize
+confirmed, reminders to confirm the prize, cancellation). An empty field uses the text of the module, which is shown in
+light grey; the button below a field inserts it to edit it. The placeholders of every email are listed below it.
+These texts apply to all prize draws. Only the winner email and the "not won" email can also be changed for a single
+draw in its page editor (group **Email texts and test emails**, one fieldset per email, the text that is used in light
+grey), e.g. for the handover of a prize. Order: text of the prize draw > text of the configuration > text of the module.
+Links that are missing in an own text are added (withdraw; confirm and decline the prize).
+`$module->getDrawMailText($draw, 'winner', 'subject')` returns the text that is used for a draw,
+`$module->getMailText('winner', 'subject')` the text without a draw.
+
+### Multi-language sites
+
+- **Texts of a draw** in the page editor have one tab per language as soon as the module LanguageSupportFields is
+  installed (existing fields are converted, the texts of the default language are kept): description, prize question,
+  answer options, correct answers, description of the prizes (repeater) and subject and text of the winner and
+  "not won" email. An empty language uses the text of the default language; an empty email text in the
+  default language the text of the module in the language of the participant.
+- **Prize question**: visitors see question and answers in their language and are checked against the answers of their
+  language. The answer options need the same answers in the same order in every language (checked on saving): the
+  chosen option is stored in the default language, so the statistics count the answers of all languages together.
+- **Language of the participant**: stored at the registration (column `language_id`, the language of the visitor).
+  Every email to a participant (confirmation, reminder, winner, "not won", prize confirmed, reminders to confirm the
+  prize, cancellation) goes out in this language: texts of the module, texts of the draw and the links. Entries of
+  older versions: the default language. `$module->inLanguage($languageId, fn() => ...)` runs own code the same way.
+- **Title**: the draw uses the title field of the site. If it has only one language, the page editor shows a hint: change
+  its type to `PageTitleLanguage` under Setup > Fields > title (the module does not change a field of the whole site).
+- Images of the prizes: their description (alt text of the winner email) is per language with the language support
+  of ProcessWire.
+- The reason of a cancellation stays one text: it is entered once on the management page and sent at once.
+- Emails to the prize draw managers and test emails use the language of the current user.
+
+The tests (`TranslationsTest`) check that every translatable text has a German translation with the same placeholders.
+
+## Tests
+
+Two test suites, as in the other modules:
+
+- **Unit tests** (`tests/unittests`, `phpunit.xml`): run without ProcessWire, with stand-ins for the core classes
+  (`tests/unittests/stubs.php`) and an in-memory SQLite database.
+- **Integration tests** (`tests/integrationtests`, `phpunit-integration.xml`): boot a real ProcessWire installation
+  and use its database. Only run them on a development installation. Test pages are named `fpd-test-...` and removed afterwards.
+
+Both suites run on GitHub with PHP 8.1 to 8.5 (`.github/workflows/tests.yml`): the scripts in `.github/ci` install a fresh
+ProcessWire (branch `PW_REF`, default `dev`) with MySQL, FrontendForms (`FF_REF`, default `main`), LanguageSupportFields
+and a second language with the German translations of the module, so the multi-language tests run too.
+
+```
+composer install
+vendor\bin\phpunit
+vendor\bin\phpunit -c phpunit-integration.xml
+```
+
+`PW_ROOT` sets the ProcessWire root for the integration tests (default: five folders up from `tests/integrationtests`).
+`PW_LIFECYCLE=1` enables the destructive tests: really uninstalling and installing the modules, and removing/re-adding the prizes field (deletes the prizes of all draws). Only on a site without real prize draws.
+
+## Ideas for later
+
+- Optional own page per prize draw (postponed until after step 3): parent page, template and target field set once in the
+  module configuration; checkbox "Create own page" per draw; form appended to the field or placed via `[[prizedraw]]`;
+  title/name kept in sync; page moved to the trash when the draw is deleted.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

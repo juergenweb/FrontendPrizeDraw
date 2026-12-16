@@ -1,0 +1,68 @@
+# Changelog
+
+## 1.0.0 (2026-12-15)
+
+First complete version: from the participation to the shipping of the prizes.
+
+### Participation
+- Participation form (FrontendForms) with double opt-in, optional minimum age, prize question, terms of participation
+  (they include the publication of the winners' names) and privacy policy; one entry per email address.
+- The CAPTCHA stands before the two consent checkboxes, which have less space between them (UIkit `uk-margin-small`,
+  Bootstrap `mb-1`, Bulma `mb-2`, class `fpd-checkbox`); no CSS in the template needed.
+- Reminder to confirm the participation (once, after a configurable number of hours).
+- Countdown, list of prizes and public list of winners; the draw can be chosen per page (field `fpd_select_draw`).
+- Wrapper `div.fpd-prizedraw.fpd-prizedraw--{state}` with the id `prizedraw-{page id}-{draw id}`.
+- Logged-in users: email address of the account, first and last name from the user template.
+- Personal link in every email to withdraw the participation; the data is deleted at once.
+
+### Draw and winners
+- Manual or automatic draw with `random_int()`; replacement for a single place.
+- Winner emails at once or in batches through a mail queue (cron job with LazyCron as fallback); optional email to the
+  participants who did not win.
+- Winners confirm their prize with a personal link and enter their postal address and phone number; reminders,
+  deadline per draw, new winner after the deadline.
+- Winners can decline their prize; the place is drawn again at once.
+- Own winner email for participants who move up after the "not won" email.
+- Prizes can be marked as sent; CSV export of the winners with address.
+
+### Prize draw managers
+- Optional address for returns and questions: Return-Path, Reply-To and placeholder `{contactemail}`.
+- Several managers per draw; notifications when the winners are drawn and informed, when a prize is confirmed,
+  declined or not confirmed in time.
+- Statistics email on chosen weekdays (can be switched off per draw).
+- Reminder to draw the winners, escalation to the superusers and automatic fallback draw.
+- Management page and management tab in the page editor; cancellation of a draw with a reason and an email to the
+  participants.
+- Test emails with sample data, all or only the chosen ones (management page and page editor).
+- Page editor with the fields in groups (fieldsets only in the editor, the template is not changed).
+- Anonymous statistics with charts, kept after the deletion of the personal data.
+
+### Terms of participation
+- Sample terms of participation with placeholders, filled with the values of each prize draw; used when a draw has no
+  page with terms. Own text and organizer in the module configuration.
+- The generated terms open in a modal window of the CSS framework set in FrontendForms (UIkit, Bootstrap, Bulma,
+  Pico; without framework the HTML element `dialog`), one template per framework in `templates/modal/`, own copies in
+  `site/templates/FrontendPrizeDraw/modal/`; without JavaScript on the page of the draw.
+- Pages with GET parameters of the module are not indexed (`X-Robots-Tag: noindex`).
+
+### Data protection
+- Deletion of the personal data manually or automatically after a number of days (default 30); waits for open prize
+  confirmations and for confirmed prizes that are not marked as sent yet.
+- The log contains ids only, no names or email addresses.
+
+### Texts of the emails
+- Own subject and text for every email to participants in the module configuration (one fieldset per email, one tab
+  per language, the text of the module in light grey with a button to insert it); the texts of a draw come first.
+- Per draw only the winner email and the "not won" email can be changed (page editor, one fieldset each); the
+  confirmation email per draw is removed, its text is set in the module configuration.
+
+### Languages
+- Texts of a draw per language (LanguageSupportFields): description, prize question and answers, prizes, emails;
+  every email to a participant in the language of the registration; answers of all languages counted together.
+
+### Requirements
+- ProcessWire 3.0.200+, PHP 8.1+, FrontendForms 3.1.0+, LazyCron.
+
+### Development
+- Unit and integration tests run on GitHub (PHP 8.1 to 8.5) on a fresh ProcessWire with MySQL, FrontendForms and a
+  second language; `.editorconfig` and `.gitattributes` as in FrontendForms.

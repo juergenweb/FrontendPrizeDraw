@@ -1,0 +1,21 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/WithdrawForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--withdrawform-php",
+    "translations": {
+        "b1629266c3a804301e1fedef8c1026ca": {
+            "text": "Auf den Gewinn verzichten"
+        },
+        "de0a466f38a9615a5e77bd3c4ab95d13": {
+            "text": "Teilnahme zurückziehen"
+        },
+        "addddeb4256f8606eca5f51aac322cac": {
+            "text": "Du hast auf deinen Gewinn verzichtet. Er geht an eine andere Person, und deine Daten wurden gelöscht."
+        },
+        "7ad6b5107f0f750e4cbdaec02c7cbbe4": {
+            "text": "Deine Teilnahme wurde zurückgezogen und deine Daten wurden gelöscht."
+        },
+        "99de1886ea118c589a46f22b99f8273d": {
+            "text": "Deine Teilnahme wurde bereits zurückgezogen."
+        }
+    }
+}

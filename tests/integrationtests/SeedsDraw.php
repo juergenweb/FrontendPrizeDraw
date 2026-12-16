@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FrontendPrizeDraw\Tests\Integration;
+
+use FrontendPrizeDraw\ParticipantRepository;
+use ProcessWire\FrontendPrizeDraw;
+use ProcessWire\Page;
+
+/**
+ * Creates test draws and participants and removes them again.
+ * All test pages are named "fpd-test-..."; removeSeeds() also removes left-overs of earlier, interrupted runs.
+ */
+trait SeedsDraw
+{
+    protected function api(?string $name = null)
+    {
+        return \FrontendPrizeDrawTestWire::api($name);
+    }
+
+    protected function module(): FrontendPrizeDraw
+    {
+        return $this->api('modules')->get('FrontendPrizeDraw');
+    }
+
+    /**
+     * A text of the module in the language of the test run (the site may translate the module, e.g. German as default language)
+     * @param string $text English source text
+     * @param array $values placeholders {name} => value
+     */
+    protected function t(string $text, array $values = []): string
+    {
+        $file = $this->api('config')->paths->get('FrontendPrizeDraw') . 'FrontendPrizeDraw.module';
+        $translated = html_entity_decode((string)\ProcessWire\__($text, $file), ENT_QUOTES, 'UTF-8');
+        foreach ($values as $name => $value) {
+            $translated = str_replace('{' . $name . '}', (string)$value, $translated);
+        }
+        return $translated;
+    }
+
+    /** The line of a translated text that contains the placeholder {$key}, with the values filled in */
+    protected function tLine(string $text, string $key, array $values): string
+    {
+        foreach (explode("\n", $this->t($text)) as $line) {
+            if (str_contains($line, '{' . $key . '}')) {
+                $map = [];
+                foreach ($values as $name => $value) {
+                    $map['{' . $name . '}'] = (string)$value;
+                }
+                return strtr($line, $map);
+            }
+        }
+        $this->fail("no line with {{$key}} in: $text");
+    }
+
+    /** The first line of a translated text without placeholders */
+    protected function tFirstFixedLine(string $text): string
+    {
+        foreach (explode("\n", $this->t($text)) as $line) {
+            if (trim($line) !== '' && !str_contains($line, '{')) {
+                return $line;
+            }
+        }
+        $this->fail("no line without placeholders in: $text");
+    }
+
+    protected function createDraw(array $values = [], ?array $prizes = null): Page
+    {
+        $pages = $this->api('pages');
+        $page = new Page();
+        $page->template = FrontendPrizeDraw::TEMPLATE;
+        $page->parent = $this->module()->getDrawsParent();
+        $page->name = 'fpd-test-' . bin2hex(random_bytes(4));
+        $page->title = 'FrontendPrizeDraw test';
+        $page->fpd_start = time() - 3600;
+        $page->fpd_end = time() + 3600;
+        foreach ($values as $key => $value) $page->set($key, $value);
+        $pages->save($page);
+        if ($prizes === null) {
+            $prizes = [[1, null, '1st prize'], [2, 3, '2nd <a href="https://example.com">prize</a>']];
+        }
+        foreach ($prizes as [$from, $to, $description]) {
+            $this->addPrize($page, $from, $to, $description);
+        }
+        // load the draw again, as every other request would see it
+        return $pages->getFresh($page->id);
+    }
+
+    /** Add a prize (repeater item) to a draw */
+    protected function addPrize(Page $draw, int $from, ?int $to, string $description): void
+    {
+        $draw->of(false);
+        $item = $draw->fpd_prizes->getNew();
+        $item->fpd_prize_from = $from;
+        $item->fpd_prize_to = $to;
+        $item->fpd_prize_description = $description;
+        $item->save();
+        // getNew() already added the item to the repeater value: adding it again would list it twice
+        $draw->save('fpd_prizes');
+    }
+
+    protected function addParticipant(int $drawId, string $email, int $status = ParticipantRepository::STATUS_CONFIRMED): void
+    {
+        $query = $this->api('database')->prepare('INSERT INTO `' . ParticipantRepository::TABLE . '`
+            (draw_id, email, firstname, lastname, status, created) VALUES (:draw, :email, :first, :last, :status, NOW())');
+        $query->execute([':draw' => $drawId, ':email' => $email, ':first' => 'Test', ':last' => 'Person', ':status' => $status]);
+    }
+
+    protected function removeSeeds(): void
+    {
+        $pages = $this->api('pages');
+        foreach ($pages->find('template=' . FrontendPrizeDraw::TEMPLATE . ', name^=fpd-test-, include=all') as $page) {
+            $pages->delete($page, true); // the module hook removes the participants as well
+        }
+    }
+}

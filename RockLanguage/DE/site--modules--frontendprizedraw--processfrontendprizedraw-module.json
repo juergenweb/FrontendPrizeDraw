@@ -1,0 +1,492 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module",
+    "textdomain": "site--modules--frontendprizedraw--processfrontendprizedraw-module",
+    "translations": {
+        "4c19861cadc541262bcd3646dd5887e4": {
+            "text": "Gewinnspiele"
+        },
+        "317d705141979c801808b6157038659b": {
+            "text": "Alle Gewinnspiele von FrontendPrizeDraw an einem Ort verwalten. Wird automatisch installiert: Bitte FrontendPrizeDraw statt dieses Moduls installieren."
+        },
+        "1b39afd926358e2851b11eb393525668": {
+            "text": "Gewinnspiele verwalten (FrontendPrizeDraw)"
+        },
+        "6629be1664954124e348c4ec92e3cd2b": {
+            "text": "Abgeschlossen, Daten gelöscht"
+        },
+        "a149e85a44aeec9140e92733d9ed694e": {
+            "text": "Abgebrochen"
+        },
+        "c4816e491f1e2cf4b8c26d844861d8fe": {
+            "text": "Ausgelost"
+        },
+        "2b7dabba0077abe3732e0418b048a56b": {
+            "text": "Geplant"
+        },
+        "f4d1aa5ab44b03bb80563886b01c3e18": {
+            "text": "Beendet, noch nicht ausgelost"
+        },
+        "5bda814c4aedb126839228f1a3d92f09": {
+            "text": "Läuft"
+        },
+        "3f97ed572cfe46944fe7a3901ffb1e60": {
+            "text": "Start am %s"
+        },
+        "aebd0915a709bf817fb1f8bb47c4e263": {
+            "text": "seit %s"
+        },
+        "0157fbb99be9622bdaa6e544270c0622": {
+            "text": "Beendet"
+        },
+        "81fdc9813cebe0553c55e78dc2b6029f": {
+            "text": "am %s"
+        },
+        "c41bce803c1725d122356bc8f9d74700": {
+            "text": "keine Ziehung"
+        },
+        "74215418ab4c66ab8637e5c9a9f668e8": {
+            "text": "automatisch nach dem Ende"
+        },
+        "96d3fb1e78480c04334fa2b299447eb1": {
+            "text": "manuell durch die Verantwortlichen"
+        },
+        "45bc5c5a6d4eb5284bcd64f3d153ea7b": {
+            "text": "Daten gelöscht"
+        },
+        "0d52952360bedad458af277a8f2aeb1e": {
+            "text": "in %s"
+        },
+        "610f4a64cd12842db8714c9d87e1e24a": {
+            "text": "noch %s"
+        },
+        "923ff9c6227b716c94dcf0af3e434817": {
+            "text": "%1$d Teilnehmer in der Verlosung für %2$d Preis(e). Alle Preise können vergeben werden."
+        },
+        "d8a1163b8db25b4c4fc8e630bdfaf413": {
+            "text": "%1$d Teilnehmer in der Verlosung für %2$d Preis(e), es fehlen noch %3$d. Jetzt ist ein guter Zeitpunkt, das Gewinnspiel zu bewerben."
+        },
+        "449d4b4c2c99fab7b06c2a579a4cdf8b": {
+            "text": "Es zählen nur bestätigte Teilnehmer mit richtiger Antwort."
+        },
+        "2acf9ac1bb3ba5d19635990093b1eaad": {
+            "text": "Es zählen nur bestätigte Teilnehmer."
+        },
+        "ebb82f5922c356d03ecae55a95c96043": {
+            "text": "Dazu kommen %d Anmeldung(en), die noch nicht bestätigt sind."
+        },
+        "bd0c4ff094bd2c2dbebeb6e702200ec0": {
+            "text": "Genug Teilnehmer"
+        },
+        "4905908c3237098307afc6b933fa1a8c": {
+            "text": "Noch zu wenig Teilnehmer"
+        },
+        "2abec90c9374c70021b22a8cb9c75422": {
+            "text": "%1$d Tg., %2$d Std."
+        },
+        "4212fe60af702c1492702d5cbd17664d": {
+            "text": "%1$d Std., %2$d Min."
+        },
+        "ff4f2cb8c009e84bc11e515e7da46448": {
+            "text": "%d Min."
+        },
+        "de2a0ddb2a79ed7c2faa46cc2838d432": {
+            "text": "nicht ausgelost"
+        },
+        "173debb4d3200e7ba62b35e027456440": {
+            "text": "Die personenbezogenen Daten wurden ohne Auslosung gelöscht."
+        },
+        "6b78ff1c866c2ce84fb551a447ff4228": {
+            "text": "Teilnehmer in der Auslosung"
+        },
+        "3d82276372827f079967faecf5759e48": {
+            "text": "Ausgelost / Plätze mit Preis"
+        },
+        "18647ea23bb4e7d099d15a49c51f428b": {
+            "text": "Bestätigungsquote"
+        },
+        "80f4d21355221c047ff32d91d958eab7": {
+            "text": "Nach der Erinnerung bestätigt"
+        },
+        "e82d3aea59159d47e2cf0e3b0edb94fe": {
+            "text": "Richtige Antworten"
+        },
+        "65b460b1b3f80394c2544f05a5ae35ee": {
+            "text": "Anmeldungen pro Tag"
+        },
+        "a28735af01fbb1e35371cb120985ac47": {
+            "text": "Anmeldungen"
+        },
+        "7648a6407c100b97a638ac05b600d1bd": {
+            "text": "Bestätigungen"
+        },
+        "c75d5c38b21646881e36d183180f7c23": {
+            "text": "Neue Anmeldungen und bestätigte Teilnahmen pro Tag. Eine Bestätigung zählt an dem Tag, an dem der Bestätigungslink angeklickt wurde, sie kann also später als die Anmeldung liegen."
+        },
+        "b6b91cd0abe46bf3043314fb67abb506": {
+            "text": "Antworten auf die Gewinnfrage"
+        },
+        "510a8cb711495bfdd04c792d2fc4b0fe": {
+            "text": "Teilnehmer"
+        },
+        "3b453503af8d9a4aa0abd2a243e27737": {
+            "text": "Wie viele Teilnehmer welche Antwort gewählt haben: Grün ist die richtige Antwort, Rot eine falsche. Graue Balken sind Antworten, die nicht mehr zur Auswahl stehen, weil sie später geändert wurden."
+        },
+        "e5d7cffe25654f7e3a1e334118c71549": {
+            "text": "richtig"
+        },
+        "2bda2998d9b0ee197da142a0447f6725": {
+            "text": "falsch"
+        },
+        "58d888bc226b94948e7e1dceaffd4a1a": {
+            "text": "Anteil der richtigen und falschen Antworten auf die Gewinnfrage. Freitext-Antworten werden beim Absenden mit der richtigen Antwort verglichen."
+        },
+        "a2c25ee74692ab5658669258d02f813d": {
+            "text": "Anmeldungen nach Uhrzeit"
+        },
+        "b55e509c697e4cca0e1d160a7806698f": {
+            "text": "Stunde"
+        },
+        "da34f084a77bdbeac32669fbf32c5fa8": {
+            "text": "Gesamtzahl der Anmeldungen je Uhrzeit über die ganze Laufzeit des Gewinnspiels (kein Mittelwert). Der Balken bei 14 zählt zum Beispiel alle Anmeldungen zwischen 14:00 und 14:59 Uhr an allen Tagen."
+        },
+        "ceba1e28142df5648a6ad0881c410897": {
+            "text": "Anmeldungen pro Seite"
+        },
+        "fce705546d465b3d0bc5e8a304e03994": {
+            "text": "Auf welcher Seite das Formular ausgefüllt wurde, wenn das Gewinnspiel auf mehreren Seiten angezeigt wird."
+        },
+        "24bbaf1a7b81835641e3e4ba93ee57e0": {
+            "text": "Die Diagramme brauchen FrontendForms 3.1.0 oder neuer."
+        },
+        "a58f982436ffbdc5fe30d2365a9a9575": {
+            "text": "anonym, bleibt nach dem Löschen erhalten"
+        },
+        "c33e404a441c6ba9648f88af3c68a1ca": {
+            "text": "Statistik"
+        },
+        "fd1a1cffc89a57706482b9a79c317c90": {
+            "text": "Teilnehmer pro Gewinnspiel"
+        },
+        "d899178b054b3ef17ca8c054aa7f4e6a": {
+            "text": "Teilnehmer gesamt"
+        },
+        "205bc73c4ab4286a1fb9d4c18322777c": {
+            "text": "Bestätigt"
+        },
+        "f6c0e3a1c3cfabd32ae8d3ae741fcf0a": {
+            "text": "Vergleich"
+        },
+        "df9a8e85dbe15c9b8bde6b4d5d3c78a5": {
+            "text": "Teilnehmerzahl der neuesten Gewinnspiele (höchstens 12), das älteste zuerst. Grau sind alle Anmeldungen, Blau die bestätigten Teilnahmen."
+        },
+        "a127f6f6297e447576b8b26a0d4b1b36": {
+            "text": "Cronjob aktiv (letzter Lauf %s)"
+        },
+        "a07e94529ba401f6785a992d5bb72e6d": {
+            "text": "Fallback: LazyCron (Cronjob zuletzt gelaufen %s)"
+        },
+        "d10282517c3e217e03774721df39ae89": {
+            "text": "LazyCron (kein Cronjob eingerichtet)"
+        },
+        "431de92ade7b5fea672e06050054ca37": {
+            "text": "Neues Gewinnspiel anlegen"
+        },
+        "e87f2c21abc4a0156114fcf8c4dfdf6c": {
+            "text": "Es gibt noch keine Gewinnspiele."
+        },
+        "401f7ca34b23e89f19aafd2a2c644ce9": {
+            "text": "Gewinnspiel"
+        },
+        "1901606ea069a83dc7beea17881ef95a": {
+            "text": "Zeitraum"
+        },
+        "ec53a8c4f07baed5d8825072c89799be": {
+            "text": "Status"
+        },
+        "e5762a12b1dca7458bf1e6cdba8457e9": {
+            "text": "Gewinner"
+        },
+        "9d282b2b887e9528cc04a9d72354e12e": {
+            "text": "Einbettungscode"
+        },
+        "af4b6ca10795ddf9c2b43cc03fba504b": {
+            "text": "Automatische Verlosung"
+        },
+        "3c9c1f2cf4d0dc603a5b3c7770c0e24c": {
+            "text": "Die Gewinner werden nach dem Teilnahmeschluss automatisch ausgelost und benachrichtigt."
+        },
+        "5cbbcdc1a757a7c885b8b8f68cc661a9": {
+            "text": "In der Auslosung"
+        },
+        "96b0141273eabab320119c467cdcaf17": {
+            "text": "Gesamt"
+        },
+        "b0ab781ddd21a9d0e707759740c652d4": {
+            "text": "%d Gewinnspiel"
+        },
+        "cff3fc6e479165341a08e50d8c6553a3": {
+            "text": "%d Gewinnspiele"
+        },
+        "9f5292759f9a1aa84218389f783d2ff4": {
+            "text": "Gewinnspiel nicht gefunden"
+        },
+        "b668603ef5340ebd7a82f8f537ba3382": {
+            "text": "%d Gewinner wurde ausgelost."
+        },
+        "704acdae77d627758e853136a0c5ec5a": {
+            "text": "%d Gewinner wurden ausgelost."
+        },
+        "7c334e0a1a09bf539cf1af4d6ca7d895": {
+            "text": "Es gab nicht genug Teilnehmer: %d von %d Plätzen haben einen Gewinner."
+        },
+        "9a4f6dea3036485235494cfbafa68e9c": {
+            "text": "Neuer Gewinner für Platz %d: %s"
+        },
+        "659c800c471f215f2e31a9e0ca337f50": {
+            "text": "Es ist niemand mehr übrig, der gezogen werden kann: Der Platz bleibt leer."
+        },
+        "13619708bc3cc65aed2844040469d3da": {
+            "text": "Der Preis wurde als versendet markiert."
+        },
+        "9b6f18886605ced733a49388c259a445": {
+            "text": "Der Preis wurde als nicht versendet markiert."
+        },
+        "df0b9be42b66296b3988536f661a63bf": {
+            "text": "Bitte wähle mindestens eine E-Mail aus."
+        },
+        "bd0d2d1ab5886effbfd2c29846dc7c00": {
+            "text": "%1$d Testmails wurden an %2$s verschickt."
+        },
+        "e36e28d1f518d9172b3fc5f66ab24530": {
+            "text": "%d Gewinnermails sind in der Warteschlange und werden in Batches verschickt."
+        },
+        "1f02099ff2256cb3504d66a8f44272f7": {
+            "text": "%d Gewinner wurde benachrichtigt."
+        },
+        "90431992a2ea15c026b42367fc83c57b": {
+            "text": "%d Gewinner wurden benachrichtigt."
+        },
+        "5a1dc7662fa8c7ade1fd7b11e85b5732": {
+            "text": "%d Gewinnermail wurde verschickt."
+        },
+        "781dd41e16ace30d382a7dafb6d6992f": {
+            "text": "%d Gewinnermails wurden verschickt."
+        },
+        "fc7f4581c506e00059bf863c912e6a3e": {
+            "text": "Das Gewinnspiel wurde abgebrochen. %d bestätigte Teilnehmer werden per E-Mail informiert."
+        },
+        "1db0d7f8145d78609645a6d02f33f56b": {
+            "text": "Bitte bestätige das Löschen."
+        },
+        "e8d69e711ff39f2e713978df6339bffc": {
+            "text": "Die personenbezogenen Daten von %d Teilnehmer(n) wurden gelöscht."
+        },
+        "1a36a40a323ab118ce9c4a0f0deb2364": {
+            "text": "offen bis %s"
+        },
+        "98b455bfdd388c9dfa44030ef3b1eb54": {
+            "text": "%d Erinnerung(en)"
+        },
+        "90c96dc555be0a432eaf4089638f8288": {
+            "text": "nach der Gewinnermail"
+        },
+        "3f546385e561eec1662748cc1be648f9": {
+            "text": "versendet am %s"
+        },
+        "3c8d5a29d8493af7344222d7767eb978": {
+            "text": "Nicht versendet"
+        },
+        "1749bb873c22bc769cb2d4cd4f95426a": {
+            "text": "Preis versendet"
+        },
+        "c9662172de4c9bb510b95423a46f903c": {
+            "text": "Ersatz auslosen"
+        },
+        "650be61892bf690026089544abbd9d26": {
+            "text": "Modus"
+        },
+        "06f1ea6f3b7e2970ac4a7c0e53b66e6b": {
+            "text": "automatisch (Gewinner werden nach dem Ende ausgelost und informiert)"
+        },
+        "3c78b35502b2693fefdfc51cba3a53a5": {
+            "text": "manuell"
+        },
+        "4d9aab0c68f4eb3a644116d89c8d7ba2": {
+            "text": "Gewinnspiel-Verantwortliche"
+        },
+        "334c4a4c42fdb79d7ebc3e73b517e6f8": {
+            "text": "keine/r"
+        },
+        "7dce122004969d56ae2e0245cb754d35": {
+            "text": "Bearbeiten"
+        },
+        "3b878279a04dc47d60932cb294d96259": {
+            "text": "Übersicht"
+        },
+        "756810408459254b26758f11e8c2e4ad": {
+            "text": "Ausgeloste Gewinner"
+        },
+        "b4db989843fda2b3e849d83154b42452": {
+            "text": "Personenbezogene Daten gelöscht"
+        },
+        "26c41a04fee4c63ff352fc8668dfe35e": {
+            "text": "Die personenbezogenen Daten wurden am %s gelöscht. Es gab keine Auslosung."
+        },
+        "6ae70a8ef5c11352ffc3359e3f096cf7": {
+            "text": "Die personenbezogenen Daten wurden am %1$s gelöscht. %2$d Teilnehmer waren in der Auslosung."
+        },
+        "b9ffffc1e6eb45c8ef24cfa16059619a": {
+            "text": "Plätze mit Preis"
+        },
+        "749ea24b0100859f5db12d5a19e95eeb": {
+            "text": "Gewinner auslosen"
+        },
+        "01ad8b8336fe59474917e30d628e1947": {
+            "text": "Es gibt weniger Teilnehmer (%1$d) als Plätze (%2$d): Nur die Plätze 1 bis %1$d bekommen einen Gewinner."
+        },
+        "b417bf9fce3049942e8e854bbda2423c": {
+            "text": "Dieses Gewinnspiel wird nach dem Ende automatisch ausgelost. Du kannst es auch manuell auslosen."
+        },
+        "466f4202e23dbc867bfd6661668e623d": {
+            "text": "Wenn niemand die Gewinner auslost, lost das Modul sie am %s automatisch aus."
+        },
+        "9cf2d1ebf6a1c90cdeb5dcdb121573c7": {
+            "text": "Gewinner per E-Mail benachrichtigen (%d)"
+        },
+        "97af77e87307e8f078c9b49d8e5d1637": {
+            "text": "Alle Gewinner wurden informiert"
+        },
+        "fea96a92b2ea9410f20fec63a6935fcc": {
+            "text": "Gewinner herunterladen (CSV)"
+        },
+        "2d03c2d5a7ec65ef4619e0582c272ec2": {
+            "text": "Auslosung"
+        },
+        "6fa62ee89334eab1e0fb60e74b9a12fa": {
+            "text": "%d gesendet"
+        },
+        "835b6fa9f3f3f627804fa5ce2a58a726": {
+            "text": "%d in der Warteschlange"
+        },
+        "532ce91e6342ea1bb2233d9ce64d5d40": {
+            "text": "%d fehlgeschlagen"
+        },
+        "40da7ff0f9b1b77c5f451cd2efe55768": {
+            "text": "Fehlgeschlagene E-Mails wurden 3-mal versucht. Mit „Gewinner per E-Mail benachrichtigen“ kommen sie wieder in die Warteschlange."
+        },
+        "6aa260ad161cf6db72159401d6b92e09": {
+            "text": "Batches mit %1$d E-Mails alle %2$d Minute(n)."
+        },
+        "b18ba7639c131d0e60d0385130694dd1": {
+            "text": "Nächsten Batch jetzt senden"
+        },
+        "18620f263c96d8076a4dfcc225431328": {
+            "text": "Gewinnermails"
+        },
+        "3a906aec3079bcd5ad71f26f2f4459f0": {
+            "text": "Sie kommen in die Warteschlange, wenn die Gewinner informiert werden, und werden nach den Gewinnermails in den Batches des Cron-Jobs verschickt."
+        },
+        "e935e446219e3b218798d867fbc19d17": {
+            "text": "E-Mails an die anderen Teilnehmer"
+        },
+        "7b9cf007806ed854cd12ab800c8a982b": {
+            "text": "Platz"
+        },
+        "f3c211a1ef557b0560501bc765c84fea": {
+            "text": "Preis"
+        },
+        "49ee3087348e8d44e1feda1917443987": {
+            "text": "Name"
+        },
+        "ce8ae9da5b7cd6c3df2929543a9af92d": {
+            "text": "E-Mail"
+        },
+        "62b7d642fe97288f4d0572a13eb02292": {
+            "text": "Benachrichtigt am"
+        },
+        "fbccf78deab053f26700c142f4592e63": {
+            "text": "Gewinn bestätigt"
+        },
+        "e8f7b19ba7711a9e34c441302782d9f9": {
+            "text": "in der Warteschlange"
+        },
+        "26934eb377001f66e37289a5c93fe284": {
+            "text": "fehlgeschlagen"
+        },
+        "7cef8a734855777c2a9d0caf42666e69": {
+            "text": "offen"
+        },
+        "5daefcc21af5d1f31080a840f6295fb4": {
+            "text": "„Ersatz auslosen“: Der Gewinner wird ausgeschlossen (z. B. keine Rückmeldung) und für denselben Platz wird ein neuer Gewinner ausgelost."
+        },
+        "6205cf9436aee7ccb42779ac5e69bd3f": {
+            "text": "Angemeldet"
+        },
+        "3751695c17afed4055a7a5ad5d46f6f5": {
+            "text": "Antwort"
+        },
+        "122180683375b33fd7171ebba4660f80": {
+            "text": "Ausgeschlossen"
+        },
+        "489c75d2cf1f58915989e2de6137127f": {
+            "text": "Nicht bestätigt"
+        },
+        "89a21aed8b16099797c7786be9bfa2a8": {
+            "text": "Alle Teilnehmer"
+        },
+        "bf9917ccc4a38d10893e1fe5e81e237a": {
+            "text": "Verschickt die ausgewählten E-Mails dieses Gewinnspiels einmal mit Beispieldaten. So kannst du sie prüfen, bevor das Gewinnspiel online geht. Es wird nichts gespeichert."
+        },
+        "5d82d97acdc2ad8e818f7207ceeb787d": {
+            "text": "Testmails an %s senden"
+        },
+        "0322a1ac22862a42c73e8137736497e3": {
+            "text": "Wähle eine/n Gewinnspiel-Verantwortliche/n mit E-Mail-Adresse, um Testmails zu senden."
+        },
+        "89bc087fdda7a1924138cbe3631449e2": {
+            "text": "Testmails"
+        },
+        "67e78ac026c9aa842ad797f105fd7f65": {
+            "text": "Ja, alle personenbezogenen Daten dieses Gewinnspiels unwiderruflich löschen"
+        },
+        "80e5b5cf4c8d578a9d1fae26b99bc739": {
+            "text": "Löscht alle Teilnehmer einschließlich der Gewinner. Nur die anonyme Statistik bleibt erhalten. Exportiere die Gewinner vorher, falls du sie noch brauchst."
+        },
+        "8b9250e4615a797cd3b72be3fd878730": {
+            "text": "Personenbezogene Daten löschen"
+        },
+        "62ae210cd560747d176066cbdd986666": {
+            "text": "Die personenbezogenen Daten können erst nach dem Teilnahmeschluss gelöscht werden."
+        },
+        "b373fcd06f78e26565277cc92be1c485": {
+            "text": "Die personenbezogenen Daten werden am %s automatisch gelöscht."
+        },
+        "0e8919d8944c38468c64a45284238127": {
+            "text": "Die Löschung wartet:"
+        },
+        "b2432b79c634d2f10553fd208b6beeca": {
+            "text": "Begründung für den Abbruch"
+        },
+        "bc447b1c4d0f26d67c99d573b71cc669": {
+            "text": "Wird an alle bestätigten Teilnehmer geschickt und auf der Seite des Gewinnspiels statt des Formulars angezeigt."
+        },
+        "79cb2180f9e39dfecb37bbb5e96834ec": {
+            "text": "Platzhalter: {firstname}, {lastname}"
+        },
+        "9bb5dcf118ed90fa3db19cf49898b4c8": {
+            "text": "Willst du dieses Gewinnspiel wirklich abbrechen? %d bestätigte Teilnehmer bekommen eine E-Mail mit der Begründung. Das kann nicht rückgängig gemacht werden."
+        },
+        "3c16a89541110010470e430902f603f7": {
+            "text": "Gewinnspiel abbrechen"
+        },
+        "cca7bea43f36ba3752a11223867013e8": {
+            "text": "Der Button kann erst geklickt werden, wenn die Begründung für den Abbruch eingegeben wurde."
+        },
+        "a6ca49120b6e993d0aa8162e6ad07783": {
+            "text": "Bricht das Gewinnspiel ab, bevor die Gewinner ausgelost werden, z. B. weil ein Sponsor abgesprungen ist. Alle bestätigten Teilnehmer bekommen eine E-Mail mit der Begründung, und die Seite zeigt die Begründung statt des Formulars. Danach wird nichts mehr ausgelost oder verschickt. Das kann nicht rückgängig gemacht werden."
+        },
+        "4d329971aba0046e8ced7928fb78ac42": {
+            "text": "Das Gewinnspiel wurde am %s abgebrochen. Der Grund:"
+        }
+    }
+}

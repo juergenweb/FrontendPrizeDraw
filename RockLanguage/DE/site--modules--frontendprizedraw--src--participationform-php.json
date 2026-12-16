@@ -1,0 +1,48 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/ParticipationForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--participationform-php",
+    "translations": {
+        "20db0bfeecd8fe60533206a2b5e9891a": {
+            "text": "Vorname"
+        },
+        "8d3f5eff9c40ee315d452392bed5309b": {
+            "text": "Nachname"
+        },
+        "72f769ee2c0705695cbbf08614f9f221": {
+            "text": "Die E-Mail-Adresse deines Benutzerkontos wird verwendet."
+        },
+        "4965e9e891c3381d1ec7379f036131de": {
+            "text": "Geburtsdatum"
+        },
+        "d334e84c274ba459547ab452a1f14779": {
+            "text": "Die Teilnahme ist erst ab %d Jahren erlaubt."
+        },
+        "dd037cafd7ea6b996985f42b3598e6d6": {
+            "text": "Bitte beantworte die Frage."
+        },
+        "f7bc8004c69db0ef019bbd399baabb0d": {
+            "text": "Teilnahmebedingungen"
+        },
+        "76d81111f2e85c45c737380b7d70af21": {
+            "text": "Ich akzeptiere die %s"
+        },
+        "2311727af206675364088a8ffdcc4d13": {
+            "text": "Du musst die Teilnahmebedingungen akzeptieren."
+        },
+        "a4e5df9371d25fce715c512ab93e6d66": {
+            "text": "Teilnehmen"
+        },
+        "a48a2785beaf067683827542e60f7459": {
+            "text": "Danke für deine Teilnahme! Wir haben dir eine E-Mail geschickt: Bitte bestätige deine E-Mail-Adresse mit dem Link darin. Nur bestätigte Teilnahmen kommen in die Auslosung."
+        },
+        "319c91607321ce9bf6abf9944b96b1fd": {
+            "text": "erfüllt das Mindestalter von %d Jahren nicht."
+        },
+        "211a0fe68249b395fb1c00de0a6f0b27": {
+            "text": "wurde für dieses Gewinnspiel bereits verwendet."
+        },
+        "e624339a2a87375be835d5d9218f3d39": {
+            "text": "Leider konnte deine Teilnahme nicht gespeichert werden. Bitte versuche es später noch einmal."
+        }
+    }
+}
