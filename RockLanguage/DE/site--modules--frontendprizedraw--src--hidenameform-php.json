@@ -1,0 +1,12 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/HideNameForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--hidenameform-php",
+    "translations": {
+        "0eeb0c8d97f22378597951ca8a5642b7": {
+            "text": "Meinen Namen nicht veröffentlichen"
+        },
+        "11e6b572c642e6098be9a0483c93e51a": {
+            "text": "Dein Name wird nicht veröffentlicht. Wenn du gewinnst, wirst du als „Gewinner/in (anonym)“ angeführt. Du nimmst weiterhin am Gewinnspiel teil."
+        }
+    }
+}

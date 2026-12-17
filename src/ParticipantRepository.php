@@ -59,6 +59,7 @@ class ParticipantRepository extends Wire
             `consolation_sent_at` DATETIME NULL DEFAULT NULL,
             `page_id` INT UNSIGNED NULL DEFAULT NULL,
             `language_id` INT UNSIGNED NULL DEFAULT NULL,
+            `publish_consent` TINYINT UNSIGNED NOT NULL DEFAULT 1,
             `reminder_token` CHAR(64) NULL DEFAULT NULL,
             `reminded_at` DATETIME NULL DEFAULT NULL,
             `claim_deadline` DATETIME NULL DEFAULT NULL,
@@ -139,6 +140,9 @@ class ParticipantRepository extends Wire
             'email_key' => "VARCHAR(250) NULL DEFAULT NULL AFTER `email`, ADD KEY `draw_email_key` (`draw_id`, `email_key`)",
             // a message of the prize draw managers to the participants, sent through the mail queue
             'message_queued_at' => "DATETIME NULL DEFAULT NULL AFTER `anonymized_at`, ADD KEY `message_queued` (`message_queued_at`)",
+            // consent to publish the first name and the initial of the last name as a winner (optional checkbox);
+            // participants of older versions agreed with the terms of participation: 1
+            'publish_consent' => "TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER `language_id`",
         ];
     }
 
@@ -176,15 +180,15 @@ class ParticipantRepository extends Wire
      * Add a new (not yet confirmed) participant
      * @param int $drawId
      * @param array $data keys: email, firstname, lastname, birthdate (YYYY-MM-DD or null), answer, answer_correct (bool|null), token (hash), page_id (page with the form),
-     *     language_id (language of the participant, 0 = default)
+     *     language_id (language of the participant, 0 = default), publish_consent (bool: the name may be published as a winner, default no)
      * @param int|null $now timestamp
      * @return int id of the new row
      */
     public function add(int $drawId, array $data, ?int $now = null): int
     {
         $sql = 'INSERT INTO `' . self::TABLE . '`
-            (`draw_id`, `email`, `email_key`, `gender`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `status`, `token`, `page_id`, `language_id`, `created`)
-            VALUES (:draw, :email, :key, :gender, :firstname, :lastname, :birthdate, :answer, :correct, :status, :token, :page, :language, :created)';
+            (`draw_id`, `email`, `email_key`, `gender`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `status`, `token`, `page_id`, `language_id`, `publish_consent`, `created`)
+            VALUES (:draw, :email, :key, :gender, :firstname, :lastname, :birthdate, :answer, :correct, :status, :token, :page, :language, :publish, :created)';
         $correct = $data['answer_correct'] ?? null;
         $query = $this->wire('database')->prepare($sql);
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
@@ -203,9 +207,27 @@ class ParticipantRepository extends Wire
         $query->bindValue(':page', $page ?: null, $page ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $language = (int)($data['language_id'] ?? 0);
         $query->bindValue(':language', $language ?: null, $language ? PDO::PARAM_INT : PDO::PARAM_NULL);
+        $query->bindValue(':publish', (int)!empty($data['publish_consent']), PDO::PARAM_INT);
         $query->bindValue(':created', date('Y-m-d H:i:s', $now ?? time()));
         $query->execute();
         return (int)$this->wire('database')->lastInsertId();
+    }
+
+    /**
+     * Consent to publish the name as a winner: given or withdrawn
+     * @param int $drawId
+     * @param int $participantId
+     * @param bool $consent
+     * @return bool false if the participant does not exist or nothing changed
+     */
+    public function setPublishConsent(int $drawId, int $participantId, bool $consent): bool
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `publish_consent` = :consent WHERE `draw_id` = :draw AND `id` = :id');
+        $query->bindValue(':consent', (int)$consent, PDO::PARAM_INT);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() > 0;
     }
 
     /**

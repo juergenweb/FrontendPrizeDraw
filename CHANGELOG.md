@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.3.0 (2026-12-17)
+
+### Added
+- Privacy policy: a sample section about the prize draws for the privacy policy of the site, output with
+  `renderDataPrivacy()`. It can be replaced by an own text per language in the module configuration; sentences that
+  no prize draw needs (e.g. date of birth) are left out.
+- The modal window with the generated terms of participation shows this data protection notice as its own section after
+  the terms.
+- Optional checkbox in the form: consent to publish the first name and the initial of the last name as a winner.
+  Without it (or after withdrawing it with the link in the emails or by the managers) the list shows "Winner
+  (anonymous)"; the participation does not depend on it. Column in the CSV export; older participants count as consenting.
+
+### Changed
+- Terms of participation (sample text): the date of the draw, the costs for the winners (shipping free, other costs
+  such as travel) and the way the prizes are handed over (by post, or by email/phone for prizes without shipping);
+  new placeholders `{drawdate}`, `{drawrule}`, `{costrule}`, `{deliveryrule}`.
+- Only one prize for one winner: the place ("1st place", "1.", "1. prize") is no longer shown in the list of prizes,
+  the list of winners and the terms of participation, only the prize itself. In templates:
+  `FrontendPrizeDraw::isSinglePrize($prizes)`.
+- Checkbox in the form with generated terms: "I accept the terms of participation and data protection notice" (with an
+  own page for the terms it stays "I accept the terms of participation"). Shorter label of the optional checkbox for the
+  publication of the name.
+- Checkbox of the privacy policy of the site (FrontendForms) in the participation form: "I accept the general privacy
+  policy", to tell it apart from the data protection notice of the draw.
+
 ## 1.2.0 (2026-12-17)
 
 ### Added

@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 final class TranslationsTest extends TestCase
 {
     private const ROOT = __DIR__ . '/../..';
-    private const SOURCES = ['FrontendPrizeDraw.module', 'ProcessFrontendPrizeDraw.module', 'src/ParticipationForm.php', 'src/ClaimForm.php', 'src/WithdrawForm.php'];
+    private const SOURCES = ['FrontendPrizeDraw.module', 'ProcessFrontendPrizeDraw.module', 'src/ParticipationForm.php', 'src/ClaimForm.php', 'src/WithdrawForm.php', 'src/HideNameForm.php'];
 
     /** Texts of _('...'), _n('...', '...', $n) and __('...') with literal arguments */
     private static function sourceTexts(string $file): array

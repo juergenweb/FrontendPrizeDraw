@@ -254,6 +254,9 @@
         "659c800c471f215f2e31a9e0ca337f50": {
             "text": "Es ist niemand mehr übrig, der gezogen werden kann: Der Platz bleibt leer."
         },
+        "35cdd26681fcb263ec87785dcbb48c07": {
+            "text": "Der Name des Gewinners wird nicht mehr veröffentlicht: Die Seite zeigt „Gewinner/in (anonym)“."
+        },
         "13619708bc3cc65aed2844040469d3da": {
             "text": "Der Preis wurde als versendet markiert."
         },
@@ -392,6 +395,9 @@
         "1749bb873c22bc769cb2d4cd4f95426a": {
             "text": "Preis versendet"
         },
+        "39c4fe3ac7ed399fb6fcc5662b08ed5d": {
+            "text": "Name ausblenden"
+        },
         "c9662172de4c9bb510b95423a46f903c": {
             "text": "Ersatz auslosen"
         },
@@ -499,6 +505,12 @@
         },
         "ac43d487a470ad8439df677937cc58d4": {
             "text": "kein Versand"
+        },
+        "294de3557d9d00b3d2d8a1e6aab028cf": {
+            "text": "anonym"
+        },
+        "034621f9580b31c025e9232130f2adec": {
+            "text": "Keine Einwilligung zur Veröffentlichung: Die Seite zeigt „Gewinner/in (anonym)“."
         },
         "e8f7b19ba7711a9e34c441302782d9f9": {
             "text": "in der Warteschlange"

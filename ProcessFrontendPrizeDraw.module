@@ -54,7 +54,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.2.0',
+            'version' => '1.3.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             'permission' => self::PERMISSION,
@@ -736,6 +736,10 @@ class ProcessFrontendPrizeDraw extends Process
                         $this->warning($this->_('There is nobody left to draw: the place stays empty.'));
                     }
                     break;
+                case 'hidename':
+                    $module->setPublishConsent($draw, (int)$input->post('participant'), false);
+                    $this->message($this->_('The name of the winner is no longer published: the page shows "Winner (anonymous)".'));
+                    break;
                 case 'shipped':
                 case 'notshipped':
                     if (!$module->tracksShipping()) {
@@ -1006,6 +1010,10 @@ class ProcessFrontendPrizeDraw extends Process
         } elseif (!empty($winner['claimed_at'])) {
             $out .= $this->renderActionButton('shipped', $this->_('Prize sent'), 'truck', 'green', ['participant' => $winner['id']], '', false, true, true);
         }
+        if ((int)($winner['publish_consent'] ?? 1)) {
+            // the winner asked the managers not to publish the name (withdrawal of the consent)
+            $out .= $this->renderActionButton('hidename', $this->_('Hide name'), 'user-secret', 'slate', ['participant' => $winner['id']], '', false, true, true);
+        }
         if (empty($winner['claimed_at'])) {
             $out .= $this->renderActionButton('redraw', $this->_('Draw a replacement'), 'refresh', 'orange', ['participant' => $winner['id']], '', false, true, true);
         }
@@ -1210,7 +1218,8 @@ class ProcessFrontendPrizeDraw extends Process
                     '<span class="FpdPlace Fpd--orange">' . (int)$winner['place'] . '</span>',
                     $sanitizer->entities($sanitizer->truncate(strip_tags($prize['description'] ?? ''), 80))
                         . (($prize['shipping'] ?? true) ? '' : ' ' . $this->badge($this->_('no shipping'), 'slate', 'envelope-o')),
-                    '<strong>' . $sanitizer->entities($winner['firstname'] . ' ' . $winner['lastname']) . '</strong>',
+                    '<strong>' . $sanitizer->entities($winner['firstname'] . ' ' . $winner['lastname']) . '</strong>'
+                        . ((int)($winner['publish_consent'] ?? 1) ? '' : ' ' . $this->badge($this->_('anonymous'), 'slate', 'user-secret', $this->_('No consent to the publication: the page shows "Winner (anonymous)".'))),
                     $sanitizer->entities($winner['email']),
                     match (true) {
                         (bool)$winner['notified_at'] => $this->badge(date('d.m.Y H:i', strtotime((string)$winner['notified_at'])), 'green', 'envelope'),

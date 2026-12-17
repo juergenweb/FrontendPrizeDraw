@@ -216,8 +216,8 @@ final class AdminPagesTest extends TestCase
             }),
         ];
         $csrf = $this->api('session')->CSRF;
-        $post = function (int $id) use ($input, $csrf) {
-            $input->post->fpd_action = 'removeparticipant';
+        $post = function (int $id, string $action = 'removeparticipant') use ($input, $csrf) {
+            $input->post->fpd_action = $action;
             $input->post->participant = $id;
             $input->post->{$csrf->getTokenName()} = $csrf->getTokenValue();
         };
@@ -233,6 +233,16 @@ final class AdminPagesTest extends TestCase
             $module->drawWinners($draw);
             $winners = count($repository->winners($draw->id));
             $this->assertLessThan(4, $winners, 'at least one participant is left to move up');
+
+            // consent to the publication of the name: badge "anonymous" without, button "Hide name" with consent
+            $consenting = $repository->winners($draw->id)[0];
+            $repository->setPublishConsent($draw->id, (int)$consenting['id'], true);
+            $page = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+            $this->assertSame(1, substr_count($page, 'value="hidename"'), 'only for the winner with consent');
+            $this->assertSame($winners - 1, substr_count($page, $this->tAdmin('No consent to the publication: the page shows "Winner (anonymous)".')), 'the others without consent');
+            $post((int)$consenting['id'], 'hidename');
+            $this->process()->executeDraw();
+            $this->assertSame(0, (int)$repository->get($draw->id, (int)$consenting['id'])['publish_consent'], 'hidden on request');
             $winner = $repository->winners($draw->id)[0];
             $post((int)$winner['id']);
             $this->process()->executeDraw();

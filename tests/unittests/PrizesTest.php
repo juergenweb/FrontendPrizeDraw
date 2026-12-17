@@ -51,6 +51,15 @@ final class PrizesTest extends TestCase
         $this->assertSame('4.–10.', FrontendPrizeDraw::placesLabel(['from' => 4, 'to' => 10]));
     }
 
+    /** Only one prize for one winner: no place shown */
+    public function testSinglePrize(): void
+    {
+        $this->assertTrue(FrontendPrizeDraw::isSinglePrize([['from' => 1, 'to' => 1]]));
+        $this->assertFalse(FrontendPrizeDraw::isSinglePrize([]), 'no prizes');
+        $this->assertFalse(FrontendPrizeDraw::isSinglePrize([['from' => 1, 'to' => 3]]), 'one prize for several places');
+        $this->assertFalse(FrontendPrizeDraw::isSinglePrize([['from' => 1, 'to' => 1], ['from' => 2, 'to' => 2]]), 'two prizes');
+    }
+
     // ------------------------------------------------------------------ prizes of a draw
 
     public function testPrizesAreSortedByPlace(): void

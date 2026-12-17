@@ -62,6 +62,7 @@ final class ParticipantRepositoryTest extends TestCase
             forfeited_at TEXT NULL,
             anonymized_at TEXT NULL,
             message_queued_at TEXT NULL,
+            publish_consent INTEGER NOT NULL DEFAULT 1,
             created TEXT NULL,
             confirmed_at TEXT NULL,
             UNIQUE (draw_id, email)
@@ -466,6 +467,18 @@ final class ParticipantRepositoryTest extends TestCase
         $this->repository->queueConsolations(10);
         $this->repository->markConsolation($id, false);
         $this->assertSame(['sent' => 0, 'queued' => 0], $this->repository->consolationStats(10));
+    }
+
+    /** Consent to publish the name as a winner: optional, default no, can be withdrawn */
+    public function testPublishConsent(): void
+    {
+        $without = $this->repository->add(10, ['email' => 'no@example.com', 'token' => 'h-no']);
+        $with = $this->repository->add(10, ['email' => 'yes@example.com', 'token' => 'h-yes', 'publish_consent' => true]);
+        $this->assertSame(0, (int)$this->row($without)['publish_consent'], 'without the checkbox: no consent');
+        $this->assertSame(1, (int)$this->row($with)['publish_consent']);
+        $this->assertTrue($this->repository->setPublishConsent(10, $with, false));
+        $this->assertSame(0, (int)$this->row($with)['publish_consent'], 'withdrawn');
+        $this->assertFalse($this->repository->setPublishConsent(20, $without, true), 'only in the own draw');
     }
 
     // ------------------------------------------------------------------ messages to the participants

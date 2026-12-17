@@ -89,7 +89,7 @@ final class ModuleSetupTest extends TestCase
     public function testParticipantsTable(): void
     {
         $columns = $this->api('database')->query('SHOW COLUMNS FROM `' . ParticipantRepository::TABLE . '`')->fetchAll(\PDO::FETCH_COLUMN);
-        foreach (['id', 'draw_id', 'email', 'email_key', 'firstname', 'lastname', 'gender', 'birthdate', 'anonymized_at', 'message_queued_at', 'answer', 'answer_correct', 'status', 'token', 'is_winner', 'place', 'excluded', 'drawn_at', 'notified_at', 'created', 'confirmed_at'] as $column) {
+        foreach (['id', 'draw_id', 'email', 'email_key', 'firstname', 'lastname', 'gender', 'birthdate', 'anonymized_at', 'message_queued_at', 'publish_consent', 'answer', 'answer_correct', 'status', 'token', 'is_winner', 'place', 'excluded', 'drawn_at', 'notified_at', 'created', 'confirmed_at'] as $column) {
             $this->assertContains($column, $columns);
         }
     }

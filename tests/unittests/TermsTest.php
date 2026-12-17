@@ -65,7 +65,7 @@ final class TermsTest extends TestCase
         $this->assertStringContainsString('Beispiel GmbH', $html, 'without an organizer: the sender name');
         $this->assertStringContainsString('01.06.2026 10:00', $html);
         $this->assertStringContainsString('30.06.2026 18:00', $html);
-        $this->assertStringContainsString('<li>1. prize: Ein Fahrrad</li>', $html, 'the prizes as a list, as text');
+        $this->assertStringContainsString('<li>Ein Fahrrad</li>', $html, 'only one prize: as text, without "1. prize"');
         $this->assertStringContainsString('within 14 days', $html, 'the default deadline to confirm the prize');
         $this->assertStringContainsString('admin@beispiel.at', $html, 'contact: the sender address');
         $this->assertStringContainsString('after the prize draw has been completed', $html, 'without automatic deletion');
@@ -116,6 +116,37 @@ final class TermsTest extends TestCase
         $this->assertStringNotContainsString('postal address', $none);
         $some = $this->render($module, $this->draw(['fpd_prizes' => [$bike, $course]]));
         $this->assertStringContainsString('for prizes that are sent by post also their postal address', $some);
+    }
+
+    /** Date of the draw, costs and the way the prizes are handed over */
+    public function testDrawDateCostsAndDelivery(): void
+    {
+        $module = $this->module();
+        $html = $this->render($module, $this->draw());
+        $this->assertStringContainsString('at the latest on 07.07.2026', $html, 'manual draw: at the latest the fallback draw, 7 days after the end');
+        $this->assertStringContainsString('shipping of the prizes is free of charge', $html);
+        $this->assertStringContainsString('travel costs', $html, 'other costs');
+        $this->assertStringContainsString('sent by post to the postal address', $html, 'the way the prizes are handed over');
+
+        $auto = $this->render($module, $this->draw(['fpd_auto_draw' => 1]));
+        $this->assertStringContainsString('drawn automatically at the end of participation on 30.06.2026 18:00', $auto);
+        $module->set('fallbackDrawAfterDays', 0);
+        $this->assertStringContainsString('shortly after the end of participation', $this->render($module, $this->draw()), 'no fallback draw: no date');
+
+        $module->set('termsTemplate', '<p>Auslosung: {drawdate}</p>');
+        $this->assertSame('<p>Auslosung: 30.06.2026 18:00</p>', $this->render($module, $this->draw(['fpd_auto_draw' => 1])));
+        $module->set('termsTemplate', '');
+
+        $course = new Page(['fpd_prize_from' => 2, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Kochkurs', 'fpd_prize_noshipping' => 1]);
+        $bike = new Page(['fpd_prize_from' => 1, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Fahrrad']);
+        $some = $this->render($module, $this->draw(['fpd_prizes' => [$bike, $course]]));
+        $this->assertStringContainsString('<li>2. prize: Kochkurs (without shipping)</li>', $some, 'marked in the list');
+        $this->assertStringContainsString('<li>1. prize: Fahrrad</li>', $some);
+        $this->assertStringContainsString('Prizes marked &quot;without shipping&quot; are handed over', $some);
+        $none = $this->render($module, $this->draw(['fpd_prizes' => [new Page(['fpd_prize_from' => 1, 'fpd_prize_description' => 'Kochkurs', 'fpd_prize_noshipping' => 1])]]));
+        $this->assertStringContainsString('are not sent by post', $none);
+        $this->assertStringNotContainsString('shipping of the prizes is free', $none);
+        $this->assertStringNotContainsString('(without shipping)', $none, 'only marked if some prizes are sent');
     }
 
     public function testOwnText(): void

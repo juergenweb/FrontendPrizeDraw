@@ -64,7 +64,8 @@ final class ParticipationTest extends TestCase
         $this->assertMatchesRegularExpression('/<input[^>]+type="email"[^>]+name="' . $prefix . 'email"|<input[^>]+name="' . $prefix . 'email"[^>]+type="email"/', $html, 'email input');
         $this->assertStringNotContainsString($prefix . 'birthdate', $html, 'no minimum age, no date of birth');
         $this->assertStringNotContainsString($prefix . 'answer', $html, 'no question');
-        $this->assertStringNotContainsString('name="' . $prefix . 'publish"', $html, 'the publication of the winners is part of the terms of participation');
+        $this->assertMatchesRegularExpression('/<input[^>]+name="' . $prefix . 'publish"/', $html, 'optional consent to the publication of the name');
+        $this->assertDoesNotMatchRegularExpression('/<input[^>]+name="' . $prefix . 'publish"[^>]+required/', $html, 'not required');
         $this->assertStringContainsString('class="fpd-countdown" data-end="' . date('c', (int)$draw->getUnformatted('fpd_end')) . '"', $html, 'countdown');
         $this->assertStringContainsString('<div class="fpd-form" id="fpd-form-' . $draw->id . '">', $html, 'the form the countdown hides at the end');
     }
@@ -126,6 +127,9 @@ final class ParticipationTest extends TestCase
             $draw->removeStatus(\ProcessWire\Page::statusUnpublished);
             $this->api('pages')->save($draw, ['quiet' => true]);
             $this->assertTrue($module->registerParticipant($draw, ['firstname' => 'A', 'lastname' => 'B', 'email' => 'fpd-draft@example.com']));
+            $this->assertSame(0, (int)$this->row($draw->id, 'fpd-draft@example.com')['publish_consent'], 'no consent to the publication without the checkbox');
+            $this->assertTrue($module->registerParticipant($draw, ['firstname' => 'C', 'lastname' => 'D', 'email' => 'fpd-publish@example.com', 'publish' => true]));
+            $this->assertSame(1, (int)$this->row($draw->id, 'fpd-publish@example.com')['publish_consent'], 'the optional consent is stored');
             $draw->addStatus(\ProcessWire\Page::statusUnpublished);
             $this->api('pages')->save($draw, ['quiet' => true]);
             $this->assertFalse($this->api('pages')->getFresh($draw->id)->isUnpublished(), 'stays published');
@@ -165,6 +169,9 @@ final class ParticipationTest extends TestCase
         $this->assertSame(2, substr_count($html, 'name="' . $prefix . 'answer"'), 'one radio button per option');
         $this->assertStringContainsString('name="' . $prefix . 'terms"', $html);
         $this->assertStringContainsString($terms->url, $html, 'link to the terms of participation');
+        $form = 'src/ParticipationForm.php';
+        $this->assertStringContainsString(sprintf($this->t('I accept the %s', [], $form), ''), html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'own page: the label only about the terms');
+        $this->assertStringNotContainsString($this->t('terms of participation and data protection notice', [], $form), html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
         $this->assertStringNotContainsString(\ProcessWire\FrontendPrizeDraw::TERMS_PARAM . '=', $html, 'own page: not the generated terms');
         $this->assertStringNotContainsString('<dialog', $html, 'own page: no dialog');
         $this->assertStringNotContainsString('data-fpd-terms', $html);
@@ -178,7 +185,9 @@ final class ParticipationTest extends TestCase
         $wrapperClass = (string)$form->getFormelementByName('terms')->getFieldWrapper()->getCSSClass('field_wrapperClass');
         $html = $form->render();
         $prefix = 'fpd-' . $draw->id . '-';
-        $this->assertSame(2, substr_count($html, 'fpd-checkbox'), 'both consent wrappers marked');
+        $this->assertSame(3, substr_count($html, 'fpd-checkbox'), 'the consent wrappers marked (terms, privacy, optional publication)');
+        $this->assertLessThan(strpos($html, 'name="' . $prefix . 'terms"'), strpos($html, 'name="' . $prefix . 'publish"'), 'the optional consent before the terms (FrontendForms puts the privacy checkbox last)');
+        $this->assertStringNotContainsString('captcha', strtolower(substr($html, (int)strpos($html, 'name="' . $prefix . 'publish"'), (int)strpos($html, 'name="' . $prefix . 'terms"') - (int)strpos($html, 'name="' . $prefix . 'publish"'))), 'no CAPTCHA between the checkboxes');
         $terms = strpos($html, 'name="' . $prefix . 'terms"');
         $privacy = strpos($html, 'name="' . $prefix . 'privacy"');
         $this->assertNotFalse($terms);
@@ -218,6 +227,8 @@ final class ParticipationTest extends TestCase
         $text = html_entity_decode(substr($html, (int)strpos($html, 'id="' . $id . '"')), ENT_QUOTES, 'UTF-8');
         $this->assertStringContainsString('class="fpd-terms"', $text, 'the terms in the modal window');
         $this->assertStringContainsString(sprintf($this->t('Participants must be at least %d years old.'), 16), $text);
+        $this->assertMatchesRegularExpression('#class="fpd-terms".*</div><div class="fpd-privacy"><h2>' . preg_quote($this->t('Data protection notice'), '#') . '</h2>#s', $text, 'the data protection notice after the terms');
+        $this->assertStringContainsString($this->t('Date of birth, if the prize draw has a minimum age'), $text, 'the data of this draw');
         $this->assertSame($framework === 'none' || basename($template) === 'none.php' ? 1 : 0, substr_count($html, '::backdrop'), 'own styles only without framework');
         $this->assertSame(1, substr_count($html, "closest('a[data-fpd-terms]')"), 'script once');
 
@@ -235,6 +246,10 @@ final class ParticipationTest extends TestCase
         $html = $module->render($draw);
         $prefix = 'fpd-' . $draw->id . '-';
         $this->assertStringContainsString('name="' . $prefix . 'terms"', $html, 'the checkbox also without a page');
+        $form = 'src/ParticipationForm.php';
+        $label = html_entity_decode($html, ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($this->t('terms of participation and data protection notice', [], $form), $label, 'generated terms: the link also names the data protection notice');
+        $this->assertStringContainsString($this->t('I accept the general privacy policy', [], $form), $label, 'the checkbox of the general privacy policy of the site');
         $url = $module->getTermsUrl($draw);
         $this->assertMatchesRegularExpression('/href="[^"]*' . \ProcessWire\FrontendPrizeDraw::TERMS_PARAM . '=1"[^>]*target="_blank"|target="_blank"[^>]*href="[^"]*' . \ProcessWire\FrontendPrizeDraw::TERMS_PARAM . '=1"/', $html, 'link to the generated terms, in a new tab');
 
@@ -249,11 +264,47 @@ final class ParticipationTest extends TestCase
             $this->assertStringContainsString((string)$draw->title, $html);
             $this->assertStringContainsString(sprintf($this->t('Participants must be at least %d years old.'), 16), $html, 'the minimum age of the draw');
             $this->assertStringContainsString('1st prize', $html, 'the prizes of the draw');
+            $this->assertStringContainsString($this->t('The prizes are sent by post to the postal address that the winners give to the organizer.'), $html, 'the way the prizes are handed over');
+            $this->assertStringContainsString($this->t('After the end of participation the winners are drawn at random among all confirmed participants and informed by email.'), $html, 'how the winners are drawn');
             $this->assertDoesNotMatchRegularExpression('/\{[a-z]+\}/', $html, 'every placeholder is replaced');
             $this->assertStringContainsString('class="fpd-terms"', $module->renderTerms($draw->id));
+            $this->assertStringContainsString('class="fpd-privacy"', $html, 'the data protection notice also on the page with the terms');
+            $this->assertStringNotContainsString('fpd-privacy', $module->renderTerms($draw->id), 'renderTerms() alone without it');
         } finally {
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::TERMS_PARAM);
         }
+    }
+
+    /** Section "Prize draws" for the privacy policy: all draws of the site, or one draw; own text in the configuration */
+    public function testSectionForThePrivacyPolicy(): void
+    {
+        $module = $this->module();
+        $draw = $this->createDraw(['fpd_min_age' => 16, 'fpd_question' => 'Capital of Austria?', 'fpd_answer_free' => 1, 'fpd_correct_answers' => 'Wien']);
+        $html = html_entity_decode($module->renderDataPrivacy(), ENT_QUOTES, 'UTF-8');
+        $this->assertStringStartsWith('<div class="fpd-privacy">', $html);
+        $this->assertStringContainsString($this->t('Data protection notice'), $html);
+        $this->assertStringContainsString($this->t('Date of birth, if the prize draw has a minimum age'), $html, 'one draw of the site has a minimum age');
+        $this->assertStringContainsString($this->t('Your answer to the prize question, if the prize draw has one'), $html);
+        $this->assertDoesNotMatchRegularExpression('/\{[a-z]+\}/', $html, 'every placeholder is replaced');
+
+        $other = $this->createDraw();
+        $only = html_entity_decode($module->renderDataPrivacy($other->id), ENT_QUOTES, 'UTF-8');
+        $this->assertStringNotContainsString($this->t('Date of birth, if the prize draw has a minimum age'), $only, 'only this draw: no minimum age');
+        $this->assertStringNotContainsString($this->t('Your answer to the prize question, if the prize draw has one'), $only);
+
+        $before = $module->get('privacyTemplate');
+        try {
+            $module->set('privacyTemplate', '<p>Gewinnspiele: Löschung nach {deletiondays} Tagen</p>'); // only at runtime
+            $this->assertSame('<div class="fpd-privacy"><p>Gewinnspiele: Löschung nach ' . $module->getDeleteAfterDays() . ' Tagen</p></div>', $module->renderDataPrivacy());
+        } finally {
+            $module->set('privacyTemplate', $before);
+        }
+
+        $inputfields = new \ProcessWire\InputfieldWrapper();
+        $module->getModuleConfigInputfields($inputfields);
+        $this->assertNotNull($inputfields->getChildByName('privacyTemplate'), 'field in the module configuration');
+        $this->assertStringContainsString('fpd-privacy', (string)$inputfields->getChildByName('privacySample')->value, 'the sample text below the field');
+        $this->assertNotNull($draw);
     }
 
     /** Multi-language sites: own terms per language, an empty language uses the default language */

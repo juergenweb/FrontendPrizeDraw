@@ -2,7 +2,7 @@
 
 Prize draw module for ProcessWire, based on FrontendForms.
 
-Status: version 1.2.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.3.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -77,8 +77,9 @@ $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_descript
 
 - before the start / after the end: a message instead of the form,
 - while running: the form (salutation, first name, last name, email, date of birth if a minimum age is set, prize question if set,
-  terms of participation (the page of the draw, otherwise the generated terms), privacy policy),
-  the CAPTCHA of FrontendForms stands before the two consent checkboxes; these get less space between them through the
+  optional consent to the publication of the name as a winner, terms of participation (the page of the draw, otherwise
+  the generated terms with the data protection notice), general privacy policy),
+  the CAPTCHA of FrontendForms stands before the three checkboxes; these get less space between them through the
   framework class of their wrapper (UIkit `uk-margin-small`, Bootstrap `mb-1`, Bulma `mb-2`; none/Pico unchanged)
   and the class `fpd-checkbox` for own CSS,
 - after submitting: a message; the participant gets an email with a confirmation link (double opt-in),
@@ -137,10 +138,17 @@ the cache is fine: the page then only shows the winners.
 ### Winners on the page
 
 After the draw, `render()` shows the winners instead of the form, automatically: place, first name with the initial of
-the last name ("Max M.") and the prize. Email addresses and full names are never shown. Before the draw it shows
+the last name ("Max M.") and the prize. Email addresses and full names are never shown. The name is only shown if the
+winner ticked the optional checkbox "my first name and the initial of my last name may be published" (consent,
+Art. 6 (1) (a) GDPR, voluntary, no influence on the participation); otherwise the list shows "Winner (anonymous)"
+(class `fpd-winner-name--anonymous`). The consent can be withdrawn with the personal link of the emails (button
+"Do not publish my name", the participant stays in the draw) or by the managers (button "Hide name" in the winners
+table); the CSV export has the column "Name may be published". Participants of versions before this option count as
+consenting (they agreed with the terms). In code: `$module->setPublishConsent($draw, $participantId, false)` (hookable). Before the draw it shows
 "The winners will be drawn soon", after the deletion of the personal data only "This prize draw has ended".
-Participants agree to this publication with the terms of participation (the sample text contains it; mention it in own terms).
 The list alone: `echo $prizeDraw->renderWinners(1234);` (hookable), the data: `$prizeDraw->getPublicWinners($draw)`.
+If a draw has only one prize for one winner, the place is left out here, in `renderPrizes()` and in `{prizes}` of the
+terms; in own templates: `if (!FrontendPrizeDraw::isSinglePrize($prizes)) echo FrontendPrizeDraw::placesLabel($prize);`.
 
 ### Choose the draw on a page
 
@@ -392,10 +400,46 @@ the template wins).
   sites organizer and own terms have one tab per language (stored as `termsTemplate__{language id}`, as in
   FrontendForms); an empty language uses the text of the default language. The sample text is shown below the field to
   copy it.
-- Placeholders: `{title}`, `{organizer}`, `{start}`, `{end}`, `{minage}`, `{claimdays}`, `{winners}`, `{contactemail}`,
-  `{prizes}` (list), and the sentences `{agerule}`, `{questionrule}`, `{claimrule}`, `{deletionrule}`, which are left
-  out if they do not apply to the draw (empty paragraphs are removed).
+- Placeholders: `{title}`, `{organizer}`, `{start}`, `{end}`, `{drawdate}`, `{minage}`, `{claimdays}`, `{winners}`,
+  `{contactemail}`, `{prizes}` (list, prizes without shipping are marked if a draw has both kinds), and the sentences
+  `{agerule}`, `{questionrule}`, `{drawrule}`, `{claimrule}`, `{deliveryrule}`, `{costrule}`, `{deletionrule}`, which
+  are left out if they do not apply to the draw (empty paragraphs are removed).
+- The sample text contains what terms of a prize draw usually need: organizer, who may take part (minimum age, once per
+  person), start and end, the prizes with the costs for the winners, the date of the draw (automatic draw: the end;
+  otherwise at the latest the date of the fallback draw), the random draw among the confirmed participants, and the
+  way the prizes are handed over (by post or by email/phone for prizes without shipping). Further restrictions (e.g.
+  country of residence, employees of the organizer) belong in an own text.
 - Own place on the site: `echo $prizeDraw->renderTerms($draw);` (hookable). CSS: `div.fpd-terms`.
+
+### Privacy policy
+
+Module configuration > **Privacy policy**: a section about the prize draws for the privacy policy of the site (not a
+whole privacy policy: hosting, cookies and the other forms of the site are not known to the module). Output it on the
+page with the privacy policy:
+
+```php
+echo $modules->get('FrontendPrizeDraw')->renderDataPrivacy();
+```
+
+The sample text "Data protection notice for prize draws" follows a common legal template and describes what the module
+does: the responsible organizer (`{organizer}`, name, address and phone number, and `{contactemail}`), 1. processing of
+the data (data of the form, double opt-in, data of the winners, shipping company, legal basis Art. 6 (1) (b) GDPR, no
+advertising, publication of the winners as "Max M." with the consent of the terms, Art. 6 (1) (a) GDPR), 2. storage
+period with the automatic deletion and the withdrawal link, 3. the rights of the participants (Art. 15–20, 7 (3), 77
+GDPR). The German translation uses "Sie", like the legal template. **Sample text without guarantee: have it
+checked legally.**
+
+- **Own text for the privacy policy** (CKEditor, one tab per language as the terms): empty = the sample text in the
+  language of the visitor; the sample text is shown below the field to copy it.
+- Placeholders: `{organizer}`, `{contactemail}`, `{deletiondays}`, and the sentences `{genderitem}`, `{birthdateitem}`,
+  `{answeritem}`, `{winnerrule}`, `{reminderrule}`, `{deletionrule}`. A sentence is left out (also an empty list item)
+  if no prize draw of the site needs it, e.g. the date of birth if no draw has a minimum age. Without any draw
+  everything is mentioned.
+- The modal window with the generated terms (and the page with `?fpd_terms=1`) shows the data protection notice of the
+  draw as its own section after the terms: `renderTermsAndPrivacy($draw)` (hookable); `renderTerms()` alone stays
+  without it.
+- Only one draw: `renderDataPrivacy($draw)` (hookable). CSS: `div.fpd-privacy`. The text follows the draws and the
+  configuration: if the page with the privacy policy is cached, clear its cache after a change.
 
 ### Address for returns and questions
 

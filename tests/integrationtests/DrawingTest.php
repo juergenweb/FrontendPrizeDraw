@@ -53,7 +53,7 @@ final class DrawingTest extends TestCase
             $token = bin2hex(random_bytes(8));
             $ids[] = $repository->add($draw->id, [
                 'email' => "fpd-$i-" . bin2hex(random_bytes(3)) . '@example.com', 'gender' => 'Diverse', 'firstname' => "First$i", 'lastname' => "Last$i",
-                'answer_correct' => $correct, 'token' => $token,
+                'answer_correct' => $correct, 'token' => $token, 'publish_consent' => true,
             ]);
             $repository->confirm($draw->id, $token);
         }
@@ -81,6 +81,16 @@ final class DrawingTest extends TestCase
         }
         $this->assertStringContainsString('– 1st prize', $html);
         $this->assertCount(3, $this->module()->getPublicWinners($draw));
+
+        // without consent (or withdrawn): no name, place and prize stay
+        $first = $this->module()->participants()->winners($draw->id)[0];
+        $this->assertTrue($this->module()->setPublishConsent($draw, (int)$first['id'], false));
+        $html = $this->module()->renderWinners($draw);
+        $this->assertStringContainsString('<span class="fpd-winner-name fpd-winner-name--anonymous">' . $this->t('Winner (anonymous)') . '</span>', html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
+        $this->assertStringNotContainsString($first['firstname'] . ' ', $html, 'the name is gone');
+        $this->assertTrue($this->module()->getPublicWinners($draw)[0]['anonymous']);
+        $this->assertStringContainsString('– 1st prize', $html, 'the prize stays');
+        $this->assertStringContainsString($this->t('Name may be published'), $this->module()->winnersCsv($draw), 'column in the CSV export');
 
         $this->module()->deletePersonalData($draw);
         $draw = $this->api('pages')->getFresh($draw->id);
@@ -138,6 +148,24 @@ final class DrawingTest extends TestCase
         } catch (WireException $e) {
             $this->assertCount(3, $this->module()->participants()->winners($draw->id), 'the winners did not change');
         }
+    }
+
+    /** Only one prize: no "1." in the list of winners and no "1st place" above the prize */
+    public function testSinglePrizeWithoutPlace(): void
+    {
+        $draw = $this->createDraw(['fpd_start' => time() - 7200, 'fpd_end' => time() - 3600], [[1, null, 'Thermomix']]);
+        $prizes = $this->module()->renderPrizes($draw);
+        $this->assertStringContainsString('Thermomix', $prizes);
+        $this->assertStringNotContainsString('fpd-prize-places', $prizes, 'no place above the prize');
+        $this->confirmedParticipants($draw, 3);
+        $this->assertSame(1, $this->module()->drawWinners($draw));
+        $html = $this->module()->renderWinners($this->api('pages')->getFresh($draw->id));
+        $this->assertStringContainsString('– Thermomix', $html);
+        $this->assertStringNotContainsString('fpd-winner-place', $html, 'no "1." before the name');
+
+        // several prizes: with places
+        $draw = $this->createDraw(['fpd_start' => time() - 7200, 'fpd_end' => time() - 3600]);
+        $this->assertStringContainsString('fpd-prize-places', $this->module()->renderPrizes($draw));
     }
 
     public function testFewerParticipantsThanPlaces(): void
@@ -483,6 +511,11 @@ final class DrawingTest extends TestCase
             $this->assertStringContainsString('fpd-withdraw-' . $draw->id, $html, 'the form with the button');
             $this->assertStringContainsString(sprintf($this->t('%1$s, do you want to withdraw your participation in "%2$s"? Your data will then be deleted, and you no longer take part in the draw.'), 'First1', (string)$draw->title), $html);
             $this->assertNotNull($module->participants()->get($draw->id, $id), 'opening the link deletes nothing (email scanners)');
+            $this->assertStringContainsString('fpd-hidename-' . $draw->id, $html, 'with consent: the form to only hide the name');
+            $this->assertStringContainsString($this->t('Do not publish my name', [], 'src/HideNameForm.php'), $html);
+            $module->setPublishConsent($draw, $id, false);
+            $this->assertStringNotContainsString('fpd-hidename-', $module->render($draw), 'without consent: no such form');
+            $this->assertSame(0, (int)$module->participants()->get($draw->id, $id)['publish_consent']);
 
             $this->assertTrue($module->withdrawParticipant($draw, $id));
             $this->assertNull($module->participants()->get($draw->id, $id), 'the data is deleted');

@@ -269,6 +269,9 @@
         "16087b2e55b9b09a767b84b9d2036516": {
             "text": "%s Platz"
         },
+        "953f78bbc793d5d5067d5f76103f237d": {
+            "text": "Gewinner/in (anonym)"
+        },
         "58cbd7098176b2a760d8002719b49b7d": {
             "text": "Die Gewinner"
         },
@@ -440,8 +443,11 @@
         "0a9f9eb5f4b0bbe163866d0af7f3a1a1": {
             "text": "Nach dem Teilnahmeschluss werden die Gewinner unter allen bestätigten Teilnehmern zufällig ausgelost und per E-Mail benachrichtigt."
         },
-        "8bb51f1180ebfdd50d284c73fe49d851": {
-            "text": "Gewinner können mit dem Link in der Gewinnermail auf ihren Gewinn verzichten; er geht dann an eine andere, zufällig ausgeloste Person. Vorname und Anfangsbuchstabe des Nachnamens der Gewinner werden auf der Seite des Gewinnspiels veröffentlicht. Mit der Teilnahme sind die Teilnehmer mit dieser Veröffentlichung einverstanden."
+        "c516a5a42ce92e4d1d15b008beaaaa00": {
+            "text": "Gewinner können ihren Gewinn mit dem Link in der Gewinner-E-Mail ablehnen; er geht dann an einen anderen, zufällig gezogenen Teilnehmer."
+        },
+        "657c5d5edc4e2566063074801958b283": {
+            "text": "Der Vorname und der Anfangsbuchstabe des Nachnamens eines Gewinners (z. B. „Max M.“) werden nur dann auf der Seite des Gewinnspiels veröffentlicht, wenn der Teilnehmer dem mit der freiwilligen Checkbox im Formular zugestimmt hat; andernfalls wird der Gewinner als „Gewinner/in (anonym)“ angeführt. Die Einwilligung ist freiwillig, hat keinen Einfluss auf die Gewinnchance und kann jederzeit mit dem Link in den E-Mails des Gewinnspiels widerrufen werden."
         },
         "ab85d9edc966536822a98a25f7d8640a": {
             "text": "Rücktritt"
@@ -467,6 +473,9 @@
         "b3c8da44059c7e12fb0923b047bfe94d": {
             "text": "Fragen zum Gewinnspiel: {contactemail}"
         },
+        "406e0a2114808fae125674579e4c2968": {
+            "text": "(ohne Versand)"
+        },
         "4e00459afc8c5d8fddaa9697e77d2b0b": {
             "text": "Teilnehmer müssen mindestens %d Jahre alt sein."
         },
@@ -490,6 +499,117 @@
         },
         "4b3655539e4c4fb1e4c5c2c49e194c51": {
             "text": "Die personenbezogenen Daten werden nach Abschluss des Gewinnspiels gelöscht."
+        },
+        "302a6e97173ed71cc37616f87903316e": {
+            "text": "Die Gewinner werden mit dem Teilnahmeschluss am %s automatisch ausgelost."
+        },
+        "3eadd20f985fd91fe2a6c7b0d302c9b9": {
+            "text": "Die Gewinner werden nach dem Teilnahmeschluss ausgelost, spätestens am %s."
+        },
+        "3398a940c549c5a72b693c07d971c2a3": {
+            "text": "Die Gewinner werden kurz nach dem Teilnahmeschluss ausgelost."
+        },
+        "d8c9a0200c998dbcf6ce2b708acc6a6b": {
+            "text": "Kosten, die mit einem Gewinn verbunden sind (zum Beispiel Reisekosten), tragen die Gewinner, sofern die Beschreibung des Gewinns nichts anderes sagt."
+        },
+        "188962aa44354a1659e22780e8f4ab59": {
+            "text": "Der Versand der Gewinne ist für die Gewinner kostenlos. Andere Kosten, die mit einem Gewinn verbunden sind (zum Beispiel Reisekosten), tragen die Gewinner, sofern die Beschreibung des Gewinns nichts anderes sagt."
+        },
+        "d1c378dc6d468f7b4cfcc1cc3a34b0a4": {
+            "text": "Die Gewinne werden per Post an die Postanschrift versendet, die die Gewinner dem Veranstalter angeben."
+        },
+        "fce0b4e29313d4c14a2d17632a9340aa": {
+            "text": "Die Gewinne werden nicht per Post versendet: Der Veranstalter kontaktiert die Gewinner per E-Mail oder Telefon wegen der Übergabe (zum Beispiel Zugangsdaten zu einem Kurs oder ein Gutscheincode)."
+        },
+        "3c495e3021ff44ae7c7ec7361139630e": {
+            "text": "Gewinne mit dem Vermerk „ohne Versand“ werden per E-Mail oder Telefon übergeben (zum Beispiel Zugangsdaten zu einem Kurs oder ein Gutscheincode); die anderen Gewinne werden per Post an die Postanschrift versendet, die die Gewinner dem Veranstalter angeben."
+        },
+        "1f3c2b22fe8a8874ed5013125ff360a3": {
+            "text": "Datenschutzhinweis"
+        },
+        "71d73592d8404550312cc285cca0c23c": {
+            "text": "Verantwortlich für Datenverarbeitungen im Zusammenhang mit den Gewinnspielen ist:"
+        },
+        "bdcac85e5113428ab89368291e2d57a5": {
+            "text": "1. Verarbeitung Ihrer personenbezogenen Daten im Rahmen des Gewinnspiels"
+        },
+        "9d57cb9796d1149f8b6b79a5be56322f": {
+            "text": "Wir verarbeiten Ihre personenbezogenen Daten zur ordnungsgemäßen Durchführung und Abwicklung des Gewinnspiels, insbesondere zur Bestätigung Ihrer Teilnahme, zur Auslosung und Benachrichtigung der Gewinner und zur Übergabe der Gewinne. Zur Durchführung des Gewinnspiels erheben und speichern wir:"
+        },
+        "d4413b5a11e4f72d34a6fdda4dc90dec": {
+            "text": "Vorname, Nachname und E-Mail-Adresse"
+        },
+        "7934360ae568d4f8f850174bffbf602b": {
+            "text": "Sprache der Seite, Zeitpunkt der Anmeldung und der Bestätigung der E-Mail-Adresse"
+        },
+        "115fdf160773e5983c52e98f5f0b1c9a": {
+            "text": "Die Teilnahme ist erst gültig, wenn Sie Ihre E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt haben (Double-Opt-in-Verfahren)."
+        },
+        "38755156ed4b4dddcaca99c6aae18006": {
+            "text": "Eine darüber hinausgehende Weitergabe Ihrer Daten an Dritte erfolgt nicht. Die E-Mails werden über unseren E-Mail-Anbieter versendet."
+        },
+        "80f39dd94fec935e144f5124102197ea": {
+            "text": "Rechtsgrundlage für diese Verarbeitungen Ihrer personenbezogenen Daten ist Art. 6 Abs. 1 lit. b DSGVO (Durchführung vorvertraglicher Maßnahmen und Erfüllung eines Vertrages). Wir verwenden die Daten ausschließlich für das Gewinnspiel und informieren Sie nur darüber, etwa über ein technisches Problem oder einen geänderten Termin; für Werbung oder Newsletter verwenden wir sie nicht."
+        },
+        "c1185e3e1474877464016cf573281722": {
+            "text": "Sofern Sie dem mit der freiwilligen Checkbox im Formular zugestimmt haben, werden Ihr Vorname und der Anfangsbuchstabe Ihres Nachnamens (z. B. „Max M.“) im Fall eines Gewinns mit Ihrem Gewinn auf der Seite des Gewinnspiels veröffentlicht; Rechtsgrundlage ist Ihre Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO. Die Einwilligung ist freiwillig und hat keinen Einfluss auf die Teilnahme oder die Gewinnchance. Sie können sie jederzeit mit dem Link in den E-Mails des Gewinnspiels oder durch eine Nachricht an uns widerrufen; ohne Einwilligung werden Sie als „Gewinner/in (anonym)“ angeführt. Vollständige Namen und E-Mail-Adressen werden nie veröffentlicht."
+        },
+        "1206dae3db0144c4283a18879813f405": {
+            "text": "2. Speicherdauer"
+        },
+        "e87894f22ef2d40609e95b38ba42ed44": {
+            "text": "Die Daten von Anmeldungen, die nie bestätigt wurden, werden bei der Auslosung der Gewinner gelöscht."
+        },
+        "f9f3d35cdab7510962ed1885b56cd041": {
+            "text": "Sie können Ihre Teilnahme jederzeit mit dem Link in den E-Mails des Gewinnspiels widerrufen; Ihre Daten werden dann sofort gelöscht."
+        },
+        "a108bd9c0ef5f820be59172e39ede0e3": {
+            "text": "3. Ihre Betroffenenrechte"
+        },
+        "f58367a25397a89355cfba3e684e1e43": {
+            "text": "Das geltende Datenschutzrecht räumt Ihnen bei Vorliegen der jeweiligen gesetzlichen Voraussetzungen die nachstehend aufgeführten Betroffenenrechte ein:"
+        },
+        "7eb70d987bc488b58e1ada287fd670d1": {
+            "text": "Auskunftsrecht gemäß Art. 15 DSGVO"
+        },
+        "5011daf7f2fc2561c056f0ae577fa20e": {
+            "text": "Recht auf Berichtigung gemäß Art. 16 DSGVO"
+        },
+        "f1fe34051214c1fd9702dd7485d9505b": {
+            "text": "Recht auf Löschung gemäß Art. 17 DSGVO"
+        },
+        "d2fa254ff83c49e0df081d67fbcfb720": {
+            "text": "Recht auf Einschränkung der Verarbeitung gemäß Art. 18 DSGVO"
+        },
+        "eb5cb218699f4263a1d295e9d2c1e071": {
+            "text": "Recht auf Unterrichtung gemäß Art. 19 DSGVO"
+        },
+        "ea892b818bae9306d78af3b0bf23c5ec": {
+            "text": "Recht auf Datenübertragbarkeit gemäß Art. 20 DSGVO"
+        },
+        "37df5155e98d11168058ca7dca45cf5d": {
+            "text": "Recht auf Widerruf erteilter Einwilligungen gemäß Art. 7 Abs. 3 DSGVO"
+        },
+        "bb3bd7c7c9ca03c7db81ffa7e9531fe6": {
+            "text": "Recht auf Beschwerde bei der zuständigen Aufsichtsbehörde gemäß Art. 77 DSGVO"
+        },
+        "d42ae25c6dfcfb7e9872bda737f47b9e": {
+            "text": "Anrede, um Sie in den E-Mails anzusprechen"
+        },
+        "f7b5490b6d137300947d32815ba3eaf7": {
+            "text": "Geburtsdatum, wenn das Gewinnspiel ein Mindestalter hat"
+        },
+        "0c47353009b35c1dfc2a26c0a183f9bf": {
+            "text": "Ihre Antwort auf die Gewinnfrage, wenn das Gewinnspiel eine hat"
+        },
+        "6a69840944e34644070d25f6962e172a": {
+            "text": "Zur Übergabe des Gewinns erheben wir von den Gewinnern zusätzlich eine Telefonnummer für Rückfragen und bei Gewinnen, die per Post versendet werden, die Anschrift. Zur Versendung des Gewinns geben wir Namen und Anschrift an ein von uns beauftragtes Versandunternehmen weiter."
+        },
+        "32c8d6da1fdb8e490562e7beb7d69807": {
+            "text": "Zur Übergabe des Gewinns erheben wir von den Gewinnern zusätzlich eine Telefonnummer für Rückfragen."
+        },
+        "a701834209a99df1d5fb0fc27fa1f2f5": {
+            "text": "Wenn Sie Ihre E-Mail-Adresse nicht bestätigen, erhalten Sie eine Erinnerung; danach erhalten Sie zu dieser Anmeldung keine E-Mails mehr."
         },
         "de0a466f38a9615a5e77bd3c4ab95d13": {
             "text": "Teilnahme zurückziehen"
@@ -613,6 +733,9 @@
         },
         "db47a3a6f67fb264b7a25f6dce9f295b": {
             "text": "%1$s, möchtest du deine Teilnahme an „%2$s“ zurückziehen? Deine Daten werden dann gelöscht und du nimmst nicht mehr an der Verlosung teil."
+        },
+        "3019e5ca0d40abad47fc63557275b0de": {
+            "text": "Oder widerrufe nur deine Einwilligung zur Veröffentlichung deines Namens: Du bleibst im Gewinnspiel und wirst als Gewinner als „Gewinner/in (anonym)“ angeführt."
         },
         "a4c244afccb7d89961915adbb080860e": {
             "text": "Hallo {name},\n\n{winner} hat auf den {place} Preis von „{title}“ verzichtet. Die Daten dieser Person wurden gelöscht."
@@ -749,6 +872,12 @@
         "61409aa1fd47d4a5332de23cbf59a36f": {
             "text": "Max"
         },
+        "a6105c0a611b41b08f1209506350279e": {
+            "text": "ja"
+        },
+        "7fa3b767c460b54a2be4d49030b349c7": {
+            "text": "nein"
+        },
         "7b9cf007806ed854cd12ab800c8a982b": {
             "text": "Platz"
         },
@@ -793,6 +922,9 @@
         },
         "1749bb873c22bc769cb2d4cd4f95426a": {
             "text": "Preis versendet"
+        },
+        "aacf57263fb4a0f46a2211534ffdc5d1": {
+            "text": "Name darf veröffentlicht werden"
         },
         "62ae210cd560747d176066cbdd986666": {
             "text": "Die personenbezogenen Daten können erst nach dem Teilnahmeschluss gelöscht werden."
@@ -839,8 +971,8 @@
         "3de97cd160f58b85348794264114abdf": {
             "text": "Mustertext ohne Gewähr: Lass ihn rechtlich prüfen und passe ihn an, bevor du ihn verwendest."
         },
-        "4693f0ce98dbd1280fd358287299e27c": {
-            "text": "Name und Anschrift des Veranstalters (Platzhalter {organizer}). Leer: der Absendername."
+        "b48147a0e0bb06573022a5dd66190824": {
+            "text": "Name, Anschrift und Telefonnummer des Veranstalters (Platzhalter {organizer}, auch Verantwortlicher in der Datenschutzerklärung). Leer: der Absendername."
         },
         "02c747274e2a3eb012d848a3ec39db11": {
             "text": "Eigene Teilnahmebedingungen"
@@ -848,14 +980,26 @@
         "0c8c560b002dbfa42129ac3cdccfb3a4": {
             "text": "Leer lassen, um den Mustertext unten zu verwenden (in der Sprache des Besuchers). Auf mehrsprachigen Websites gibt es einen Reiter pro Sprache; ist eine Sprache leer, gilt der Text der Standardsprache."
         },
-        "f974f045a0093f1ca3306bcc4a355ee2": {
-            "text": "Platzhalter: {title}, {organizer}, {start}, {end}, {minage}, {claimdays}, {winners}, {contactemail}, {prizes} (Liste der Preise), {agerule}, {questionrule}, {claimrule}, {deletionrule} (Sätze, die weggelassen werden, wenn sie für das Gewinnspiel nicht zutreffen)."
+        "7a5d4a0e7ce7a12f769a9958acb83206": {
+            "text": "Platzhalter: {title}, {organizer}, {start}, {end}, {drawdate}, {minage}, {claimdays}, {winners}, {contactemail}, {prizes} (Liste der Preise), {agerule}, {questionrule}, {drawrule}, {claimrule}, {deliveryrule}, {costrule}, {deletionrule} (Sätze, die weggelassen werden, wenn sie für das Gewinnspiel nicht zutreffen)."
         },
         "1ba249ca5931f3c85fe44d354c2f274d": {
             "text": "Mustertext"
         },
         "4d76073aa42d7b43459f21185f80409b": {
             "text": "Kopiere ihn in das Feld oben, wenn du ihn ändern möchtest."
+        },
+        "56c34c6410dd45c5cec44149ad0ce037": {
+            "text": "Datenschutzerklärung"
+        },
+        "57760071955ecdb9844a8904cf29e1f0": {
+            "text": "Ein Abschnitt über die Gewinnspiele für die Datenschutzerklärung der Website, gefüllt mit den Werten der Modulkonfiguration. Ausgabe auf der Seite mit der Datenschutzerklärung: echo $prizeDraw->renderDataPrivacy();"
+        },
+        "1acd252bd657e6049aa688279e9d428f": {
+            "text": "Eigener Text für die Datenschutzerklärung"
+        },
+        "983c7605ad9b9ae6b7850c9ec19f1a6c": {
+            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays} sowie die Sätze {genderitem}, {birthdateitem}, {answeritem}, {winnerrule}, {reminderrule}, {deletionrule}, die weggelassen werden, wenn kein Gewinnspiel sie braucht."
         },
         "13a44cb3c08c1c40a3c5b62152538ee8": {
             "text": "E-Mail-Template"

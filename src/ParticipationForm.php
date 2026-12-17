@@ -113,6 +113,11 @@ class ParticipationForm extends Form
             $this->add($answer);
         }
 
+        // optional consent to the publication of the name as a winner (voluntary: no influence on the participation)
+        $publish = new InputCheckbox('publish');
+        $publish->setLabel($this->_('Optional: if I win, my name may be published (e.g. "Max M.")'));
+        $this->add($publish);
+
         // terms of participation: the page of the draw, otherwise the generated terms of the module configuration
         $link = new Link();
         $termsPage = $draw->getUnformatted('fpd_terms_page');
@@ -122,20 +127,33 @@ class ParticipationForm extends Form
             $link->setUrl($module->getTermsUrl($draw)); // without JavaScript: the terms with the GET parameter
             $link->setAttribute('data-fpd-terms', FrontendPrizeDraw::termsDialogId($draw)); // with JavaScript: the dialog
         }
-        $link->setLinkText($this->_('terms of participation'));
         $link->setAttribute('target', '_blank');
         $terms = new InputCheckbox('terms');
-        $terms->setLabel(sprintf($this->_('I accept the %s'), $link->render()));
-        $terms->setRule('required')->setCustomMessage($this->_('You have to accept the terms of participation.'));
+        if ($module->hasTermsPage($draw)) {
+            // own page with terms: only the terms
+            $link->setLinkText($this->_('terms of participation'));
+            $terms->setLabel(sprintf($this->_('I accept the %s'), $link->render()));
+            $terms->setRule('required')->setCustomMessage($this->_('You have to accept the terms of participation.'));
+        } else {
+            // generated terms: the modal window shows the data protection notice of the draw after the terms
+            $link->setLinkText($this->_('terms of participation and data protection notice'));
+            $terms->setLabel(sprintf($this->_('I accept the %s'), $link->render()));
+            $terms->setRule('required')->setCustomMessage($this->_('You have to accept the terms of participation and the data protection notice.'));
+        }
         $this->add($terms);
 
-        // the publication of the winners (first name and initial) is part of the terms of participation, no own checkbox
-
         $privacy = new Privacy('privacy');
+        // the general privacy policy of the site (the data protection notice of the draw is part of the terms above);
+        // the link to the page of the privacy policy of FrontendForms stays
+        $label = (string)$privacy->getLabel()->getText();
+        $link = strpos($label, ' (<a');
+        $privacy->setLabel($this->_('I accept the general privacy policy') . ($link !== false ? substr($label, $link) : ''));
         $this->add($privacy);
 
-        // the CAPTCHA before both consents, so that they stand together with less space between them
-        $this->setCaptchaPosition('terms', 'before');
+        // the CAPTCHA before the checkboxes, so that they stand together with less space between them
+        // (FrontendForms always puts the privacy checkbox directly before the button: optional consent, terms, privacy)
+        $this->setCaptchaPosition('publish', 'before');
+        $this->compactCheckboxes($publish, $terms);
         $this->compactCheckboxes($terms, $privacy);
 
         $button = new Button('submit');
@@ -211,6 +229,7 @@ class ParticipationForm extends Form
                 'email' => $this->module->getUserEmail() ?: (string)$this->getValue('email'),
                 'birthdate' => (string)($this->getValue('birthdate') ?? ''),
                 'answer' => (string)($this->getValue('answer') ?? ''),
+                'publish' => !empty($this->getValue('publish')),
             ]);
             if (!$this->registered) {
                 $this->setSuccessMsg($this->module->isDraft($this->draw)
