@@ -27,8 +27,10 @@ final class ParticipantRepositoryTest extends TestCase
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             draw_id INTEGER NOT NULL,
             email TEXT NOT NULL,
+            email_key TEXT NULL,
             firstname TEXT NOT NULL DEFAULT "",
             lastname TEXT NOT NULL DEFAULT "",
+            gender TEXT NULL,
             birthdate TEXT NULL,
             answer TEXT NULL,
             answer_correct INTEGER NULL,
@@ -58,6 +60,7 @@ final class ParticipantRepositoryTest extends TestCase
             phone TEXT NULL,
             shipped_at TEXT NULL,
             forfeited_at TEXT NULL,
+            anonymized_at TEXT NULL,
             created TEXT NULL,
             confirmed_at TEXT NULL,
             UNIQUE (draw_id, email)
@@ -90,6 +93,69 @@ final class ParticipantRepositoryTest extends TestCase
         $this->assertSame(0, $this->repository->countByDraw(99));
     }
 
+    /** At the draw the unconfirmed registrations lose their personal data; the rows stay for the statistics */
+    public function testAnonymizePending(): void
+    {
+        $this->repository->add(10, ['email' => 'pending@example.com', 'gender' => 'Frau', 'firstname' => 'Pia', 'lastname' => 'Pending', 'birthdate' => '2000-01-01', 'token' => 'p1']);
+        $this->add(10, 'confirmed@example.com');
+        $this->add(20, 'other@example.com', ParticipantRepository::STATUS_PENDING);
+        $now = 1_800_000_000;
+        $this->assertSame(1, $this->repository->anonymizePending(10, $now));
+        $this->assertSame(0, $this->repository->anonymizePending(10, $now), 'only once');
+        $row = $this->db->query('SELECT * FROM `' . ParticipantRepository::TABLE . '` WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('anonymized-1@invalid', $row['email']);
+        $this->assertSame('', $row['firstname'] . $row['lastname']);
+        $this->assertNull($row['gender']);
+        $this->assertNull($row['birthdate']);
+        $this->assertNull($row['token'], 'the confirmation link no longer works');
+        $this->assertNull($row['email_key']);
+        $this->assertFalse($this->repository->emailExists(10, 'pending@example.com'), 'the address is free again');
+        $this->assertSame(date('Y-m-d H:i:s', $now), $row['anonymized_at']);
+        $this->assertSame(2, $this->repository->countByDraw(10), 'the row stays for the statistics');
+        $this->assertSame(['confirmed@example.com'], array_column($this->repository->listByDraw(10), 'email'), 'not in the list');
+        $this->assertSame(1, $this->repository->countByDraw(20, ParticipantRepository::STATUS_PENDING), 'other draws unchanged');
+    }
+
+    public function testPossibleDuplicates(): void
+    {
+        $data = [
+            ['a@example.com', 'Max', 'Muster', null], ['b@example.com', ' max ', 'MUSTER', null], // same name
+            ['c@example.com', 'Eva', 'Muster', '1990-01-01'], ['d@example.com', 'Eva', 'Muster', '1991-01-01'], // other date of birth
+            ['e@example.com', '', '', null], ['f@example.com', '', '', null], // no name
+        ];
+        foreach ($data as $i => [$email, $first, $last, $birth]) {
+            $this->repository->add(10, ['email' => $email, 'firstname' => $first, 'lastname' => $last, 'birthdate' => $birth, 'token' => 't' . $i]);
+        }
+        $this->repository->add(20, ['email' => 'g@example.com', 'firstname' => 'Max', 'lastname' => 'Muster', 'token' => 'other']);
+        $this->assertSame([1, 2], $this->repository->possibleDuplicates(10));
+        $this->assertSame([], $this->repository->possibleDuplicates(20));
+    }
+
+    /** The last confirmation of a prize: the forced deletion of unsent prizes counts from it */
+    public function testLastClaimedAt(): void
+    {
+        $this->add(10, 'a@example.com', ParticipantRepository::STATUS_CONFIRMED, 1);
+        $this->add(10, 'b@example.com', ParticipantRepository::STATUS_CONFIRMED, 1);
+        $this->add(20, 'c@example.com', ParticipantRepository::STATUS_CONFIRMED, 1);
+        $now = 1_800_000_000;
+        $this->assertSame(0, $this->repository->lastClaimedAt(10), 'nobody has confirmed');
+        $this->assertTrue($this->repository->claim(10, 1, ['street' => 'X'], $now));
+        $this->assertTrue($this->repository->claim(10, 2, ['street' => 'Y'], $now + 3600));
+        $this->assertTrue($this->repository->claim(20, 3, ['street' => 'Z'], $now + 7200));
+        $this->assertSame($now + 3600, $this->repository->lastClaimedAt(10));
+    }
+
+    /** The salutation of the form (select of FrontendForms) is stored; without one the column stays empty */
+    public function testAddStoresTheSalutation(): void
+    {
+        $this->repository->add(10, ['email' => 'eva@example.com', 'gender' => ' Frau ', 'firstname' => 'Eva', 'lastname' => 'Muster', 'token' => 'a1']);
+        $this->repository->add(10, ['email' => 'max@example.com', 'firstname' => 'Max', 'lastname' => 'Muster', 'token' => 'b2']);
+
+        $rows = $this->db->query('SELECT email, gender FROM `' . ParticipantRepository::TABLE . '` ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $this->assertSame('Frau', $rows['eva@example.com'], 'trimmed');
+        $this->assertNull($rows['max@example.com'], 'no salutation: NULL');
+    }
+
     /** Only one participation per email address and draw; the same address may take part in another draw */
     public function testEmailExistsPerDraw(): void
     {
@@ -99,6 +165,32 @@ final class ParticipantRepositoryTest extends TestCase
         $this->assertTrue($this->repository->emailExists(10, '  MAX@Example.com '), 'upper case and spaces make no difference');
         $this->assertFalse($this->repository->emailExists(20, 'max@example.com'));
         $this->assertFalse($this->repository->emailExists(10, 'other@example.com'));
+    }
+
+    /** Variants of the same mailbox count as the same address: sub-address after "+", dots and googlemail.com at Gmail */
+    public function testEmailVariantsOfTheSameMailbox(): void
+    {
+        $this->repository->add(10, ['email' => 'Max.Muster+gewinnspiel@gmail.com', 'token' => 'v1']);
+        $this->repository->add(10, ['email' => 'anna@example.com', 'token' => 'v2']);
+        $key = $this->db->query('SELECT email_key FROM `' . ParticipantRepository::TABLE . '` WHERE id = 1')->fetchColumn();
+        $this->assertSame('maxmuster@gmail.com', $key);
+
+        foreach (['maxmuster@gmail.com', 'max.muster@googlemail.com', 'm.a.x.muster+2@gmail.com', 'anna+test@example.com'] as $variant) {
+            $this->assertTrue($this->repository->emailExists(10, $variant), $variant);
+        }
+        $this->assertFalse($this->repository->emailExists(10, 'a.nna@example.com'), 'dots count outside of Gmail');
+        $this->assertFalse($this->repository->emailExists(20, 'anna+test@example.com'), 'other draw');
+    }
+
+    /** Rows saved before the column existed get their key at the update */
+    public function testFillEmailKeys(): void
+    {
+        $this->add(10, 'old+x@example.com');
+        $this->db->exec('UPDATE `' . ParticipantRepository::TABLE . '` SET email_key = NULL');
+        $this->assertFalse($this->repository->emailExists(10, 'old@example.com'));
+        $this->assertSame(1, $this->repository->fillEmailKeys());
+        $this->assertSame(0, $this->repository->fillEmailKeys(), 'only once');
+        $this->assertTrue($this->repository->emailExists(10, 'old@example.com'));
     }
 
     public function testStatsForAllDraws(): void

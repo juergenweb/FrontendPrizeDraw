@@ -203,6 +203,9 @@
         "faae6f48472b456fe427f4eeb416b3a8": {
             "text": "Die Preise"
         },
+        "3d9b3f4ac50b31215208fd93ff3f4025": {
+            "text": "Leider kam deine Bestätigung zu spät: Die Gewinner wurden bereits ausgelost."
+        },
         "1fece06b88ff11889709b83889ff558b": {
             "text": "Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!"
         },
@@ -233,20 +236,29 @@
         "9adb6c84b149175abe478abc54d329d4": {
             "text": "Dieses Gewinnspiel wurde abgebrochen."
         },
-        "628b7db04235f228d40adc671413a8c8": {
-            "text": "Tag"
-        },
-        "44fdec47036f482b68b748f9d786801b": {
-            "text": "Tage"
-        },
-        "274b54f448905d04f614bf8b76e763c1": {
-            "text": "Die Teilnahme ist beendet."
-        },
         "3d3693cba10b6d028a0764f3fcdb7668": {
             "text": "Teilnahmeschluss in"
         },
         "aafb539108c4d3726845cc1c8f074264": {
             "text": "Teilnahmeschluss am"
+        },
+        "274b54f448905d04f614bf8b76e763c1": {
+            "text": "Die Teilnahme ist beendet."
+        },
+        "ef936b3d945ce5b177fc780e5d3aab0e": {
+            "text": "Teilnahme beginnt in"
+        },
+        "670dc75f6e9baed2190cc71177603441": {
+            "text": "Teilnahme beginnt am"
+        },
+        "e5e65ab35d085b9fd0ee3a031c9f8cf1": {
+            "text": "Die Teilnahme hat begonnen. Bitte lade die Seite neu."
+        },
+        "628b7db04235f228d40adc671413a8c8": {
+            "text": "Tag"
+        },
+        "44fdec47036f482b68b748f9d786801b": {
+            "text": "Tage"
         },
         "16087b2e55b9b09a767b84b9d2036516": {
             "text": "%s Platz"
@@ -310,6 +322,9 @@
         },
         "63150314294abed2f2ad8af7bca3e8ac": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken. Markiere ihn danach auf der Verwaltungsseite als versendet."
+        },
+        "a09c5f3e8e0eadfffc1f50e153713c7c": {
+            "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken."
         },
         "fbccf78deab053f26700c142f4592e63": {
             "text": "Gewinn bestätigt"
@@ -415,6 +430,9 @@
         },
         "b8613261a166a81fb9430cbf7ae2bcb6": {
             "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht. Die Daten der Gewinner bleiben gespeichert, bis ihr Preis versendet wurde."
+        },
+        "d67d6bdc4a0aed610ae921e61ec0f7cf": {
+            "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht."
         },
         "4b3655539e4c4fb1e4c5c2c49e194c51": {
             "text": "Die personenbezogenen Daten werden nach Abschluss des Gewinnspiels gelöscht."
@@ -590,11 +608,23 @@
         "4718249f22ef34b097ca5ca7744a9ec3": {
             "text": "Hallo {name},\n\ndie Teilnahme an „{title}“ ist am {end} zu Ende gegangen. Niemand ist in der Verlosung (bestätigt und, falls es eine Gewinnfrage gibt, mit richtiger Antwort), daher können keine Gewinner ausgelost werden.\n\nDu bekommst für dieses Gewinnspiel keine weiteren Erinnerungen."
         },
+        "ca9d20fd5a2dbc75dedc975ea01fa782": {
+            "text": "Die personenbezogenen Daten von {count} Teilnehmer(n) von „{title}“ wurden automatisch gelöscht, {days} Tag(e) nach dem Teilnahmeschluss.\n\nNur die anonyme Statistik bleibt erhalten."
+        },
+        "536204758042555d5df4d5a622784079": {
+            "text": "{unsent} bestätigte(r) Preis(e) war(en) nicht als versendet markiert. Die Daten wurden trotzdem gelöscht, zum spätesten Termin laut Modulkonfiguration."
+        },
         "b4db989843fda2b3e849d83154b42452": {
             "text": "Personenbezogene Daten gelöscht"
         },
-        "ca9d20fd5a2dbc75dedc975ea01fa782": {
-            "text": "Die personenbezogenen Daten von {count} Teilnehmer(n) von „{title}“ wurden automatisch gelöscht, {days} Tag(e) nach dem Teilnahmeschluss.\n\nNur die anonyme Statistik bleibt erhalten."
+        "d65308f28c1ccc5ab1873b22e8ac94df": {
+            "text": "Hallo {name},\n\ndie personenbezogenen Daten von „{title}“ sollten automatisch gelöscht werden, aber {unsent} bestätigte(r) Preis(e) ist/sind noch nicht als versendet markiert. Die Löschung wartet darauf.\n\nBitte markiere die verschickten Preise auf der Verwaltungsseite."
+        },
+        "005339e16c6508e16c08072d1508dd55": {
+            "text": "Am {date} werden die Daten trotzdem gelöscht."
+        },
+        "1e112772134ea9d55bc2956ad4270b0a": {
+            "text": "Bitte markiere die versendeten Preise"
         },
         "43b64909848cbff93b0d4a53423169cb": {
             "text": "Leider hat sich unser Sponsor kurzfristig zurückgezogen, daher stehen die Preise nicht mehr zur Verfügung."
@@ -656,6 +686,9 @@
         "ad695f53ae7569fb981fc95598e27e67": {
             "text": "Mustermann"
         },
+        "78e8eaa33b1930e23d6b57bb4827fd70": {
+            "text": "Frau"
+        },
         "4ed09dde84fdb2c9c81d463a8cf5fc26": {
             "text": "Hauptstraße 1"
         },
@@ -673,6 +706,9 @@
         },
         "f3c211a1ef557b0560501bc765c84fea": {
             "text": "Preis"
+        },
+        "c69a98e13eae87bc0ca8735329bf3a5d": {
+            "text": "Anrede"
         },
         "20db0bfeecd8fe60533206a2b5e9891a": {
             "text": "Vorname"
@@ -821,6 +857,27 @@
         "024204155b06d7250b8a703e4b4dfa86": {
             "text": "Das Benutzer-Template hat noch keine Textfelder: Füge eines unter Setup > Templates > user hinzu."
         },
+        "8424580f65673bfbffb2fb0acfc6fcde": {
+            "text": "Anrede im Teilnahmeformular abfragen"
+        },
+        "09851728f6d578f91e305e4f3ca91582": {
+            "text": "Auswahlfeld „Gender“ von FrontendForms (Pflichtfeld). Die Anrede steht in allen E-Mails an die Teilnehmer als Platzhalter {gender} zur Verfügung (z. B. „Hallo {gender} {lastname}“) und ist im CSV-Export der Gewinner enthalten."
+        },
+        "c72ecd4b55628566f68d4209e866efa4": {
+            "text": "Aus: kein Feld und es wird nichts gespeichert (Datenminimierung); {gender} bleibt dann leer, verwende den Platzhalter dann nicht in den E-Mail-Texten."
+        },
+        "1712ce3eeec6f9a1733fd89c95a3e220": {
+            "text": "Preise als versendet markieren"
+        },
+        "07f299557723ec14e7ce25db4c03ea9e": {
+            "text": "Den Button „Preis versendet“ in der Verwaltung anzeigen"
+        },
+        "e59a1fa07dd779477a802edf0afec34c": {
+            "text": "Sinnvoll, wenn mehrere Gewinnspiel-Verantwortliche die Preise verschicken oder es viele Preise gibt: Alle sehen, welche Preise schon verschickt wurden, damit kein Preis doppelt verschickt oder vergessen wird. Das Versanddatum wird als Nachweis festgehalten (auch im CSV-Export), und ein Gewinner kann einen bereits verschickten Preis nicht mehr ablehnen. Die automatische Löschung behält die Postadressen, bis der Preis als versendet markiert ist; die Verantwortlichen bekommen alle 7 Tage eine Erinnerung."
+        },
+        "77e590da3736b3f6123af6eb4ff5d5c9": {
+            "text": "Bei einem kleinen Gewinnspiel mit wenigen Preisen meist nicht nötig: Die Postadresse steht ohnehin in der E-Mail an die Gewinnspiel-Verantwortlichen und im CSV-Export. Aus: kein Button, keine Spalte, kein Hinweis in der E-Mail und keine Erinnerungen; die automatische Löschung wartet nicht auf den Versand."
+        },
         "a656c90cb41fbadafa33a97f905fe493": {
             "text": "Personenbezogene Daten automatisch löschen"
         },
@@ -829,6 +886,18 @@
         },
         "10e4eb9a717a705bd398e06a630bdac9": {
             "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinnermails verschickt, alle Gewinne bestätigt und alle bestätigten Preise als versendet markiert sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
+        },
+        "e55f926b0ec79b3dacad17fbaa5ac06a": {
+            "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinnermails verschickt und alle Gewinne bestätigt sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
+        },
+        "941834efbae9720f4afce71f2d22bf3d": {
+            "text": "Trotzdem löschen nach"
+        },
+        "9342cdcef2e4a1d723e8762cdf570495": {
+            "text": "Sind bestätigte Preise zum Löschtermin noch nicht als versendet markiert, bekommen die Gewinnspiel-Verantwortlichen alle 7 Tage eine Erinnerung. Nach dieser Anzahl von Tagen werden die Daten trotzdem gelöscht (gezählt ab dem geplanten Löschtermin oder ab der letzten Bestätigung eines Preises, wenn diese später war). 0 = warten, bis alle Preise als versendet markiert sind."
+        },
+        "47a0faa39ef54f7f8e61a2d4dba0b1da": {
+            "text": "Tage. Die Postadressen stehen auch in den E-Mails an die Gewinnspiel-Verantwortlichen und im CSV-Export."
         },
         "9f189da67bf1831dc8c2fcf1eade5fe3": {
             "text": "Anzahl Stunden nach der Anmeldung, nach denen Teilnehmer, die den Bestätigungslink noch nicht angeklickt haben, eine Erinnerung mit einem neuen Link bekommen. Nur solange die Gewinner noch nicht ausgelost wurden. 0 = keine Erinnerung."
@@ -1010,8 +1079,8 @@
         "d805b9e76ceda16f7e0858bde4c8a920": {
             "text": "Gewinnermail: Text"
         },
-        "6562413bb603d65146642e12b79f9c8c": {
-            "text": "Platzhalter: {firstname}, {lastname}, {title}, {place}, {prize}, {image} (Bild des Preises, nur in der HTML-Version), {claimlink} (Link zur Bestätigung des Gewinns), {claimdeadline}, {declinelink} (Link zum Verzichten), {contactemail}. Ohne {claimlink} und {declinelink} werden deren Texte am Ende angefügt."
+        "201b94353af8e3d46136b8a0de711513": {
+            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (Bild des Preises, nur in der HTML-Version), {claimlink} (Link zur Bestätigung des Gewinns), {claimdeadline}, {declinelink} (Link zum Verzichten), {contactemail}. Ohne {claimlink} und {declinelink} werden deren Texte am Ende angefügt."
         },
         "4dec005204b45dd9d4571f90c1dfaef7": {
             "text": "Tage zur Bestätigung des Gewinns"
@@ -1037,8 +1106,8 @@
         "7cd55ac63b09d3fd839f145cdbbf4a68": {
             "text": "E-Mail an die anderen Teilnehmer: Text"
         },
-        "d35f7a77e12ff1c055262fbadf3c8931": {
-            "text": "Platzhalter: {firstname}, {lastname}, {title}, {winnerslink} (Link zur Seite mit den Gewinnern), {withdrawlink} (Link zum Zurückziehen der Teilnahme), {contactemail}. Ohne {withdrawlink} wird der Text zum Zurückziehen am Ende angefügt."
+        "8c83c2ad2dd9c4b691a506d8949c975b": {
+            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}, {winnerslink} (Link zur Seite mit den Gewinnern), {withdrawlink} (Link zum Zurückziehen der Teilnahme), {contactemail}. Ohne {withdrawlink} wird der Text zum Zurückziehen am Ende angefügt."
         },
         "3e867fac9db735cbc8c0103e05e7a1b0": {
             "text": "Ausgelost am"
@@ -1055,8 +1124,8 @@
         "b2432b79c634d2f10553fd208b6beeca": {
             "text": "Begründung für den Abbruch"
         },
-        "1358c4145021206c9e56bb06d6749728": {
-            "text": "Wird an alle bestätigten Teilnehmer geschickt und auf der Seite des Gewinnspiels statt des Formulars angezeigt. Platzhalter: {firstname}, {lastname}"
+        "4043d9291c96e9185ce33ef611606fbc": {
+            "text": "Wird an alle bestätigten Teilnehmer geschickt und auf der Seite des Gewinnspiels statt des Formulars angezeigt. Platzhalter: {gender}, {firstname}, {lastname}"
         },
         "d4cc053b25bb081a604b0d029b96df76": {
             "text": "Platz dieses Preises, z. B. 1 für den 1. Preis."

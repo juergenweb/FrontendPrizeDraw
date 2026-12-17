@@ -38,8 +38,10 @@ class ParticipantRepository extends Wire
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `draw_id` INT UNSIGNED NOT NULL,
             `email` VARCHAR(250) NOT NULL,
+            `email_key` VARCHAR(250) NULL DEFAULT NULL,
             `firstname` VARCHAR(128) NOT NULL DEFAULT '',
             `lastname` VARCHAR(128) NOT NULL DEFAULT '',
+            `gender` VARCHAR(64) NULL DEFAULT NULL,
             `birthdate` DATE NULL DEFAULT NULL,
             `answer` VARCHAR(255) NULL DEFAULT NULL,
             `answer_correct` TINYINT UNSIGNED NULL DEFAULT NULL,
@@ -69,10 +71,12 @@ class ParticipantRepository extends Wire
             `phone` VARCHAR(64) NULL DEFAULT NULL,
             `shipped_at` DATETIME NULL DEFAULT NULL,
             `forfeited_at` DATETIME NULL DEFAULT NULL,
+            `anonymized_at` DATETIME NULL DEFAULT NULL,
             `created` DATETIME NOT NULL,
             `confirmed_at` DATETIME NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `draw_email` (`draw_id`, `email`),
+            KEY `draw_email_key` (`draw_id`, `email_key`),
             UNIQUE KEY `token` (`token`),
             KEY `draw_status` (`draw_id`, `status`),
             KEY `draw_winner` (`draw_id`, `is_winner`),
@@ -83,6 +87,7 @@ class ParticipantRepository extends Wire
 
         $this->wire('database')->exec($sql);
         $this->addMissingColumns();
+        $this->fillEmailKeys();
         $this->wire('database')->exec('CREATE TABLE IF NOT EXISTS `' . self::STATS_TABLE . '` (
             `draw_id` INT UNSIGNED NOT NULL,
             `data` MEDIUMTEXT NOT NULL,
@@ -124,6 +129,12 @@ class ParticipantRepository extends Wire
             'forfeited_at' => "DATETIME NULL DEFAULT NULL AFTER `shipped_at`",
             // language of the participant at the registration: every email goes out in this language
             'language_id' => "INT UNSIGNED NULL DEFAULT NULL AFTER `page_id`",
+            // salutation from the select of FrontendForms (the option text in the language of the participant)
+            'gender' => "VARCHAR(64) NULL DEFAULT NULL AFTER `lastname`",
+            // unconfirmed registrations: personal data removed at the draw, the row stays for the anonymous statistics
+            'anonymized_at' => "DATETIME NULL DEFAULT NULL AFTER `forfeited_at`",
+            // the address without sub-address (+...) and Gmail dots: one entry per mailbox
+            'email_key' => "VARCHAR(250) NULL DEFAULT NULL AFTER `email`, ADD KEY `draw_email_key` (`draw_id`, `email_key`)",
         ];
     }
 
@@ -143,6 +154,21 @@ class ParticipantRepository extends Wire
     }
 
     /**
+     * Fill the email key of rows saved before the column existed
+     * @return int number of updated rows
+     */
+    public function fillEmailKeys(): int
+    {
+        $database = $this->wire('database');
+        $rows = $database->query('SELECT `id`, `email` FROM `' . self::TABLE . '` WHERE `email_key` IS NULL AND `anonymized_at` IS NULL')->fetchAll(PDO::FETCH_ASSOC);
+        $update = $database->prepare('UPDATE `' . self::TABLE . '` SET `email_key` = :key WHERE `id` = :id');
+        foreach ($rows as $row) {
+            $update->execute([':key' => Rules::emailKey((string)$row['email']), ':id' => (int)$row['id']]);
+        }
+        return count($rows);
+    }
+
+    /**
      * Add a new (not yet confirmed) participant
      * @param int $drawId
      * @param array $data keys: email, firstname, lastname, birthdate (YYYY-MM-DD or null), answer, answer_correct (bool|null), token (hash), page_id (page with the form),
@@ -153,12 +179,15 @@ class ParticipantRepository extends Wire
     public function add(int $drawId, array $data, ?int $now = null): int
     {
         $sql = 'INSERT INTO `' . self::TABLE . '`
-            (`draw_id`, `email`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `status`, `token`, `page_id`, `language_id`, `created`)
-            VALUES (:draw, :email, :firstname, :lastname, :birthdate, :answer, :correct, :status, :token, :page, :language, :created)';
+            (`draw_id`, `email`, `email_key`, `gender`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `status`, `token`, `page_id`, `language_id`, `created`)
+            VALUES (:draw, :email, :key, :gender, :firstname, :lastname, :birthdate, :answer, :correct, :status, :token, :page, :language, :created)';
         $correct = $data['answer_correct'] ?? null;
         $query = $this->wire('database')->prepare($sql);
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->bindValue(':email', mb_strtolower(trim((string)$data['email'])));
+        $query->bindValue(':key', Rules::emailKey((string)$data['email']));
+        $gender = trim((string)($data['gender'] ?? ''));
+        $query->bindValue(':gender', $gender !== '' ? mb_substr($gender, 0, 64) : null);
         $query->bindValue(':firstname', trim((string)($data['firstname'] ?? '')));
         $query->bindValue(':lastname', trim((string)($data['lastname'] ?? '')));
         $query->bindValue(':birthdate', ($data['birthdate'] ?? '') !== '' ? $data['birthdate'] : null);
@@ -238,7 +267,7 @@ class ParticipantRepository extends Wire
             return [];
         }
         $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '`
-            WHERE `draw_id` IN (' . implode(',', $drawIds) . ') AND `status` = :status AND `reminded_at` IS NULL AND `created` <= :before
+            WHERE `draw_id` IN (' . implode(',', $drawIds) . ') AND `status` = :status AND `reminded_at` IS NULL AND `anonymized_at` IS NULL AND `created` <= :before
             ORDER BY `created`, `id` LIMIT ' . $limit);
         $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
         $query->bindValue(':before', date('Y-m-d H:i:s', ($now ?? time()) - $after));
@@ -389,16 +418,17 @@ class ParticipantRepository extends Wire
     }
 
     /**
-     * Check if an email address already takes part in a draw
+     * Check if an email address or a variant of it (max+1@example.com, m.a.x@gmail.com) already takes part in a draw
      * @param int $drawId
      * @param string $email
      * @return bool
      */
     public function emailExists(int $drawId, string $email): bool
     {
-        $query = $this->wire('database')->prepare('SELECT 1 FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `email` = :email LIMIT 1');
+        $query = $this->wire('database')->prepare('SELECT 1 FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND (`email` = :email OR `email_key` = :key) LIMIT 1');
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->bindValue(':email', mb_strtolower(trim($email)));
+        $query->bindValue(':key', Rules::emailKey($email));
         $query->execute();
         return (bool)$query->fetchColumn();
     }
@@ -508,7 +538,7 @@ class ParticipantRepository extends Wire
      */
     public function listByDraw(int $drawId, int $limit = 1000): array
     {
-        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `anonymized_at` IS NULL
             ORDER BY `is_winner` DESC, `place`, `created`, `id` LIMIT ' . max(1, $limit));
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->execute();
@@ -835,5 +865,73 @@ class ParticipantRepository extends Wire
         $row = $query->fetch(PDO::FETCH_ASSOC) ?: [];
         return ['claimed' => (int)($row['claimed'] ?? 0), 'open' => (int)($row['open'] ?? 0),
             'shipped' => (int)($row['shipped'] ?? 0), 'forfeited' => (int)($row['forfeited'] ?? 0)];
+    }
+
+    /**
+     * Remove the personal data of the registrations that were never confirmed (at the draw: they are no longer
+     * needed). The rows stay without personal data for the anonymous statistics (registrations, confirmation rate).
+     * @param int $drawId
+     * @param int|null $now
+     * @return int number of anonymized registrations
+     */
+    public function anonymizePending(int $drawId, ?int $now = null): int
+    {
+        $database = $this->wire('database');
+        $query = $database->prepare('SELECT `id` FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `status` = :status AND `anonymized_at` IS NULL');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
+        $query->execute();
+        $ids = array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
+        $update = $database->prepare('UPDATE `' . self::TABLE . '` SET `email` = :email, `email_key` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL,
+            `birthdate` = NULL, `token` = NULL, `reminder_token` = NULL, `anonymized_at` = :now WHERE `id` = :id');
+        foreach ($ids as $id) {
+            $update->execute([':email' => 'anonymized-' . $id . '@invalid', ':now' => date('Y-m-d H:i:s', $now ?? time()), ':id' => $id]);
+        }
+        return count($ids);
+    }
+
+    /**
+     * Entries that could be the same person with different email addresses: same first and last name (and the same
+     * date of birth, if it was asked), case and spaces ignored. Only a hint for the managers, no proof.
+     * @param int $drawId
+     * @return int[] ids of the participants with at least one possible double entry
+     */
+    public function possibleDuplicates(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT `id`, `firstname`, `lastname`, `birthdate` FROM `' . self::TABLE . '`
+            WHERE `draw_id` = :draw AND `anonymized_at` IS NULL');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $groups = [];
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $first = mb_strtolower(preg_replace('/\s+/u', ' ', trim((string)$row['firstname'])));
+            $last = mb_strtolower(preg_replace('/\s+/u', ' ', trim((string)$row['lastname'])));
+            if ($first === '' || $last === '') {
+                continue;
+            }
+            $groups[$first . "\0" . $last . "\0" . (string)($row['birthdate'] ?? '')][] = (int)$row['id'];
+        }
+        $ids = [];
+        foreach ($groups as $group) {
+            if (count($group) > 1) {
+                array_push($ids, ...$group);
+            }
+        }
+        sort($ids);
+        return $ids;
+    }
+
+    /**
+     * When did the last winner of a draw confirm the prize?
+     * @param int $drawId
+     * @return int timestamp, 0 if no winner has confirmed
+     */
+    public function lastClaimedAt(int $drawId): int
+    {
+        $query = $this->wire('database')->prepare('SELECT MAX(`claimed_at`) FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND `is_winner` = 1');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $last = $query->fetchColumn();
+        return $last ? (int)strtotime((string)$last) : 0;
     }
 }

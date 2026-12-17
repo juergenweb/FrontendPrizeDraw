@@ -397,6 +397,34 @@ class Rules
     }
 
     /**
+     * Key of an email address to find variants of the same mailbox: lower case, without a sub-address after "+"
+     * (max+test@example.com), for Gmail also without the dots in the local part and with googlemail.com as gmail.com
+     * @param string $email
+     * @return string empty string for an address without "@"
+     */
+    public static function emailKey(string $email): string
+    {
+        $email = mb_strtolower(trim($email));
+        $at = mb_strrpos($email, '@');
+        if ($at === false || $at === 0) {
+            return '';
+        }
+        $local = mb_substr($email, 0, $at);
+        $domain = mb_substr($email, $at + 1);
+        $plus = mb_strpos($local, '+');
+        if ($plus !== false && $plus > 0) {
+            $local = mb_substr($local, 0, $plus);
+        }
+        if ($domain === 'googlemail.com') {
+            $domain = 'gmail.com';
+        }
+        if ($domain === 'gmail.com') {
+            $local = str_replace('.', '', $local);
+        }
+        return $local . '@' . $domain;
+    }
+
+    /**
      * Tighter spacing between the two consent checkboxes (terms, privacy) of the participation form,
      * depending on the field wrapper class of the CSS framework set in FrontendForms.
      * Unknown or own classes (none, Pico, a changed class in FrontendForms) stay as they are.

@@ -289,6 +289,40 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     }
 
     /** The personal data is deleted automatically 30 days after the end by default (GDPR); 0 switches it off */
+    public function testTheSalutationIsAskedByDefault(): void
+    {
+        $this->assertSame(1, FrontendPrizeDraw::getDefaultConfig()['askGender']);
+        $module = new FrontendPrizeDraw();
+        $this->assertTrue($module->asksGender());
+        $module->set('askGender', '');
+        $this->assertFalse($module->asksGender());
+    }
+
+    /** The button "Prize sent" can be switched on in the module configuration; off by default */
+    public function testMarkingPrizesAsSentIsOptional(): void
+    {
+        $this->assertSame(0, FrontendPrizeDraw::getDefaultConfig()['trackShipping']);
+        $module = new FrontendPrizeDraw();
+        $this->assertFalse($module->tracksShipping(), 'off by default');
+        $module->set('trackShipping', '1');
+        $this->assertTrue($module->tracksShipping(), 'checked checkbox of the configuration');
+        $module->set('trackShipping', '');
+        $this->assertFalse($module->tracksShipping(), 'unchecked checkbox of the configuration');
+    }
+
+    /** Prizes never marked as sent: the data is deleted anyway, 30 days later by default */
+    public function testDeleteAnywayAfter30DaysByDefault(): void
+    {
+        $this->assertSame(30, FrontendPrizeDraw::getDefaultConfig()['deleteUnsentAfterDays']);
+        $module = new FrontendPrizeDraw();
+        $this->assertSame(30, $module->getDeleteUnsentAfterDays());
+        $module->set('deleteUnsentAfterDays', '0');
+        $this->assertSame(0, $module->getDeleteUnsentAfterDays(), '0 = wait');
+        $module->set('deleteUnsentAfterDays', '-1');
+        $this->assertSame(0, $module->getDeleteUnsentAfterDays());
+        $this->assertSame(7, FrontendPrizeDraw::SHIPPING_REMINDER_DAYS);
+    }
+
     public function testAutomaticDeletionAfter30DaysByDefault(): void
     {
         $module = new FrontendPrizeDraw();

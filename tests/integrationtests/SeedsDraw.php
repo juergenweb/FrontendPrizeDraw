@@ -29,14 +29,20 @@ trait SeedsDraw
      * @param string $text English source text
      * @param array $values placeholders {name} => value
      */
-    protected function t(string $text, array $values = []): string
+    protected function t(string $text, array $values = [], string $module = 'FrontendPrizeDraw.module'): string
     {
-        $file = $this->api('config')->paths->get('FrontendPrizeDraw') . 'FrontendPrizeDraw.module';
+        $file = $this->api('config')->paths->get('FrontendPrizeDraw') . $module;
         $translated = html_entity_decode((string)\ProcessWire\__($text, $file), ENT_QUOTES, 'UTF-8');
         foreach ($values as $name => $value) {
             $translated = str_replace('{' . $name . '}', (string)$value, $translated);
         }
         return $translated;
+    }
+
+    /** A text of the admin module (ProcessFrontendPrizeDraw) in the language of the test run */
+    protected function tAdmin(string $text, array $values = []): string
+    {
+        return $this->t($text, $values, 'ProcessFrontendPrizeDraw.module');
     }
 
     /** The line of a translated text that contains the placeholder {$key}, with the values filled in */

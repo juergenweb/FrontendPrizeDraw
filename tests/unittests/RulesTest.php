@@ -272,6 +272,16 @@ final class RulesTest extends TestCase
         $this->assertSame(0, Rules::claimReminderDue(0, $deadline, 0, $deadline - $day), 'no winner email yet');
     }
 
+    public function testEmailKey(): void
+    {
+        $this->assertSame('max@example.com', Rules::emailKey(' Max@Example.com '));
+        $this->assertSame('max@example.com', Rules::emailKey('max+gewinnspiel@example.com'), 'sub-address removed');
+        $this->assertSame('max.muster@example.com', Rules::emailKey('max.muster@example.com'), 'dots stay outside of Gmail');
+        $this->assertSame('maxmuster@gmail.com', Rules::emailKey('Max.Muster+1@googlemail.com'), 'Gmail: dots and googlemail.com');
+        $this->assertSame('+max@example.com', Rules::emailKey('+max@example.com'), 'a plus at the start stays');
+        $this->assertSame('', Rules::emailKey('no-address'));
+    }
+
     public function testCompactCheckboxClassesPerFramework(): void
     {
         $uikit = Rules::compactCheckboxClasses('uk-margin');

@@ -82,7 +82,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_cancel_reason' => ['comment-o', 'red'],
         'fpd_select_draw' => ['gift', 'cyan'],
     ];
-    public const SCHEMA_VERSION = 34; // raise when fields or table columns change: ready() then runs the update steps once
+    public const SCHEMA_VERSION = 37; // raise when fields or table columns change: ready() then runs the update steps once
 
     protected ParticipantRepository|null $participants = null;
 
@@ -128,6 +128,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'batchInterval' => 1, // minutes between two batches
             'batchThreshold' => 10, // up to this number of winners the emails are sent at once
             'batchPause' => 200, // milliseconds between two emails of a batch
+            'askGender' => 1, // salutation (select "Gender" of FrontendForms) in the participation form, placeholder {gender}
+            'trackShipping' => 0, // off by default; button "Prize sent" on the management page (deletion waits for it, CSV column, hint in the manager email)
+            'deleteUnsentAfterDays' => self::DEFAULT_DELETE_DAYS, // prizes still not marked as sent: the data is deleted anyway this many days after the planned date (0 = wait)
             'deleteAfterDays' => self::DEFAULT_DELETE_DAYS, // personal data is deleted automatically this many days after the end (0 = off)
             'reminderAfterHours' => 24, // reminder to confirm the participation this many hours after the registration (0 = off)
             'drawReminderAfterHours' => 24, // reminder to the managers to draw the winners this many hours after the end, repeated daily (0 = off)
@@ -156,7 +159,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.0.0',
+            'version' => '1.1.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -573,7 +576,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         // in the language of the participant (registration): texts of the module, of the draw and the links
         return $this->inLanguage($this->participantLanguage($participant), function () use ($draw, $participant, $reason): bool {
             $sanitizer = $this->wire('sanitizer');
-            $names = ['firstname' => (string)$participant['firstname'], 'lastname' => (string)$participant['lastname']];
+            $names = ['gender' => (string)($participant['gender'] ?? ''), 'firstname' => (string)$participant['firstname'], 'lastname' => (string)$participant['lastname']];
             $reason = $reason ?? (string)$draw->getUnformatted('fpd_cancel_reason');
             $reasonHtml = Rules::replacePlaceholders($reason, array_map(fn($value) => $sanitizer->entities($value), $names));
             $reasonText = Rules::replacePlaceholders(Rules::htmlToText($reason), $names);
@@ -968,7 +971,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 $this->getDrawMailText($draw, 'reminder', 'subject'),
                 $this->withWithdrawText($this->getDrawMailText($draw, 'reminder', 'body')),
                 $this->_('Please confirm your participation'),
-                ['firstname' => (string)($participant['firstname'] ?? ''), 'lastname' => (string)($participant['lastname'] ?? ''), 'title' => (string)$draw->getUnformatted('title')],
+                ['gender' => (string)($participant['gender'] ?? ''), 'firstname' => (string)($participant['firstname'] ?? ''), 'lastname' => (string)($participant['lastname'] ?? ''), 'title' => (string)$draw->getUnformatted('title')],
                 ['confirmlink' => [$link, $confirmUrl]] + $this->withdrawPlaceholders($draw, $participant)
             );
         });
@@ -1027,6 +1030,68 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     }
 
     /**
+     * Are the prizes marked as sent on the management page (button "Prize sent")?
+     * Off: no button, no column in the CSV export, no hint in the manager email, the deletion does not wait for it
+     * @return bool
+     */
+    public function tracksShipping(): bool
+    {
+        return (bool)$this->get('trackShipping');
+    }
+
+    /**
+     * Is the salutation asked in the participation form? Off: no field, nothing stored, {gender} stays empty
+     * @return bool
+     */
+    public function asksGender(): bool
+    {
+        return (bool)$this->get('askGender');
+    }
+
+    /** Days between two reminders to mark the sent prizes */
+    public const SHIPPING_REMINDER_DAYS = 7;
+
+    /**
+     * Prizes not marked as sent: days after the planned deletion (or after the last confirmation of a prize, if later)
+     * after which the personal data is deleted anyway
+     * @return int 0 = wait until all prizes are marked as sent
+     */
+    public function getDeleteUnsentAfterDays(): int
+    {
+        return max(0, (int)$this->get('deleteUnsentAfterDays'));
+    }
+
+    /**
+     * Does the automatic deletion wait because confirmed prizes have not been marked as sent yet?
+     * @param Page $draw
+     * @return int number of confirmed prizes not marked as sent (0 if marking is switched off)
+     */
+    public function unsentPrizes(Page $draw): int
+    {
+        if (!$this->tracksShipping()) {
+            return 0;
+        }
+        $claims = $this->participants()->claimStats((int)$draw->id);
+        return max(0, (int)$claims['claimed'] - (int)$claims['shipped']);
+    }
+
+    /**
+     * Time when the personal data is deleted although prizes have not been marked as sent:
+     * the planned deletion (or the last confirmation of a prize, if later) plus the days of the configuration
+     * @param Page $draw
+     * @return int timestamp, 0 if the deletion waits until all prizes are marked as sent (or the automatic deletion is off)
+     */
+    public function getForcedDeleteTime(Page $draw): int
+    {
+        $planned = $this->getAutoDeleteTime($draw);
+        $days = $this->getDeleteUnsentAfterDays();
+        if (!$planned || !$days) {
+            return 0;
+        }
+        return max($planned, $this->participants()->lastClaimedAt((int)$draw->id)) + $days * 86400;
+    }
+
+    /**
      * When the personal data of a draw will be deleted automatically
      * @param Page $draw
      * @return int timestamp, 0 = never (switched off, no end, or already deleted)
@@ -1046,7 +1111,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
      * @param Page $draw
      * @return array messages, empty if the data can be deleted
      */
-    public function autoDeleteBlockers(Page $draw): array
+    public function autoDeleteBlockers(Page $draw, bool $withShipping = true): array
     {
         $reasons = [];
         $drawId = (int)$draw->id;
@@ -1059,8 +1124,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         if ($this->participants()->openClaims($drawId)) {
             $reasons[] = $this->_('Not all winners have confirmed their prize yet.');
         }
-        $claims = $this->participants()->claimStats($drawId);
-        if ((int)$claims['claimed'] > (int)$claims['shipped']) {
+        if ($withShipping && $this->unsentPrizes($draw) > 0) {
             // the postal address is needed until the prize is sent
             $reasons[] = $this->_('Not all confirmed prizes have been marked as sent yet.');
         }
@@ -1087,7 +1151,14 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             if (!$time || $now < $time || !$this->canDeletePersonalData($draw, $now)) {
                 continue;
             }
-            $reasons = $this->autoDeleteBlockers($draw);
+            $reasons = $this->autoDeleteBlockers($draw, false);
+            $unsent = $reasons ? 0 : $this->unsentPrizes($draw);
+            $forced = $unsent ? $this->getForcedDeleteTime($draw) : 0;
+            if ($unsent && (!$forced || $now < $forced)) {
+                // only the shipping is missing: remind the managers every few days, until the forced deletion
+                $reasons[] = $this->_('Not all confirmed prizes have been marked as sent yet.');
+                $this->remindUnsentPrizes($draw, $unsent, $forced, $now);
+            }
             if ($reasons) {
                 $key = 'FrontendPrizeDraw_autoDeleteWaits_' . $draw->id;
                 if ($this->wire('cache')->get($key) === null) { // log only once
@@ -1098,7 +1169,11 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             }
             $deleted = $this->deletePersonalData($draw, $now);
             $this->wire('cache')->delete('FrontendPrizeDraw_autoDeleteWaits_' . $draw->id);
-            $this->notifyDataDeleted($draw, $deleted, $days);
+            $this->wire('cache')->delete('FrontendPrizeDraw_unsentReminder_' . $draw->id);
+            if ($unsent) {
+                $this->wire('log')->save(self::LOG, sprintf('Draw %d: %d prize(s) not marked as sent, the data was deleted anyway.', $draw->id, $unsent));
+            }
+            $this->notifyDataDeleted($draw, $deleted, $days, $unsent);
             $done++;
         }
         return $done;
@@ -2434,6 +2509,15 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
 
         // click on the confirmation link
         $token = (string)$input->get(self::CONFIRM_PARAM);
+        if ($token !== '' && (int)$input->get(self::DRAW_PARAM) === (int)$draw->id && $draw->getUnformatted('fpd_drawn_at')) {
+            // too late: the winners have already been drawn (the unconfirmed registrations were anonymized at the draw)
+            $hash = ctype_xdigit($token) ? Rules::hashToken($token) : '';
+            if (!($hash !== '' && $this->participants()->confirmedByToken((int)$draw->id, $hash))) {
+                $this->wire('log')->save(self::LOG, sprintf('Draw %d: confirmation link clicked after the draw.', $draw->id));
+                $out .= $this->renderAlert($this->_('Sorry, your confirmation came too late: the winners have already been drawn.'), 'warning');
+            }
+            $token = ''; // then the page as usual (list of winners)
+        }
         if ($token !== '' && (int)$input->get(self::DRAW_PARAM) === (int)$draw->id) {
             $hash = ctype_xdigit($token) ? Rules::hashToken($token) : '';
             $participant = $hash !== '' ? $this->participants()->confirm((int)$draw->id, $hash) : null;
@@ -2455,7 +2539,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $state = Rules::drawState((int)$draw->getUnformatted('fpd_start'), (int)$draw->getUnformatted('fpd_end'));
         if ($state === Rules::STATE_SCHEDULED) {
             $start = $this->wire('datetime')->date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_start'));
-            return $out . $this->renderAlert(sprintf($this->_('This prize draw starts on %s.'), $start), 'warning');
+            return $out . $this->renderAlert(sprintf($this->_('This prize draw starts on %s.'), $start), 'warning')
+                . $this->renderStartCountdown($draw);
         }
         if ($state === Rules::STATE_ENDED) {
             // after the draw: the public list of winners (as long as the personal data has not been deleted)
@@ -2672,14 +2757,46 @@ JS;
         if (!$end) {
             return '';
         }
+        return $this->countdownMarkup($end, 'fpd-countdown', ' data-form="fpd-form-' . (int)$draw->id . '"',
+            $this->_('Participation ends in'), $this->_('Participation ends on'), $this->_('Participation has ended.'));
+    }
+
+    /**
+     * Countdown until the start of participation (before the start, instead of the form). At the start the browser
+     * reloads the page once, so the form appears.
+     * @param Page $draw
+     * @return string HTML, empty if the draw has no start
+     */
+    public function ___renderStartCountdown(Page $draw): string
+    {
+        $start = (int)$draw->getUnformatted('fpd_start');
+        if (!$start) {
+            return '';
+        }
+        return $this->countdownMarkup($start, 'fpd-countdown fpd-countdown--start', ' data-reload="1"',
+            $this->_('Participation starts in'), $this->_('Participation starts on'), $this->_('Participation has started. Please reload the page.'));
+    }
+
+    /**
+     * Markup of a countdown (and the script, once per page)
+     * @param int $time
+     * @param string $class
+     * @param string $attributes more attributes (already escaped)
+     * @param string $label while counting
+     * @param string $labelWithoutJs before the date, without JavaScript
+     * @param string $ended text at the end
+     * @return string
+     */
+    protected function countdownMarkup(int $time, string $class, string $attributes, string $label, string $labelWithoutJs, string $ended): string
+    {
         $sanitizer = $this->wire('sanitizer');
         $attr = fn(string $text) => $sanitizer->entities($text);
-        $out = '<div class="fpd-countdown" data-end="' . date('c', $end) . '" data-form="fpd-form-' . (int)$draw->id . '"'
+        $out = '<div class="' . $class . '" data-end="' . date('c', $time) . '"' . $attributes
             . ' data-day="' . $attr($this->_('day')) . '" data-days="' . $attr($this->_('days')) . '"'
-            . ' data-ended="' . $attr($this->_('Participation has ended.')) . '" data-label="' . $attr($this->_('Participation ends in')) . '">'
+            . ' data-ended="' . $attr($ended) . '" data-label="' . $attr($label) . '">'
             // without JavaScript: the date
-            . '<span class="fpd-countdown-label">' . $attr($this->_('Participation ends on')) . '</span> '
-            . '<span class="fpd-countdown-time">' . date('d.m.Y H:i', $end) . '</span>'
+            . '<span class="fpd-countdown-label">' . $attr($labelWithoutJs) . '</span> '
+            . '<span class="fpd-countdown-time">' . date('d.m.Y H:i', $time) . '</span>'
             . '</div>';
         if (!$this->countdownScript) {
             $this->countdownScript = true;
@@ -2708,8 +2825,12 @@ JS;
                 box.removeAttribute('data-end');
                 var form = document.getElementById(box.getAttribute('data-form'));
                 if (form) form.style.display = 'none';
+                // start countdown: reload once so the form appears, only if it was counting on this page
+                // (no endless reloads if the clock of the browser is ahead of the server)
+                if (box.getAttribute('data-reload') && box.getAttribute('data-counting')) window.location.reload();
                 return;
             }
+            box.setAttribute('data-counting', '1');
             var days = Math.floor(left / 86400);
             var rest = left % 86400;
             var text = pad(Math.floor(rest / 3600)) + ':' + pad(Math.floor(rest % 3600 / 60)) + ':' + pad(rest % 60);
@@ -2790,6 +2911,36 @@ JS;
             }
         }
         return array_values($pages);
+    }
+
+    /**
+     * Pages that show a draw and are cached (template cache of ProcessWire or ProCache). Forms must not be cached:
+     * FrontendForms keeps the CSRF token, the CAPTCHA and the minimum time in the session, so a cached form fails
+     * for every visitor. Guests only: ProcessWire does not cache for logged-in users, so the admin does not notice.
+     * @param Page $draw
+     * @return array [['page' => Page, 'caches' => ['template', 'procache']], ...]
+     */
+    public function ___getCachedShowingPages(Page $draw): array
+    {
+        $modules = $this->wire('modules');
+        $procache = $modules->isInstalled('ProCache') ? $modules->get('ProCache') : null;
+        $cached = [];
+        foreach ($this->getShowingPages($draw) as $page) {
+            if (!$page->template) {
+                continue;
+            }
+            $caches = [];
+            if ((int)$page->template->cache_time > 0) {
+                $caches[] = 'template';
+            }
+            if ($procache && method_exists($procache, 'isPageCacheable') && $procache->isPageCacheable($page)) {
+                $caches[] = 'procache';
+            }
+            if ($caches) {
+                $cached[] = ['page' => $page, 'caches' => $caches];
+            }
+        }
+        return $cached;
     }
 
     /**
@@ -2924,11 +3075,17 @@ JS;
             }
         }
 
+        // one entry per mailbox: also a variant of a registered address (max+1@example.com, m.a.x@gmail.com)
+        if ($this->participants()->emailExists((int)$draw->id, (string)($data['email'] ?? ''))) {
+            $this->wire('log')->save(self::LOG, 'Could not save participant of draw ' . $draw->id . ': the email address or a variant of it already takes part.');
+            return false;
+        }
         [$token, $hash] = Rules::createToken();
         $pageId = (int)($this->wire('page')?->id);
         try {
             $id = $this->participants()->add((int)$draw->id, [
                 'email' => $data['email'] ?? '',
+                'gender' => $data['gender'] ?? '',
                 'firstname' => $data['firstname'] ?? '',
                 'lastname' => $data['lastname'] ?? '',
                 'birthdate' => $data['birthdate'] ?? '',
@@ -3117,7 +3274,7 @@ JS;
                 $subject,
                 $this->withWithdrawText($body),
                 $this->_('Please confirm your participation'),
-                ['firstname' => (string)($data['firstname'] ?? ''), 'lastname' => (string)($data['lastname'] ?? ''), 'title' => (string)$draw->getUnformatted('title')],
+                ['gender' => (string)($data['gender'] ?? ''), 'firstname' => (string)($data['firstname'] ?? ''), 'lastname' => (string)($data['lastname'] ?? ''), 'title' => (string)$draw->getUnformatted('title')],
                 ['confirmlink' => [$link, $confirmUrl]] + $this->withdrawPlaceholders($draw, $data)
             );
         });
@@ -3255,6 +3412,12 @@ JS;
         $draw->set('fpd_participants_total', count($eligible));
         $this->wire('pages')->save($draw, ['quiet' => true]);
         $this->wire('log')->save(self::LOG, sprintf('Draw %d: %d winner(s) drawn from %d participant(s).', $draw->id, $place, count($eligible)));
+        // registrations that were never confirmed are no longer needed: remove their personal data (GDPR),
+        // the rows stay for the anonymous statistics
+        $anonymized = $this->participants()->anonymizePending((int)$draw->id, $now);
+        if ($anonymized) {
+            $this->wire('log')->save(self::LOG, sprintf('Draw %d: personal data of %d unconfirmed registration(s) removed.', $draw->id, $anonymized));
+        }
         $this->clearPageCaches($draw); // the list of winners
         $this->notifyWinnersDrawn($draw, $this->participants()->winners((int)$draw->id), count($eligible));
         return $place;
@@ -3284,6 +3447,32 @@ JS;
         $this->participants()->setWinner((int)$draw->id, $picked[0], $place, $now);
         $this->clearPageCaches($draw);
         return $this->participants()->get((int)$draw->id, $picked[0]);
+    }
+
+    /**
+     * Button "Draw a replacement" on the management page: draw a new winner for the place and, if the winner emails
+     * have already been sent (the replaced winner was notified), send the winner email to the new winner at once,
+     * as the automatic replacement does. Before that, the new winner gets the email with the others.
+     * @param Page $draw
+     * @param int $participantId the winner to replace
+     * @param int|null $now
+     * @return array ['winner' => array|null (null: nobody left), 'notified' => bool]
+     * @throws WireException
+     */
+    public function ___replaceWinner(Page $draw, int $participantId, ?int $now = null): array
+    {
+        $old = $this->participants()->get((int)$draw->id, $participantId);
+        $new = $this->redrawPlace($draw, $participantId, $now);
+        $notified = false;
+        if ($new && !empty($old['notified_at'])) {
+            $notified = $this->sendWinnerMail($draw, $new, $now);
+            if ($notified) {
+                $this->participants()->markNotified((int)$new['id'], $now);
+            } else {
+                $this->wire('log')->save(self::LOG, sprintf('Draw %d: winner email to participant %d could not be sent.', $draw->id, $new['id']));
+            }
+        }
+        return ['winner' => $new, 'notified' => $notified];
     }
 
     /**
@@ -3336,6 +3525,7 @@ JS;
             $description = (string)($prize['description'] ?? '');
             $imageHtml = $this->prizeImageHtml($prize['image'] ?? null, $description);
             $values = [
+                'gender' => (string)($winner['gender'] ?? ''),
                 'firstname' => (string)$winner['firstname'],
                 'lastname' => (string)$winner['lastname'],
                 'title' => (string)$draw->getUnformatted('title'),
@@ -3395,6 +3585,7 @@ JS;
                 $this->withWithdrawText($body),
                 $this->_('Thank you for taking part!'),
                 [
+                    'gender' => (string)($participant['gender'] ?? ''),
                     'firstname' => (string)$participant['firstname'],
                     'lastname' => (string)$participant['lastname'],
                     'title' => (string)$draw->getUnformatted('title'),
@@ -3603,7 +3794,9 @@ JS;
         $description = (string)($prize['description'] ?? '');
         $address = $this->formatAddress($winner);
         return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
-            $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now. Mark it as sent on the management page."),
+            $this->tracksShipping()
+                ? $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now. Mark it as sent on the management page.")
+                : $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now."),
             ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
                 'place' => $winner['place'] . '.', 'phone' => (string)($winner['phone'] ?? '')],
             [
@@ -3628,7 +3821,7 @@ JS;
                 $this->getDrawMailText($draw, 'claimed', 'subject'),
                 $this->getDrawMailText($draw, 'claimed', 'body'),
                 $this->_('Prize confirmed'),
-                ['firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
+                ['gender' => (string)($winner['gender'] ?? ''), 'firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
                     'title' => (string)$draw->getUnformatted('title'), 'phone' => (string)($winner['phone'] ?? '')],
                 ['address' => [nl2br($this->wire('sanitizer')->entities($address)), $address]]
             );
@@ -3652,7 +3845,7 @@ JS;
                 $this->getDrawMailText($draw, 'claimreminder', $level >= 2 ? 'lastsubject' : 'subject'),
                 $this->withClaimTexts($this->getDrawMailText($draw, 'claimreminder', 'body')),
                 $this->_('Please confirm your prize'),
-                $values + ['firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
+                $values + ['gender' => (string)($winner['gender'] ?? ''), 'firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
                     'title' => (string)$draw->getUnformatted('title'), 'place' => $winner['place'] . '.'],
                 $htmlValues + $this->withdrawPlaceholders($draw, $winner)
             );
@@ -4077,7 +4270,9 @@ JS;
             'claimrule' => $claimDays > 0
                 ? $e(sprintf($this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'), $claimDays)) : '',
             'deletionrule' => $deleteDays > 0
-                ? $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation. The data of the winners is kept until their prize has been sent.'), $deleteDays))
+                ? ($this->tracksShipping()
+                    ? $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation. The data of the winners is kept until their prize has been sent.'), $deleteDays))
+                    : $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation.'), $deleteDays)))
                 : $e($this->_('The personal data is deleted after the prize draw has been completed.')),
         ];
     }
@@ -4161,7 +4356,7 @@ JS;
         $subject = $this->_('Subject');
         $text = $this->_('Text');
         $withdraw = ', {withdrawlink}';
-        $common = '{firstname}, {lastname}, {title}, {contactemail}';
+        $common = '{gender}, {firstname}, {lastname}, {title}, {contactemail}';
         $claimed = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". Please check your details once more:\n\n{address}\n\nPhone: {phone}") . "\n\n"
             . ($this->getReturnEmail() !== ''
                 ? $this->_('If something is wrong, please contact us by email: {contactemail}')
@@ -4568,11 +4763,40 @@ JS;
      * @param int $days days after the end
      * @return bool
      */
-    public function notifyDataDeleted(Page $draw, int $count, int $days): bool
+    public function notifyDataDeleted(Page $draw, int $count, int $days, int $unsent = 0): bool
     {
-        return $this->notifyManager($draw, $this->_('Personal data deleted'),
-            $this->_("The personal data of {count} participant(s) of \"{title}\" was deleted automatically, {days} day(s) after the end of participation.\n\nOnly the anonymous statistics are kept."),
-            ['count' => (string)$count, 'days' => (string)$days]);
+        $body = $this->_("The personal data of {count} participant(s) of \"{title}\" was deleted automatically, {days} day(s) after the end of participation.\n\nOnly the anonymous statistics are kept.");
+        if ($unsent) {
+            $body .= "\n\n" . $this->_('{unsent} confirmed prize(s) had not been marked as sent. The data was deleted anyway at the latest date of the module configuration.');
+        }
+        return $this->notifyManager($draw, $this->_('Personal data deleted'), $body,
+            ['count' => (string)$count, 'days' => (string)$days, 'unsent' => (string)$unsent]);
+    }
+
+    /**
+     * Reminder to the prize draw managers: the automatic deletion waits because confirmed prizes have not been marked
+     * as sent. At most every SHIPPING_REMINDER_DAYS days.
+     * @param Page $draw
+     * @param int $unsent number of confirmed prizes not marked as sent
+     * @param int $forced time of the deletion anyway (0 = none)
+     * @param int|null $now
+     * @return bool true if a reminder was sent
+     */
+    public function ___remindUnsentPrizes(Page $draw, int $unsent, int $forced, ?int $now = null): bool
+    {
+        $now ??= time();
+        $key = 'FrontendPrizeDraw_unsentReminder_' . $draw->id;
+        $last = (int)$this->wire('cache')->get($key);
+        if ($last && $now - $last < self::SHIPPING_REMINDER_DAYS * 86400) {
+            return false;
+        }
+        $this->wire('cache')->save($key, (string)$now, WireCache::expireNever);
+        $body = $this->_("Hello {name},\n\nthe personal data of \"{title}\" is due for automatic deletion, but {unsent} confirmed prize(s) have not been marked as sent yet. The deletion waits for it.\n\nPlease mark the prizes you have sent on the management page.");
+        if ($forced) {
+            $body .= "\n\n" . $this->_('On {date} the data is deleted anyway.');
+        }
+        return $this->notifyManager($draw, $this->_('Please mark the sent prizes'), $body,
+            ['unsent' => (string)$unsent, 'date' => date('d.m.Y', $forced ?: $now)]);
     }
 
     // ------------------------------------------------------------------ test emails
@@ -4716,7 +4940,7 @@ JS;
         }
         $firstname = $this->_('Jane');
         $lastname = $this->_('Doe');
-        $participant = ['email' => $to, 'firstname' => $firstname, 'lastname' => $lastname];
+        $participant = ['email' => $to, 'gender' => $this->asksGender() ? $this->_('Ms') : '', 'firstname' => $firstname, 'lastname' => $lastname];
         $confirmUrl = $this->wire('config')->urls->httpRoot . '?' . http_build_query([self::DRAW_PARAM => $draw->id, self::CONFIRM_PARAM => 'test']);
         $cancelReason = $this->getSampleCancelReason();
         $claimWinner = $participant + ['id' => 0, 'place' => 1,
@@ -4773,6 +4997,7 @@ JS;
             $rows[] = [
                 $winner['place'],
                 trim(html_entity_decode(strip_tags($prize['description'] ?? ''), ENT_QUOTES, 'UTF-8')),
+                $winner['gender'] ?? '',
                 $winner['firstname'],
                 $winner['lastname'],
                 $winner['email'],
@@ -4785,15 +5010,21 @@ JS;
                 $winner['city'] ?? '',
                 $winner['country'] ?? '',
                 $winner['phone'] ?? '',
-                $winner['shipped_at'] ?? '',
             ];
+            if ($this->tracksShipping()) {
+                $rows[array_key_last($rows)][] = $winner['shipped_at'] ?? '';
+            }
         }
-        return Rules::toCsv([
-            $this->_('Place'), $this->_('Prize'), $this->_('First name'), $this->_('Last name'), $this->_('Email'),
+        $header = [
+            $this->_('Place'), $this->_('Prize'), $this->_('Salutation'), $this->_('First name'), $this->_('Last name'), $this->_('Email'),
             $this->_('Date of birth'), $this->_('Answer'), $this->_('Notified at'),
             $this->_('Prize confirmed'), $this->_('Street and house number'), $this->_('Postal code'), $this->_('City'),
-            $this->_('Country'), $this->_('Phone number'), $this->_('Prize sent'),
-        ], $rows);
+            $this->_('Country'), $this->_('Phone number'),
+        ];
+        if ($this->tracksShipping()) {
+            $header[] = $this->_('Prize sent');
+        }
+        return Rules::toCsv($header, $rows);
     }
 
     /**
@@ -5014,16 +5245,57 @@ JS;
             $fs->add($f);
         }
 
+        // ---- salutation in the participation form
+        /** @var InputfieldCheckbox $f */
+        $f = $modules->get('InputfieldCheckbox');
+        $f->attr('name', 'askGender');
+        $f->label = $this->_('Salutation');
+        $f->label2 = $this->_('Ask for the salutation in the participation form');
+        $f->description = $this->_('Select field "Gender" of FrontendForms (required). The salutation is available as placeholder {gender} in all emails to the participants (e.g. "Dear {gender} {lastname}") and is in the CSV export of the winners.');
+        $f->notes = $this->_('Off: no field and nothing is stored (data minimisation); {gender} stays empty, so do not use it in the email texts then.');
+        $f->icon = 'venus-mars';
+        $f->attr('checked', $this->asksGender() ? 'checked' : '');
+        $inputfields->add($f);
+
+        // ---- shipping of the prizes: button "Prize sent" on the management page
+        /** @var InputfieldCheckbox $f */
+        $f = $modules->get('InputfieldCheckbox');
+        $f->attr('name', 'trackShipping');
+        $f->label = $this->_('Mark prizes as sent');
+        $f->label2 = $this->_('Show the button "Prize sent" on the management page');
+        $f->description = $this->_('Useful if several prize draw managers send the prizes or there are many prizes: everybody sees which prizes have already been sent, so that no prize is sent twice or forgotten. The date of the shipping is recorded as proof (also in the CSV export), and a winner can no longer decline a prize that has already been sent. The automatic deletion keeps the postal addresses until the prize has been marked as sent; the managers get a reminder every 7 days.');
+        $f->notes = $this->_('For a small prize draw with only a few prizes this is usually not needed: the postal address is in the email to the prize draw managers and in the CSV export anyway. Off: no button, no column, no hint in the email and no reminders; the automatic deletion does not wait for the shipping.');
+        $f->icon = 'truck';
+        $f->attr('checked', $this->tracksShipping() ? 'checked' : '');
+        $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
+        $inputfields->add($f);
+
         // ---- privacy: automatic deletion of the personal data
         /** @var InputfieldInteger $f */
         $f = $modules->get('InputfieldInteger');
         $f->attr('name', 'deleteAfterDays');
         $f->label = $this->_('Delete personal data automatically');
         $f->description = $this->_('Number of days after the end of participation after which all personal data of a prize draw is deleted automatically (GDPR). 0 = off, the data is only deleted with the button.');
-        $f->notes = $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent, all winners have confirmed their prize and all confirmed prizes have been marked as sent. The prize draw manager gets an email. Only the anonymous statistics are kept.');
+        $f->notes = $this->tracksShipping()
+            ? $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent, all winners have confirmed their prize and all confirmed prizes have been marked as sent. The prize draw manager gets an email. Only the anonymous statistics are kept.')
+            : $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent and all winners have confirmed their prize. The prize draw manager gets an email. Only the anonymous statistics are kept.');
         $f->icon = 'shield';
         $f->min = 0;
         $f->attr('value', $this->getDeleteAfterDays());
+        $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
+        $inputfields->add($f);
+
+        // ---- prizes never marked as sent: delete anyway after a while
+        /** @var InputfieldInteger $f */
+        $f = $modules->get('InputfieldInteger');
+        $f->attr('name', 'deleteUnsentAfterDays');
+        $f->label = $this->_('Delete anyway after');
+        $f->description = $this->_('If confirmed prizes are still not marked as sent when the personal data is due for deletion, the prize draw managers get a reminder every 7 days. After this number of days the data is deleted anyway (counted from the planned deletion, or from the last confirmation of a prize if that is later). 0 = wait until all prizes are marked as sent.');
+        $f->notes = $this->_('Days. The postal addresses are also in the emails to the prize draw managers and in the CSV export.');
+        $f->icon = 'hourglass-end';
+        $f->min = 0;
+        $f->attr('value', $this->getDeleteUnsentAfterDays());
+        $f->showIf = 'trackShipping=1';
         $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
         $inputfields->add($f);
 
@@ -5320,7 +5592,7 @@ JS;
                 'type' => 'FieldtypeTextarea',
                 'label' => $this->_('Winner email: text'),
                 'description' => $this->_('Leave empty to use the text of the module configuration (texts of the emails to participants).'),
-                'notes' => $this->_('Placeholders: {firstname}, {lastname}, {title}, {place}, {prize}, {image} (image of the prize, HTML version only), {claimlink} (link to confirm the prize), {claimdeadline}, {declinelink} (link to decline the prize), {contactemail}. Without {claimlink} and {declinelink} their texts are added at the end.'),
+                'notes' => $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (image of the prize, HTML version only), {claimlink} (link to confirm the prize), {claimdeadline}, {declinelink} (link to decline the prize), {contactemail}. Without {claimlink} and {declinelink} their texts are added at the end.'),
                 'collapsed' => Inputfield::collapsedBlank,
                 'rows' => 8,
             ],
@@ -5352,7 +5624,7 @@ JS;
                 'type' => 'FieldtypeTextarea',
                 'label' => $this->_('Email to the other participants: text'),
                 'description' => $this->_('Leave empty to use the text of the module configuration (texts of the emails to participants).'),
-                'notes' => $this->_('Placeholders: {firstname}, {lastname}, {title}, {winnerslink} (link to the page with the winners), {withdrawlink} (link to withdraw the participation), {contactemail}. Without {withdrawlink} the text about withdrawing is added at the end.'),
+                'notes' => $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}, {winnerslink} (link to the page with the winners), {withdrawlink} (link to withdraw the participation), {contactemail}. Without {withdrawlink} the text about withdrawing is added at the end.'),
                 'collapsed' => Inputfield::collapsedBlank,
                 'rows' => 8,
                 'showIf' => 'fpd_mail_losers=1',
@@ -5388,7 +5660,7 @@ JS;
             'fpd_cancel_reason' => [
                 'type' => 'FieldtypeTextarea',
                 'label' => $this->_('Reason for the cancellation'),
-                'description' => $this->_('Sent to all confirmed participants and shown on the page of the prize draw instead of the form. Placeholders: {firstname}, {lastname}'),
+                'description' => $this->_('Sent to all confirmed participants and shown on the page of the prize draw instead of the form. Placeholders: {gender}, {firstname}, {lastname}'),
                 'inputfieldClass' => 'InputfieldCKEditor',
                 'contentType' => FieldtypeTextarea::contentTypeHTML,
                 'rows' => 6,

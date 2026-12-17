@@ -118,6 +118,123 @@ final class AdminPagesTest extends TestCase
         $this->assertStringNotContainsString(' / ', $winners);
     }
 
+    /** Same first and last name with different email addresses: marked as a possible double entry */
+    public function testPossibleDoubleEntries(): void
+    {
+        $draw = $this->createDraw();
+        $repository = $this->module()->participants();
+        foreach (['Max Muster' => 'fpd-dup-1', ' max  MUSTER ' => 'fpd-dup-2', 'Eva Muster' => 'fpd-dup-3'] as $name => $email) {
+            [$first, $last] = preg_split('/\s+/', trim($name));
+            $repository->add($draw->id, ['email' => "$email@example.com", 'firstname' => $first, 'lastname' => $last, 'token' => bin2hex(random_bytes(8))]);
+        }
+        $this->assertCount(2, $repository->possibleDuplicates($draw->id));
+        $this->api('input')->get->id = $draw->id;
+        $html = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+        $this->assertSame(2, substr_count($html, $this->tAdmin('Possible double entry')), 'both entries are marked');
+        $this->assertStringContainsString(sprintf($this->tAdmin('%d entries could be the same person with different email addresses: same first and last name (and the same date of birth, if it is asked). This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), 2), $html);
+    }
+
+    /** A cached page that shows a running draw: warning on the management page, none after the end */
+    public function testWarningAboutACachedPageWithTheForm(): void
+    {
+        $draw = $this->createDraw();
+        $home = $this->api('pages')->get(1);
+        $repository = $this->module()->participants();
+        $repository->add($draw->id, ['email' => 'fpd-cache@example.com', 'firstname' => 'C', 'lastname' => 'Cache', 'token' => bin2hex(random_bytes(8)), 'page_id' => $home->id]);
+        $this->api('input')->get->id = $draw->id;
+        // The whole sentence block is one translatable string, so translate it as a whole.
+        $warning = 'A page that shows this prize draw is cached. The participation form does not work on cached pages: FrontendForms keeps its protection against spam (CSRF token, CAPTCHA, minimum time) in the session of the visitor, so a cached form is rejected for every guest. You do not notice it while you are logged in, because ProcessWire does not cache pages for logged-in users.';
+        $before = (int)$home->template->cache_time;
+        try {
+            $home->template->cache_time = 0; // in memory only, never saved
+            $this->assertSame([], $this->module()->getCachedShowingPages($draw));
+            $this->assertStringNotContainsString($this->tAdmin($warning), html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8'), 'no cache: no warning');
+
+            $home->template->cache_time = 3600;
+            $cached = $this->module()->getCachedShowingPages($draw);
+            $this->assertCount(1, $cached);
+            $this->assertSame($home->id, $cached[0]['page']->id);
+            $this->assertContains('template', $cached[0]['caches']);
+            $html = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString($this->tAdmin($warning), $html, 'the form is shown: warning');
+            $this->assertStringContainsString(sprintf($this->tAdmin('template "%s"'), $home->template->name), $html, 'names the template');
+
+            $draw->of(false);
+            $draw->set('fpd_start', time() - 7200);
+            $draw->set('fpd_end', time() - 60);
+            $this->api('pages')->save($draw, ['quiet' => true]);
+            $this->assertStringNotContainsString($this->tAdmin($warning), html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8'), 'ended: the cache is fine');
+        } finally {
+            $home->template->cache_time = $before;
+        }
+    }
+
+    /** Remove a single participant on the management page: button with a confirmation, explanation, winner drawn again */
+    public function testRemoveASingleParticipant(): void
+    {
+        $draw = $this->createDraw(['fpd_start' => time() - 7200, 'fpd_end' => time() - 60]);
+        $module = $this->module();
+        $repository = $module->participants();
+        foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+            $token = bin2hex(random_bytes(8));
+            $repository->add($draw->id, ['email' => "fpd-remove-$name@example.com", 'firstname' => ucfirst($name), 'lastname' => 'Remove', 'token' => $token]);
+            $repository->confirm($draw->id, $token);
+        }
+        $input = $this->api('input');
+        $input->get->id = $draw->id;
+        $html = $this->process()->executeDraw();
+        $this->assertSame(5, substr_count($html, 'name="fpd_action" value="removeparticipant"'), 'a button for every participant');
+        $this->assertStringContainsString('data-fpd-confirm="', $html, 'with a confirmation in the browser');
+        $this->assertStringContainsString($this->tAdmin('Remove a single participant, e.g. if somebody no longer wants to take part. Every email to the participants contains a link to withdraw the participation, which deletes the data at once. But many people ask by phone or email instead, or cannot find the email any more; under the GDPR you have to carry out such a deletion request anyway. Removing a winner whose prize has not been sent yet draws the place again at once; the new winner gets the winner email if the winner emails have already been sent. The log records the removal without the email address.'),
+            html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'the explanation why');
+        $this->assertStringContainsString('confirm.js', implode(' ', iterator_to_array($this->api('config')->scripts)));
+        $this->assertStringNotContainsString($this->tAdmin('Possible double entry'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'different names: no double entries');
+
+        $mails = [];
+        $hooks = [
+            $this->api()->addHookBefore('WireMail::send', function (\ProcessWire\HookEvent $event) use (&$mails) {
+                $event->replace = true;
+                $event->return = 1;
+                $mails[] = $event->object;
+            }, ['priority' => 200]),
+            $this->api()->addHookBefore('Session::redirect', function (\ProcessWire\HookEvent $event) {
+                $event->replace = true; // no redirect (and no exit) in the test
+            }),
+        ];
+        $csrf = $this->api('session')->CSRF;
+        $post = function (int $id) use ($input, $csrf) {
+            $input->post->fpd_action = 'removeparticipant';
+            $input->post->participant = $id;
+            $input->post->{$csrf->getTokenName()} = $csrf->getTokenValue();
+        };
+        try {
+            // a participant who did not win
+            $other = $repository->listByDraw($draw->id)[0];
+            $post((int)$other['id']);
+            $this->process()->executeDraw();
+            $this->assertNull($repository->get($draw->id, (int)$other['id']), 'deleted');
+            $this->assertSame(4, $repository->countByDraw($draw->id));
+
+            // a winner: the place is drawn again
+            $module->drawWinners($draw);
+            $winners = count($repository->winners($draw->id));
+            $this->assertLessThan(4, $winners, 'at least one participant is left to move up');
+            $winner = $repository->winners($draw->id)[0];
+            $post((int)$winner['id']);
+            $this->process()->executeDraw();
+            $this->assertNull($repository->get($draw->id, (int)$winner['id']));
+            $this->assertCount($winners, $repository->winners($draw->id), 'a participant has moved up');
+            $this->assertContains((int)$winner['place'], array_map(fn($w) => (int)$w['place'], $repository->winners($draw->id)), 'for the same place');
+        } finally {
+            foreach ($hooks as $hook) {
+                $this->api()->removeHook($hook);
+            }
+            foreach (['fpd_action', 'participant', $csrf->getTokenName()] as $name) {
+                $input->post->offsetUnset($name);
+            }
+        }
+    }
+
     /** Statistics with charts of FrontendForms; the anonymous snapshot stays after the deletion of the personal data */
     public function testStatistics(): void
     {

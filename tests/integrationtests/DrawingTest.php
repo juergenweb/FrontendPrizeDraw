@@ -52,7 +52,7 @@ final class DrawingTest extends TestCase
         for ($i = 1; $i <= $count; $i++) {
             $token = bin2hex(random_bytes(8));
             $ids[] = $repository->add($draw->id, [
-                'email' => "fpd-$i-" . bin2hex(random_bytes(3)) . '@example.com', 'firstname' => "First$i", 'lastname' => "Last$i",
+                'email' => "fpd-$i-" . bin2hex(random_bytes(3)) . '@example.com', 'gender' => 'Diverse', 'firstname' => "First$i", 'lastname' => "Last$i",
                 'answer_correct' => $correct, 'token' => $token,
             ]);
             $repository->confirm($draw->id, $token);
@@ -205,6 +205,35 @@ final class DrawingTest extends TestCase
         $this->assertCount(2, $this->module()->participants()->winners($draw->id), 'place 2 stays empty');
     }
 
+    /** The button "Draw a replacement": the new winner gets the winner email at once if the emails have already been sent */
+    public function testReplaceWinnerSendsTheEmailOnlyAfterTheWinnerEmails(): void
+    {
+        $draw = $this->endedDraw();
+        $this->confirmedParticipants($draw, 5);
+        $module = $this->module();
+        $module->drawWinners($draw);
+
+        // before the winner emails: no email, the new winner gets it with the others
+        $this->mails = [];
+        $result = $module->replaceWinner($draw, (int)$module->participants()->winners($draw->id)[0]['id']);
+        $this->assertNotNull($result['winner']);
+        $this->assertFalse($result['notified']);
+        $this->assertCount(0, $this->mails, 'no email yet');
+        $this->assertEmpty($module->participants()->get($draw->id, (int)$result['winner']['id'])['notified_at']);
+
+        // after the winner emails: the new winner is notified at once
+        $module->sendWinnerMails($draw);
+        $this->mails = [];
+        $old = $module->participants()->winners($draw->id)[1];
+        $result = $module->replaceWinner($draw, (int)$old['id']);
+        $this->assertTrue($result['notified']);
+        $this->assertCount(1, $this->mails);
+        $this->assertArrayHasKey(strtolower($result['winner']['email']), array_change_key_case($this->mails[0]->to));
+        $new = $module->participants()->get($draw->id, (int)$result['winner']['id']);
+        $this->assertNotEmpty($new['notified_at'], 'marked as notified');
+        $this->assertSame((int)$old['place'], (int)$new['place']);
+    }
+
     // ------------------------------------------------------------------ winner emails and CSV
 
     public function testWinnerEmails(): void
@@ -281,6 +310,7 @@ final class DrawingTest extends TestCase
             foreach (['street', 'zip', 'city', 'country', 'phone'] as $name) {
                 $this->assertStringContainsString('name="fpd-claim-' . $draw->id . '-' . $name . '"', $html, $name);
             }
+            $this->assertMatchesRegularExpression('/<input[^>]+type="tel"[^>]+name="fpd-claim-' . $draw->id . '-phone"|<input[^>]+name="fpd-claim-' . $draw->id . '-phone"[^>]+type="tel"/', $html, 'the phone field of FrontendForms');
             $this->assertStringContainsString($query[\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM], $html, 'the form is sent to the personal link');
 
             // confirmed: the winner gets a confirmation, the managers get the address
@@ -560,7 +590,7 @@ final class DrawingTest extends TestCase
 
         $lines = explode("\n", trim(substr($this->module()->winnersCsv($draw), 3)));
         $this->assertCount(4, $lines, 'header + 3 winners');
-        $this->assertStringStartsWith('1;"1st prize";First', $lines[1]);
+        $this->assertStringStartsWith('1;"1st prize";Diverse;First', $lines[1], 'with the salutation');
         $this->assertStringStartsWith('3;"2nd prize";', $lines[3]);
     }
 

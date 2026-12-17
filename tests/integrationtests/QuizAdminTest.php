@@ -666,7 +666,9 @@ final class QuizAdminTest extends TestCase
     public function testTheAutomaticDeletionWaitsForTheConfirmationOfThePrizes(): void
     {
         $before = $this->module()->get('deleteAfterDays');
+        $beforeShipping = $this->module()->get('trackShipping');
         $this->module()->set('deleteAfterDays', 1);
+        $this->module()->set('trackShipping', 1);
         try {
             $draw = $this->endedDraw(); // 14 days to confirm
             $this->addConfirmedParticipants($draw, 1);
@@ -683,6 +685,121 @@ final class QuizAdminTest extends TestCase
             $this->assertSame(1, $this->runDeletions([$draw], $later), 'confirmed and sent: the data can be deleted');
         } finally {
             $this->module()->set('deleteAfterDays', $before);
+            $this->module()->set('trackShipping', $beforeShipping);
+        }
+    }
+
+    /** Prizes never marked as sent: a reminder every 7 days, then the data is deleted anyway */
+    public function testUnsentPrizesAreRemindedAndDeletedAnyway(): void
+    {
+        $module = $this->module();
+        $before = [$module->get('deleteAfterDays'), $module->get('deleteUnsentAfterDays'), $module->get('trackShipping')];
+        $module->set('deleteAfterDays', 1);
+        $module->set('deleteUnsentAfterDays', 10);
+        $module->set('trackShipping', 1);
+        try {
+            $draw = $this->endedDraw();
+            $this->addConfirmedParticipants($draw, 1);
+            $module->drawWinners($draw);
+            $module->sendWinnerMails($draw);
+            $winner = $module->participants()->winners($draw->id)[0];
+            $this->assertTrue($module->claimPrize($draw, $winner, ['street' => 'Main Street 1', 'zip' => '1010', 'city' => 'Vienna', 'phone' => '+43 1 234567']));
+            $claimed = $module->participants()->lastClaimedAt($draw->id);
+            $this->assertEqualsWithDelta(time(), $claimed, 60);
+            $planned = $module->getAutoDeleteTime($this->api('pages')->getFresh($draw->id));
+            $forced = $module->getForcedDeleteTime($this->api('pages')->getFresh($draw->id));
+            $this->assertSame(max($planned, $claimed) + 10 * 86400, $forced, 'counted from the planned deletion or the confirmation, whichever is later');
+
+            $reminders = fn() => array_values(array_filter($this->adminMails(), fn($mail) => str_contains($mail->subject, $this->t('Please mark the sent prizes'))));
+            $this->mails = [];
+            $this->assertSame(0, $this->runDeletions([$draw], $planned + 60), 'waits for the shipping');
+            $this->assertCount(1, $reminders(), 'first reminder');
+            $this->assertStringContainsString(date('d.m.Y', $forced), $reminders()[0]->body, 'the date of the deletion anyway');
+            $this->assertSame(0, $this->runDeletions([$draw], $planned + 86400));
+            $this->assertCount(1, $reminders(), 'not every day');
+            $this->assertSame(0, $this->runDeletions([$draw], $planned + 7 * 86400 + 120));
+            $this->assertCount(2, $reminders(), 'again after 7 days');
+            $this->assertSame(1, $module->participants()->countByDraw($draw->id), 'the data is still there');
+
+            $this->mails = [];
+            $this->assertSame(1, $this->runDeletions([$draw], $forced + 60), 'deleted anyway');
+            $this->assertSame(0, $module->participants()->countByDraw($draw->id));
+            $this->assertCount(0, $reminders());
+            $this->assertCount(1, $this->adminMails(), 'the managers are informed');
+            $this->assertStringContainsString(explode('{unsent}', $this->t('{unsent} confirmed prize(s) had not been marked as sent. The data was deleted anyway at the latest date of the module configuration.'))[1],
+                $this->adminMails()[0]->body, 'with the reason');
+        } finally {
+            [$a, $b, $c] = $before;
+            $module->set('deleteAfterDays', $a);
+            $module->set('deleteUnsentAfterDays', $b);
+            $module->set('trackShipping', $c);
+        }
+    }
+
+    /** With 0 the deletion waits until every prize is marked as sent */
+    public function testDeleteAnywayCanBeSwitchedOff(): void
+    {
+        $module = $this->module();
+        $before = [$module->get('deleteAfterDays'), $module->get('deleteUnsentAfterDays'), $module->get('trackShipping')];
+        $module->set('deleteAfterDays', 1);
+        $module->set('deleteUnsentAfterDays', 0);
+        $module->set('trackShipping', 1);
+        try {
+            $draw = $this->endedDraw();
+            $this->addConfirmedParticipants($draw, 1);
+            $module->drawWinners($draw);
+            $module->sendWinnerMails($draw);
+            $winner = $module->participants()->winners($draw->id)[0];
+            $this->assertTrue($module->claimPrize($draw, $winner, ['street' => 'Main Street 1', 'zip' => '1010', 'city' => 'Vienna', 'phone' => '+43 1 234567']));
+            $this->assertSame(0, $module->getForcedDeleteTime($draw));
+            $this->mails = [];
+            $this->assertSame(0, $this->runDeletions([$draw], time() + 365 * 86400), 'still waiting after a year');
+            $this->assertNotEmpty($this->adminMails(), 'but the managers are reminded');
+            $this->assertStringNotContainsString(explode('{date}', $this->t('On {date} the data is deleted anyway.'))[0], $this->adminMails()[0]->body, 'no date');
+        } finally {
+            [$a, $b, $c] = $before;
+            $module->set('deleteAfterDays', $a);
+            $module->set('deleteUnsentAfterDays', $b);
+            $module->set('trackShipping', $c);
+        }
+    }
+
+    /** Without the button "Prize sent": no button, no hint in the email, no CSV column, the deletion does not wait for the shipping */
+    public function testWithoutMarkingPrizesAsSent(): void
+    {
+        $module = $this->module();
+        $before = [$module->get('deleteAfterDays'), $module->get('trackShipping')];
+        $module->set('deleteAfterDays', 1);
+        $module->set('trackShipping', '');
+        try {
+            $draw = $this->endedDraw();
+            $this->addConfirmedParticipants($draw, 1);
+            $module->drawWinners($draw);
+            $module->sendWinnerMails($draw);
+            $winner = $module->participants()->winners($draw->id)[0];
+            $this->mails = [];
+            $this->assertTrue($module->claimPrize($draw, $winner, ['street' => 'Main Street 1', 'zip' => '1010', 'city' => 'Vienna', 'phone' => '+43 1 234567']));
+            $managerMail = array_values(array_filter($this->adminMails(), fn($mail) => str_contains($mail->body, 'Main Street 1')));
+            $this->assertNotEmpty($managerMail, 'the managers get the address');
+            $lastLine = fn(string $text): string => trim((string)substr((string)strrchr("\n" . $this->t($text), "\n"), 1));
+            $start = "Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\n";
+            $this->assertStringContainsString($lastLine($start . 'You can send the prize now.'), $managerMail[0]->body);
+            $this->assertStringNotContainsString($lastLine($start . 'You can send the prize now. Mark it as sent on the management page.'), $managerMail[0]->body, 'no hint to the button');
+
+            $winner = $module->participants()->get($draw->id, (int)$winner['id']);
+            $actions = (new \ReflectionMethod($this->api('modules')->get('ProcessFrontendPrizeDraw'), 'renderWinnerActions'))
+                ->invoke($this->api('modules')->get('ProcessFrontendPrizeDraw'), $winner);
+            $this->assertStringNotContainsString('value="shipped"', $actions, 'no button "Prize sent"');
+            $this->assertStringNotContainsString($this->t('Prize sent'), $module->winnersCsv($draw), 'no column in the CSV export');
+
+            $this->assertSame([], $module->autoDeleteBlockers($draw), 'confirmed is enough');
+            $this->assertSame(1, $this->runDeletions([$draw], (int)$draw->getUnformatted('fpd_end') + 2 * 86400));
+
+            $module->set('trackShipping', 1);
+            $this->assertStringContainsString($this->t('Prize sent'), $module->winnersCsv($draw), 'on: the column is back');
+        } finally {
+            $module->set('deleteAfterDays', $before[0]);
+            $module->set('trackShipping', $before[1]);
         }
     }
 

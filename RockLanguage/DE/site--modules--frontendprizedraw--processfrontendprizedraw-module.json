@@ -242,6 +242,9 @@
         "9a4f6dea3036485235494cfbafa68e9c": {
             "text": "Neuer Gewinner für Platz %d: %s"
         },
+        "2d91dc8c49d2536207b05cdc9c3ce5d0": {
+            "text": "Die Gewinnermail wurde verschickt."
+        },
         "659c800c471f215f2e31a9e0ca337f50": {
             "text": "Es ist niemand mehr übrig, der gezogen werden kann: Der Platz bleibt leer."
         },
@@ -274,6 +277,12 @@
         },
         "fc7f4581c506e00059bf863c912e6a3e": {
             "text": "Das Gewinnspiel wurde abgebrochen. %d bestätigte Teilnehmer werden per E-Mail informiert."
+        },
+        "af5015b37a6e9eb6018181849052b034": {
+            "text": "Diese Person nimmt nicht (mehr) teil."
+        },
+        "c937e156c7b294041781076727cff63e": {
+            "text": "%s wurde aus dem Gewinnspiel entfernt, die Daten wurden gelöscht."
         },
         "1db0d7f8145d78609645a6d02f33f56b": {
             "text": "Bitte bestätige das Löschen."
@@ -431,6 +440,15 @@
         "489c75d2cf1f58915989e2de6137127f": {
             "text": "Nicht bestätigt"
         },
+        "0a38e5283f7879721b4c228abf159919": {
+            "text": "Mögliche Doppelteilnahme"
+        },
+        "5e85f7fa2758205d23cb185af802238c": {
+            "text": "Hier kannst du einzelne Teilnehmer entfernen, zum Beispiel wenn jemand doch nicht mehr teilnehmen möchte. Jede E-Mail an die Teilnehmer enthält zwar einen Link zum Zurückziehen der Teilnahme, der die Daten sofort löscht. Viele melden sich aber per Telefon oder E-Mail oder finden die Mail nicht mehr; nach der DSGVO musst du so eine Löschung trotzdem umsetzen. Wird ein Gewinner entfernt, dessen Preis noch nicht verschickt wurde, wird der Platz sofort neu ausgelost; der neue Gewinner bekommt die Gewinnermail, wenn die Gewinnermails schon verschickt waren. Das Log hält die Löschung ohne E-Mail-Adresse fest."
+        },
+        "d3991ebafb0091e66477f772e62a425f": {
+            "text": "%d Einträge könnten dieselbe Person mit verschiedenen E-Mail-Adressen sein: gleicher Vor- und Nachname (und gleiches Geburtsdatum, wenn es abgefragt wird). Das ist nur ein Hinweis, kein Beweis: Prüfe sie vor der Auslosung und entferne Doppelteilnahmen, wenn deine Teilnahmebedingungen nur eine Teilnahme pro Person erlauben."
+        },
         "89a21aed8b16099797c7786be9bfa2a8": {
             "text": "Alle Teilnehmer"
         },
@@ -464,14 +482,41 @@
         "0e8919d8944c38468c64a45284238127": {
             "text": "Die Löschung wartet:"
         },
+        "7bef7d6a6952e6a2c830890a86af3845": {
+            "text": "Werden die Preise nicht als versendet markiert, werden die Daten am %s trotzdem gelöscht."
+        },
+        "df52e15d9f1802efe18b9e9df786e3f5": {
+            "text": "Template-Cache"
+        },
+        "29708ddfa59b2e9e1536623fa61516d6": {
+            "text": "Template „%s“"
+        },
+        "726ffce0c6c75c5c7b77620eebf1ce52": {
+            "text": "Eine Seite, die dieses Gewinnspiel anzeigt, wird gecacht. Auf gecachten Seiten funktioniert das Teilnahmeformular nicht: FrontendForms legt seinen Spamschutz (CSRF-Token, CAPTCHA, Mindest-Ausfüllzeit) in der Session des Besuchers ab, deshalb wird ein gecachtes Formular bei jedem Gast abgewiesen. Solange du angemeldet bist, merkst du davon nichts, weil ProcessWire für angemeldete Benutzer nicht cacht."
+        },
+        "0db3486415cb2a2a44554d4d78b86ce5": {
+            "text": "Schalte den Cache für diese Templates ab: Setup > Templates > (Template) > Cache sowie in den Einstellungen von ProCache. Nach dem Teilnahmeschluss ist der Cache wieder unproblematisch, weil die Seite dann nur noch die Gewinner zeigt."
+        },
+        "df34905e702e201192da09ad926e407c": {
+            "text": "%s aus dem Gewinnspiel entfernen und die Daten löschen? %s ist ein Gewinner: Der Platz wird sofort neu ausgelost. Das kann nicht rückgängig gemacht werden."
+        },
+        "1c6e2b260d7cbb7f0946ea004cf63da2": {
+            "text": "%s aus dem Gewinnspiel entfernen und die Daten löschen? Das kann nicht rückgängig gemacht werden."
+        },
+        "a54a237898307191d90725aa51ae269b": {
+            "text": "Teilnehmer entfernen"
+        },
+        "1063e38cb53d94d386f21227fcd84717": {
+            "text": "Entfernen"
+        },
         "b2432b79c634d2f10553fd208b6beeca": {
             "text": "Begründung für den Abbruch"
         },
         "bc447b1c4d0f26d67c99d573b71cc669": {
             "text": "Wird an alle bestätigten Teilnehmer geschickt und auf der Seite des Gewinnspiels statt des Formulars angezeigt."
         },
-        "79cb2180f9e39dfecb37bbb5e96834ec": {
-            "text": "Platzhalter: {firstname}, {lastname}"
+        "634e9b56658771e5c728506a3238c5ab": {
+            "text": "Platzhalter: {gender}, {firstname}, {lastname}"
         },
         "9bb5dcf118ed90fa3db19cf49898b4c8": {
             "text": "Willst du dieses Gewinnspiel wirklich abbrechen? %d bestätigte Teilnehmer bekommen eine E-Mail mit der Begründung. Das kann nicht rückgängig gemacht werden."

@@ -82,6 +82,7 @@ final class TermsTest extends TestCase
     {
         $module = $this->module();
         $module->set('deleteAfterDays', 30);
+        $module->set('trackShipping', 1);
         $module->set('organizer', "Verein Beispiel\nHauptstraße 1, 4020 Linz");
         $module->set('returnEmail', 'gewinnspiel@beispiel.at');
         $html = $this->render($module, $this->draw(['fpd_min_age' => 18, 'fpd_question' => 'Hauptstadt?', 'fpd_claim_days' => 7]));
@@ -90,6 +91,11 @@ final class TermsTest extends TestCase
         $this->assertStringContainsString('within 7 days', $html);
         $this->assertStringContainsString('30 days after the end', $html);
         $this->assertStringContainsString('kept until their prize has been sent', $html, 'the deletion waits for the shipping');
+        $module->set('trackShipping', 0); // default
+        $off = $this->render($module, $this->draw(['fpd_claim_days' => 7]));
+        $this->assertStringContainsString('30 days after the end of participation.', $off);
+        $this->assertStringNotContainsString('kept until their prize has been sent', $off, 'prizes are not marked as sent: no sentence about it');
+        $module->set('trackShipping', 1);
         $this->assertStringContainsString('Verein Beispiel<br>' . "\n" . 'Hauptstraße 1, 4020 Linz', $html, 'organizer with line breaks');
         $this->assertStringContainsString('gewinnspiel@beispiel.at', $html, 'contact: the address for returns and questions');
 

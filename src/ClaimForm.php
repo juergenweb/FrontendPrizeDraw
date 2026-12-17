@@ -14,6 +14,7 @@ namespace FrontendPrizeDraw;
 use FrontendForms\Button;
 use FrontendForms\Form;
 use FrontendForms\InputText;
+use FrontendForms\Phone;
 use ProcessWire\FrontendPrizeDraw;
 use ProcessWire\Page;
 
@@ -23,9 +24,6 @@ class ClaimForm extends Form
     protected FrontendPrizeDraw $module;
     protected array $winner;
     protected bool $claimed = false; // true after a valid submission was saved
-
-    /** Allowed characters of a phone number: digits, spaces, + ( ) / . - */
-    public const PHONE_PATTERN = '/^[0-9 +()\/.\-]{5,30}$/';
 
     /**
      * @param Page $draw the prize draw
@@ -65,11 +63,9 @@ class ClaimForm extends Form
         $country->setRule('lengthMax', 128);
         $this->add($country);
 
-        $phone = new InputText('phone');
-        $phone->setLabel($this->_('Phone number'));
-        $phone->setAttribute('type', 'tel');
+        $phone = new Phone('phone'); // predefined field of FrontendForms: type tel, rule noLetters
         $phone->setRule('required');
-        $phone->setRule('regex', self::PHONE_PATTERN)->setCustomMessage($this->_('Please enter a valid phone number.'));
+        $phone->setRule('lengthMax', 64);
         $phone->setNotes($this->_('Only for questions about the delivery of your prize.'));
         $this->add($phone);
 

@@ -13,12 +13,15 @@ namespace FrontendPrizeDraw;
 use FrontendForms\Button;
 use FrontendForms\Email;
 use FrontendForms\Form;
+use FrontendForms\Gender;
 use FrontendForms\InputCheckbox;
 use FrontendForms\InputDate;
 use FrontendForms\InputRadioMultiple;
 use FrontendForms\InputText;
 use FrontendForms\Link;
+use FrontendForms\Name;
 use FrontendForms\Privacy;
+use FrontendForms\Surname;
 use ProcessWire\FrontendPrizeDraw;
 use ProcessWire\Page;
 use Valitron\Validator;
@@ -43,8 +46,14 @@ class ParticipationForm extends Form
 
         $userNames = $module->getUserNames(); // logged in: from the fields chosen in the module configuration
 
-        $firstname = new InputText('firstname');
-        $firstname->setLabel($this->_('First name'));
+        // the predefined fields of FrontendForms with their labels and validators (salutation, first name, last name,
+        // email, privacy policy); this module only adds what it needs on top
+        if ($module->asksGender()) {
+            $gender = new Gender('gender'); // salutation: select with "please select", required
+            $this->add($gender);
+        }
+
+        $firstname = new Name('firstname'); // rule firstAndLastname
         $firstname->setRule('required');
         $firstname->setRule('lengthMax', 128);
         if ($userNames['firstname'] !== '') {
@@ -52,8 +61,7 @@ class ParticipationForm extends Form
         }
         $this->add($firstname);
 
-        $lastname = new InputText('lastname');
-        $lastname->setLabel($this->_('Last name'));
+        $lastname = new Surname('lastname'); // rule firstAndLastname
         $lastname->setRule('required');
         $lastname->setRule('lengthMax', 128);
         if ($userNames['lastname'] !== '') {
@@ -174,7 +182,7 @@ class ParticipationForm extends Form
         Validator::addRule(
             'fpdNotParticipated',
             fn($field, $value, array $params) => !$module->participants()->emailExists((int)($params[0] ?? 0), (string)$value),
-            $this->_('has already been used for this prize draw.')
+            $this->_('or a variant of it (e.g. with +) has already been used for this prize draw.')
         );
     }
 
@@ -196,6 +204,7 @@ class ParticipationForm extends Form
     {
         if ($this->isValid()) {
             $this->registered = $this->module->registerParticipant($this->draw, [
+                'gender' => $this->module->asksGender() ? (string)($this->getValue('gender') ?? '') : '',
                 'firstname' => (string)$this->getValue('firstname'),
                 'lastname' => (string)$this->getValue('lastname'),
                 // logged in: always the address of the account, even if the readonly field was manipulated

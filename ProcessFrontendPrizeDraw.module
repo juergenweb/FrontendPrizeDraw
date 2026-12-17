@@ -54,7 +54,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.0.0',
+            'version' => '1.1.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             'permission' => self::PERMISSION,
@@ -721,15 +721,20 @@ class ProcessFrontendPrizeDraw extends Process
                     }
                     break;
                 case 'redraw':
-                    $new = $module->redrawPlace($draw, (int)$input->post('participant'));
+                    $result = $module->replaceWinner($draw, (int)$input->post('participant'));
+                    $new = $result['winner'];
                     if ($new) {
-                        $this->message(sprintf($this->_('New winner of place %d: %s'), $new['place'], $new['firstname'] . ' ' . $new['lastname']));
+                        $this->message(sprintf($this->_('New winner of place %d: %s'), $new['place'], $new['firstname'] . ' ' . $new['lastname'])
+                            . ($result['notified'] ? ' ' . $this->_('The winner email has been sent.') : ''));
                     } else {
                         $this->warning($this->_('There is nobody left to draw: the place stays empty.'));
                     }
                     break;
                 case 'shipped':
                 case 'notshipped':
+                    if (!$module->tracksShipping()) {
+                        break; // switched off in the module configuration
+                    }
                     $module->markPrizeShipped($draw, (int)$input->post('participant'), $action === 'shipped');
                     $this->message($action === 'shipped' ? $this->_('The prize has been marked as sent.') : $this->_('The prize has been marked as not sent.'));
                     break;
@@ -756,6 +761,22 @@ class ProcessFrontendPrizeDraw extends Process
                 case 'cancel':
                     $count = $module->cancelDraw($draw, (string)$input->post('fpd_cancel_reason'));
                     $this->message(sprintf($this->_('The prize draw has been cancelled. %d confirmed participant(s) are informed by email.'), $count));
+                    break;
+                case 'removeparticipant':
+                    $participant = $module->participants()->get((int)$draw->id, (int)$input->post('participant'));
+                    if (!$participant) {
+                        throw new WireException($this->_('This participant does not exist (any more).'));
+                    }
+                    $declines = $module->declines($participant);
+                    $module->withdrawParticipant($draw, (int)$participant['id']);
+                    $message = sprintf($this->_('%s has been removed from the prize draw, the data has been deleted.'), $participant['firstname'] . ' ' . $participant['lastname']);
+                    if ($declines) {
+                        $new = array_values(array_filter($module->participants()->winners((int)$draw->id), fn($w) => (int)$w['place'] === (int)$participant['place']))[0] ?? null;
+                        $message .= ' ' . ($new
+                            ? sprintf($this->_('New winner of place %d: %s'), $new['place'], $new['firstname'] . ' ' . $new['lastname'])
+                            : $this->_('There is nobody left to draw: the place stays empty.'));
+                    }
+                    $this->message($message);
                     break;
                 case 'delete':
                     if (!$input->post('fpd_confirm_delete')) {
@@ -809,7 +830,9 @@ class ProcessFrontendPrizeDraw extends Process
     protected function renderWinnerActions(array $winner): string
     {
         $out = '';
-        if (!empty($winner['shipped_at'])) {
+        if (!$this->prizeDraw()->tracksShipping()) {
+            // marking the prizes as sent is switched off in the module configuration
+        } elseif (!empty($winner['shipped_at'])) {
             $out .= $this->badge(sprintf($this->_('sent on %s'), date('d.m.Y', strtotime((string)$winner['shipped_at']))), 'green', 'truck')
                 . $this->renderActionButton('notshipped', $this->_('Not sent'), 'undo', 'slate', ['participant' => $winner['id']], '', false, true, true);
         } elseif (!empty($winner['claimed_at'])) {
@@ -882,6 +905,7 @@ class ProcessFrontendPrizeDraw extends Process
             // enough participants for all prizes? Only while there is still time to promote the draw
             . (in_array($this->getStatusKey($draw), ['scheduled', 'running'], true)
                 ? $this->renderParticipantCheck((int)$stats['eligible'], $places, (int)$stats['total'] - (int)$stats['confirmed'], trim((string)$draw->getUnformatted('fpd_question')) !== '')
+                    . $this->renderCacheWarning($draw)
                 : '')
             . '<div class="FpdMeta FpdMeta--below">'
             . $meta($module->isAutomatic($draw) ? 'magic' : 'hand-pointer-o', 'green', $this->_('Mode'),
@@ -1036,10 +1060,11 @@ class ProcessFrontendPrizeDraw extends Process
 
         // ---- all participants
         $participants = $repository->listByDraw((int)$draw->id);
+        $duplicates = $participants ? array_flip($repository->possibleDuplicates((int)$draw->id)) : [];
         if ($participants) {
             $table = $this->wire('modules')->get('MarkupAdminDataTable');
             $table->setEncodeEntities(false);
-            $table->headerRow([$this->_('Name'), $this->_('Email'), $this->_('Registered'), $this->_('Status'), $this->_('Answer'), $this->_('Place')]);
+            $table->headerRow([$this->_('Name'), $this->_('Email'), $this->_('Registered'), $this->_('Status'), $this->_('Answer'), $this->_('Place'), '']);
             foreach ($participants as $p) {
                 if ((int)$p['excluded']) {
                     $status = $this->badge($this->_('Excluded'), 'red', 'ban');
@@ -1056,15 +1081,24 @@ class ProcessFrontendPrizeDraw extends Process
                     $answer = $this->badge($p['answer'], (int)$p['answer_correct'] ? 'green' : 'red', (int)$p['answer_correct'] ? 'check' : 'times');
                 }
                 $table->row([
-                    $sanitizer->entities($p['firstname'] . ' ' . $p['lastname']),
+                    $sanitizer->entities($p['firstname'] . ' ' . $p['lastname'])
+                        . (isset($duplicates[(int)$p['id']]) ? ' ' . $this->badge($this->_('Possible double entry'), 'amber', 'clone') : ''),
                     $sanitizer->entities($p['email']),
                     $sanitizer->entities(date('d.m.Y H:i', strtotime((string)$p['created']))),
                     $status,
                     $answer,
                     $p['place'] ? '<span class="FpdPlace Fpd--orange">' . (int)$p['place'] . '</span>' : '',
+                    $this->renderRemoveParticipantButton($p),
                 ]);
             }
-            $out .= $this->card($this->_('All participants'), 'users', 'slate', $table->render(), $this->badge((string)count($participants), 'slate', 'users'), anchor: 'participants');
+            $file = 'assets/admin/confirm.js';
+            $config = $this->wire('config');
+            $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
+            $intro = $this->note($sanitizer->entities($this->_('Remove a single participant, e.g. if somebody no longer wants to take part. Every email to the participants contains a link to withdraw the participation, which deletes the data at once. But many people ask by phone or email instead, or cannot find the email any more; under the GDPR you have to carry out such a deletion request anyway. Removing a winner whose prize has not been sent yet draws the place again at once; the new winner gets the winner email if the winner emails have already been sent. The log records the removal without the email address.')), 'slate', 'info-circle');
+            if ($duplicates) {
+                $intro .= $this->note($sanitizer->entities(sprintf($this->_('%d entries could be the same person with different email addresses: same first and last name (and the same date of birth, if it is asked). This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), count($duplicates))), 'amber', 'clone');
+            }
+            $out .= $this->card($this->_('All participants'), 'users', 'slate', $intro . $table->render(), $this->badge((string)count($participants), 'slate', 'users'), anchor: 'participants');
         }
 
         // ---- test emails
@@ -1098,12 +1132,63 @@ class ProcessFrontendPrizeDraw extends Process
             $text = sprintf($this->_('The personal data is deleted automatically on %s.'), date('d.m.Y', $autoDelete));
             if (time() >= $autoDelete && ($waits = $module->autoDeleteBlockers($draw))) {
                 $text .= ' ' . $this->_('It waits:') . ' ' . implode(' ', $waits);
+                if (!$module->autoDeleteBlockers($draw, false) && ($forced = $module->getForcedDeleteTime($draw))) {
+                    $text .= ' ' . sprintf($this->_('If the prizes are not marked as sent, the data is deleted anyway on %s.'), date('d.m.Y', $forced));
+                }
             }
             $body .= $this->note($this->wire('sanitizer')->entities($text), 'amber', 'clock-o');
         }
         $out .= $this->card($this->_('Delete personal data'), 'shield', 'red', $body, '', 'FpdCard--danger', 'gdpr');
 
         return $out;
+    }
+
+    /**
+     * Warning while the form is shown (scheduled, running): a page that shows the draw is cached, so the form does not
+     * work for guests. After the end a cache is fine (the page only shows the winners).
+     * @param Page $draw
+     * @return string
+     */
+    public function renderCacheWarning(Page $draw): string
+    {
+        $cached = $this->prizeDraw()->getCachedShowingPages($draw);
+        if (!$cached) {
+            return '';
+        }
+        $sanitizer = $this->wire('sanitizer');
+        $items = '';
+        foreach ($cached as $entry) {
+            $page = $entry['page'];
+            $names = array_map(fn($cache) => $cache === 'procache' ? 'ProCache' : $this->_('template cache'), $entry['caches']);
+            $items .= '<li><a href="' . $page->editUrl() . '">' . $sanitizer->entities((string)$page->get('title|name')) . '</a> ('
+                . $sanitizer->entities($page->url) . '): ' . $sanitizer->entities(implode(', ', $names))
+                . ' – ' . $sanitizer->entities(sprintf($this->_('template "%s"'), $page->template->name)) . '</li>';
+        }
+        $text = $sanitizer->entities($this->_('A page that shows this prize draw is cached. The participation form does not work on cached pages: FrontendForms keeps its protection against spam (CSRF token, CAPTCHA, minimum time) in the session of the visitor, so a cached form is rejected for every guest. You do not notice it while you are logged in, because ProcessWire does not cache pages for logged-in users.'))
+            . '<ul>' . $items . '</ul>'
+            . $sanitizer->entities($this->_('Switch the cache off for these templates: Setup > Templates > (template) > Cache, and in the settings of ProCache. After the end of participation the cache is fine again, because the page then only shows the winners.'));
+        return $this->note($text, 'amber', 'exclamation-triangle');
+    }
+
+    /**
+     * Button to remove one participant (with a confirmation in the browser)
+     * @param array $participant
+     * @return string
+     */
+    protected function renderRemoveParticipantButton(array $participant): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $name = trim($participant['firstname'] . ' ' . $participant['lastname']);
+        $question = (int)$participant['is_winner'] && $this->prizeDraw()->declines($participant)
+            ? sprintf($this->_('Remove %s from the prize draw and delete the data? %s is a winner: the place is drawn again at once. This cannot be undone.'), $name, $name)
+            : sprintf($this->_('Remove %s from the prize draw and delete the data? This cannot be undone.'), $name);
+        return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '#' . self::ANCHOR_PREFIX . 'participants"'
+            . ' data-fpd-confirm="' . $sanitizer->entities($question) . '">'
+            . $this->wire('session')->CSRF->renderInput()
+            . '<input type="hidden" name="participant" value="' . (int)$participant['id'] . '">'
+            . '<button type="submit" name="fpd_action" value="removeparticipant" class="FpdBtn Fpd--red FpdBtn--outline FpdBtn--small"'
+            . ' title="' . $sanitizer->entities($this->_('Remove participant')) . '">'
+            . '<i class="fa fa-user-times" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Remove')) . '</button></form>';
     }
 
     /**
@@ -1139,7 +1224,7 @@ class ProcessFrontendPrizeDraw extends Process
         $f->collapsed = Inputfield::collapsedNo;
         $f->label = $this->_('Reason for the cancellation');
         $f->description = $this->_('Sent to all confirmed participants and shown on the page of the prize draw instead of the form.');
-        $f->notes = $this->_('Placeholders: {firstname}, {lastname}');
+        $f->notes = $this->_('Placeholders: {gender}, {firstname}, {lastname}');
         $f->required = true;
         $f->icon = 'comment-o';
         $form->add($f);

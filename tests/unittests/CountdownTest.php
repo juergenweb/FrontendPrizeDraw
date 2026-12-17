@@ -46,6 +46,24 @@ final class CountdownTest extends TestCase
         $this->assertSame('', (new FrontendPrizeDraw())->___renderCountdown(new Page(['id' => 1, 'fpd_end' => 0])));
     }
 
+    /** Before the start: a countdown to the start, the page is reloaded once at the start so the form appears */
+    public function testCountdownToTheStart(): void
+    {
+        $start = strtotime('2026-12-24 10:00:00');
+        $html = (new FrontendPrizeDraw())->___renderStartCountdown(new Page(['id' => 12, 'fpd_start' => $start]));
+        $this->assertStringContainsString('class="fpd-countdown fpd-countdown--start" data-end="' . date('c', $start) . '"', $html);
+        $this->assertStringContainsString('data-reload="1"', $html);
+        $this->assertStringNotContainsString('data-form=', $html, 'there is no form to hide');
+        $this->assertStringContainsString('data-label="Participation starts in"', $html);
+        $this->assertStringContainsString('Participation starts on</span> <span class="fpd-countdown-time">24.12.2026 10:00', $html, 'without JavaScript: the date');
+        $this->assertStringContainsString('data-ended="Participation has started. Please reload the page."', $html);
+        $this->assertSame('', (new FrontendPrizeDraw())->___renderStartCountdown(new Page(['id' => 1, 'fpd_start' => 0])));
+
+        $js = FrontendPrizeDraw::countdownScript();
+        $this->assertStringContainsString("box.getAttribute('data-reload') && box.getAttribute('data-counting')", $js, 'reload only if it was counting (no endless reloads)');
+        $this->assertStringContainsString('window.location.reload()', $js);
+    }
+
     public function testTheScriptHidesTheFormAtTheEnd(): void
     {
         $js = FrontendPrizeDraw::countdownScript();

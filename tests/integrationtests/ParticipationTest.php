@@ -55,9 +55,13 @@ final class ParticipationTest extends TestCase
         $html = $this->module()->render($draw);
         $this->assertStringStartsWith('<div class="fpd-prizedraw fpd-prizedraw--running" id="' . $this->module()->getWrapperId($draw) . '">', $html, 'wrapper');
         $prefix = 'fpd-' . $draw->id . '-';
-        foreach (['firstname', 'lastname', 'email', 'terms', 'privacy'] as $name) {
+        foreach (['gender', 'firstname', 'lastname', 'email', 'terms', 'privacy'] as $name) {
             $this->assertStringContainsString('name="' . $prefix . $name . '"', $html, $name);
         }
+        // the predefined fields of FrontendForms: salutation as a select before the name, email as type email
+        $this->assertMatchesRegularExpression('/<select[^>]+name="' . $prefix . 'gender"/', $html, 'salutation is a select');
+        $this->assertLessThan(strpos($html, 'name="' . $prefix . 'firstname"'), strpos($html, 'name="' . $prefix . 'gender"'), 'salutation first');
+        $this->assertMatchesRegularExpression('/<input[^>]+type="email"[^>]+name="' . $prefix . 'email"|<input[^>]+name="' . $prefix . 'email"[^>]+type="email"/', $html, 'email input');
         $this->assertStringNotContainsString($prefix . 'birthdate', $html, 'no minimum age, no date of birth');
         $this->assertStringNotContainsString($prefix . 'answer', $html, 'no question');
         $this->assertStringNotContainsString('name="' . $prefix . 'publish"', $html, 'the publication of the winners is part of the terms of participation');
@@ -406,7 +410,7 @@ final class ParticipationTest extends TestCase
         $draw = $this->createDraw(['fpd_question' => 'Capital of Austria?', 'fpd_answer_options' => "Graz\n*Wien"]);
 
         $ok = $this->module()->registerParticipant($draw, [
-            'firstname' => 'Max', 'lastname' => 'Muster', 'email' => 'Max@Example.com', 'birthdate' => '', 'answer' => '1',
+            'gender' => 'Herr', 'firstname' => 'Max', 'lastname' => 'Muster', 'email' => 'Max@Example.com', 'birthdate' => '', 'answer' => '1',
         ]);
 
         $this->assertTrue($ok);
@@ -414,6 +418,7 @@ final class ParticipationTest extends TestCase
         $this->assertNotFalse($row);
         $this->assertSame(ParticipantRepository::STATUS_PENDING, (int)$row['status']);
         $this->assertSame('Wien', $row['answer'], 'the text of the option is stored');
+        $this->assertSame('Herr', $row['gender'], 'the salutation is stored');
         $this->assertSame(1, (int)$row['answer_correct']);
 
         $this->assertCount(1, $this->mails);
@@ -537,6 +542,19 @@ final class ParticipationTest extends TestCase
         $this->assertStringNotContainsString('a@example.com', implode("\n", $logs), 'the error message with the email address is not logged');
     }
 
+    /** A variant of a registered address (sub-address, Gmail dots) is the same mailbox: no second entry */
+    public function testAVariantOfTheSameEmailCannotRegister(): void
+    {
+        $draw = $this->createDraw();
+        $this->assertTrue($this->module()->registerParticipant($draw, ['firstname' => 'A', 'lastname' => 'B', 'email' => 'fpd.alias@gmail.com']));
+        foreach (['fpd.alias+2@gmail.com', 'fpdalias@googlemail.com'] as $variant) {
+            $this->assertFalse($this->module()->registerParticipant($draw, ['firstname' => 'A', 'lastname' => 'B', 'email' => $variant]), $variant);
+        }
+        $this->assertCount(1, $this->mails, 'no second email');
+        $this->assertSame(1, $this->module()->participants()->countByDraw($draw->id));
+        $this->assertTrue($this->module()->registerParticipant($this->createDraw(), ['firstname' => 'A', 'lastname' => 'B', 'email' => 'fpd.alias+2@gmail.com']), 'another draw');
+    }
+
     /** Registration and confirmation are written to the log, with ids only (no name, no email address) */
     public function testRegistrationAndConfirmationAreLogged(): void
     {
@@ -598,6 +616,57 @@ final class ParticipationTest extends TestCase
         $get->offsetSet(\ProcessWire\FrontendPrizeDraw::CONFIRM_PARAM, str_repeat('ab', 32));
         $html = $this->module()->render($draw);
         $this->assertStringContainsString('<form', $html, 'invalid link: message and the form');
+    }
+
+    /** A confirmation after the draw is too late: no "good luck"; the unconfirmed registrations are anonymized at the draw */
+    public function testConfirmationAfterTheDrawIsTooLate(): void
+    {
+        $draw = $this->createDraw();
+        $this->module()->registerParticipant($draw, ['gender' => 'Frau', 'firstname' => 'Lea', 'lastname' => 'Late', 'email' => 'lea-late@example.com']);
+        preg_match('/fpd_confirm=([0-9a-f]{64})/', $this->mails[0]->body, $match);
+        $pending = $this->row($draw->id, 'lea-late@example.com');
+        foreach (['a', 'b'] as $name) {
+            $this->addParticipant($draw->id, "fpd-early-$name@example.com");
+        }
+        $draw->of(false);
+        $draw->set('fpd_start', time() - 7200);
+        $draw->set('fpd_end', time() - 60);
+        $this->api('pages')->save($draw, ['quiet' => true]);
+        $this->module()->drawWinners($draw);
+
+        $this->assertFalse($this->row($draw->id, 'lea-late@example.com'), 'the personal data is removed at the draw');
+        $anonymized = $this->module()->participants()->get($draw->id, (int)$pending['id']);
+        $this->assertSame('anonymized-' . $pending['id'] . '@invalid', $anonymized['email']);
+        $this->assertSame('', $anonymized['firstname']);
+        $this->assertNull($anonymized['gender']);
+        $this->assertNotEmpty($anonymized['anonymized_at']);
+        $this->assertSame(3, $this->module()->getStatistics($this->api('pages')->getFresh($draw->id))['total'], 'still counted in the anonymous statistics');
+        $this->assertCount(2, $this->module()->participants()->listByDraw($draw->id), 'not in the list of participants');
+
+        $get = $this->api('input')->get;
+        $get->offsetSet(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, (string)$draw->id);
+        $get->offsetSet(\ProcessWire\FrontendPrizeDraw::CONFIRM_PARAM, $match[1]);
+        $html = html_entity_decode($this->module()->render($this->api('pages')->getFresh($draw->id)), ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($this->t('Sorry, your confirmation came too late: the winners have already been drawn.'), $html);
+        $this->assertStringNotContainsString(sprintf($this->t('Thank you, %s! Your participation is confirmed. Good luck!'), 'Lea'), $html);
+        $this->assertSame(ParticipantRepository::STATUS_PENDING, (int)$this->module()->participants()->get($draw->id, (int)$pending['id'])['status'], 'not confirmed');
+    }
+
+    /** The salutation: placeholder {gender} in the emails; the field can be switched off in the module configuration */
+    public function testSalutationPlaceholderAndOption(): void
+    {
+        $draw = $this->createDraw();
+        $this->withConfig(['mailOptinBody' => "Hallo {gender} {lastname},\n\n{confirmlink}"], function () use ($draw) {
+            $this->assertTrue($this->module()->registerParticipant($draw, ['gender' => 'Frau', 'firstname' => 'Eva', 'lastname' => 'Anrede', 'email' => 'eva-anrede@example.com']));
+            $this->assertStringContainsString('Hallo Frau Anrede', $this->mails[0]->body);
+        });
+        $prefix = 'fpd-' . $draw->id . '-';
+        $this->assertStringContainsString('name="' . $prefix . 'gender"', $this->module()->render($draw), 'on by default');
+        $this->withConfig(['askGender' => ''], function () use ($draw, $prefix) {
+            $html = $this->module()->render($draw);
+            $this->assertStringNotContainsString('name="' . $prefix . 'gender"', $html, 'off: no field');
+            $this->assertStringContainsString('name="' . $prefix . 'firstname"', $html);
+        });
     }
 
     /** Quotes in the default texts are encoded exactly once (translations of ProcessWire come entity encoded) */

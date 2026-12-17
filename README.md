@@ -2,7 +2,7 @@
 
 Prize draw module for ProcessWire, based on FrontendForms.
 
-Status: version 1.0.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.1.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -76,7 +76,7 @@ $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_descript
 `render()` shows
 
 - before the start / after the end: a message instead of the form,
-- while running: the form (first name, last name, email, date of birth if a minimum age is set, prize question if set,
+- while running: the form (salutation, first name, last name, email, date of birth if a minimum age is set, prize question if set,
   terms of participation (the page of the draw, otherwise the generated terms), privacy policy),
   the CAPTCHA of FrontendForms stands before the two consent checkboxes; these get less space between them through the
   framework class of their wrapper (UIkit `uk-margin-small`, Bootstrap `mb-1`, Bulma `mb-2`; none/Pico unchanged)
@@ -84,7 +84,20 @@ $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_descript
 - after submitting: a message; the participant gets an email with a confirmation link (double opt-in),
 - after clicking the link (`?fpd_draw=1234&fpd_confirm=...` on the same page): the confirmation.
 
-Only confirmed participants with a correct answer (or without question) take part in the draw.
+Only confirmed participants with a correct answer (or without question) take part in the draw. A confirmation after
+the end of participation still counts until the winners are drawn; after the draw the link only says that it came too
+late. At the draw the personal data of the registrations that were never confirmed is removed (GDPR); the rows stay
+without personal data for the anonymous statistics.
+
+The salutation (select "Gender" of FrontendForms) is asked by default and available as placeholder `{gender}` in all
+emails to the participants. Module configuration **Salutation**: switch it off, then nothing is stored.
+
+One entry per mailbox: variants of an address that already takes part are rejected as well, i.e. a sub-address after
+`+` (`max+2@example.com` = `max@example.com`) and, at Gmail, dots and `googlemail.com`
+(`m.a.x@googlemail.com` = `max@gmail.com`).
+
+The list of participants on the management page marks **possible double entries**: the same first and last name (and
+date of birth, if asked) with different email addresses. Only a hint, the managers decide and remove entries themselves.
 
 ### Wrapper and CSS classes
 
@@ -105,6 +118,8 @@ Prize question: one answer option per line, the correct one marked with `*` at t
 ### Countdown
 
 While the draw runs, `render()` shows a countdown above the form ("Participation ends in 3 days 04:12:09").
+Before the start it shows a countdown to the start instead of the form ("Participation starts in 2 days 10:00:00");
+at the start the browser reloads the page once and the form appears.
 It also works on cached pages (template cache, ProCache): the page only contains the fixed end time with time zone,
 the browser counts down and hides the form at the end. Entries are always checked on the server, so nobody can take
 part after the end, even with a wrong clock. Own markup: hook `FrontendPrizeDraw::renderCountdown`.
@@ -112,6 +127,12 @@ part after the end, even with a wrong clock. Own markup: hook `FrontendPrizeDraw
 After the draw, a replacement draw and the deletion of the personal data, the module saves the pages that show the draw
 (field `fpd_select_draw`) quietly, which clears their template cache and ProCache, so the list of winners appears at once.
 Hook `FrontendPrizeDraw::clearPageCaches` for pages that show a draw in another way.
+
+Do not cache a page while it shows the participation form: FrontendForms keeps the CSRF token, the CAPTCHA and the
+minimum time in the session, so a cached form is rejected for every guest (logged-in users never get a cached page,
+so you do not notice it yourself). While a draw is scheduled or running, its management page shows a warning if a page
+that shows it uses the template cache or ProCache (`$module->getCachedShowingPages($draw)`, hookable). After the end
+the cache is fine: the page then only shows the winners.
 
 ### Winners on the page
 
@@ -145,8 +166,9 @@ Setup > Prize draws > click on the title of a prize draw:
 - **Draw winners** (after the end of participation, only once): one winner per place, drawn with `random_int()`
   (cryptographically secure) among the confirmed participants with a correct answer. Place 1 is drawn first.
 - **Draw a replacement** for a single place (e.g. the winner does not answer): the winner is excluded and a new winner
-  is drawn for the same place.
-- **Notify winners by email**: only winners that were not notified yet. Placeholders: `{firstname}`, `{lastname}`,
+  is drawn for the same place. If the winner emails have already been sent, the new winner gets the winner email at
+  once (`$module->replaceWinner()`, hookable); before that, the email goes out with the others.
+- **Notify winners by email**: only winners that were not notified yet. Placeholders: `{gender}`, `{firstname}`, `{lastname}`,
   `{title}`, `{place}`, `{prize}`, `{image}`. `{image}` is the image of the prize, only in the HTML version (max. 560px wide,
   loaded from the web site, so the site must be publicly reachable for the recipient).
 - **Inform the other participants** (checkbox per draw): when the winners are informed, all confirmed participants
@@ -155,6 +177,9 @@ Setup > Prize draws > click on the title of a prize draw:
   winners (the first published page with the draw in the field "Prize draw"; without such a page the sentence is left out). These emails always go through the mail queue, after the winner emails, one try each.
   A participant who is drawn as a replacement before the email was sent does not get it.
 - **Download winners (CSV)**: UTF-8 with BOM and semicolons for Excel.
+- **Remove** a single participant in the list of participants (e.g. somebody asks by phone or email to be deleted
+  instead of using the withdraw link of the emails): after a confirmation in the browser the data is deleted at once,
+  like with the withdraw link; a winner whose prize has not been sent yet is replaced by a new winner.
 - **Delete personal data** (GDPR, only after the end of the draw): deletes all participants; the anonymous statistics (drawn at, number of participants,
   deleted at) are kept on the prize draw page.
 
@@ -191,6 +216,10 @@ After sending it
 - the prize draw managers get an email with the postal address and the phone number,
 - the management page shows the address in the list of winners; **Prize sent** marks the prize as sent,
 - the CSV export contains the address, the phone number and the dates.
+
+The button **Prize sent** is optional: module configuration **Mark prizes as sent** (off by default). Switched off,
+there is no button, no "Prize sent" column in the CSV export and no hint in the manager email, and the automatic
+deletion does not wait for the shipping.
 
 Field **Days to confirm the prize** of a draw: empty = 14 days, 0 = no confirmation (no link in the winner email).
 Not confirmed: a reminder 7 days after the winner email and a last one 2 days before the deadline. After the deadline
@@ -282,7 +311,7 @@ On the management page of a prize draw, **Cancel prize draw** stops a draw befor
 sponsor withdrew). A reason has to be entered in the editor first; the button is enabled only then, and the browser asks
 once more before the draw is cancelled. Then:
 
-- all confirmed participants get an email with the reason (placeholders `{firstname}`, `{lastname}`), at once up to the
+- all confirmed participants get an email with the reason (placeholders `{gender}`, `{firstname}`, `{lastname}`), at once up to the
   threshold of the winner emails, above it in the batches of the cron job; unconfirmed registrations get nothing,
 - the page shows "This prize draw has been cancelled." with the reason instead of the form,
 - nothing is drawn or sent any more (no automatic draw, statistics emails or reminders),
@@ -380,8 +409,11 @@ statistics stay. They contain no names, email addresses or free text answers. In
 Module configuration > **Delete personal data automatically**: number of days after the end of participation (default
 30, 0 = off). The cron job (or LazyCron) then deletes all participants of the draw, like the button does, and keeps the
 anonymous statistics. The deletion waits while the winners have not been drawn yet, winner emails are still queued,
-a winner has not confirmed the prize yet or a confirmed prize has not been marked as sent (the postal address is still
-needed). Existing installations keep their saved value.
+a winner has not confirmed the prize yet or a confirmed prize has not been marked as sent (only with **Mark prizes as
+sent**: the postal address is still needed). Existing installations keep their saved value.
+If only the shipping is missing, the prize draw managers get a reminder every 7 days; after **Delete anyway after**
+(default 30 days, counted from the planned deletion or the last confirmation of a prize, whichever is later) the data
+is deleted anyway and the managers are informed. 0 = wait until all prizes are marked as sent.
 The page of the draw shows the date of the deletion. In code: `$module->runAutomaticDeletions()` (hookable).
 
 ## Configuration

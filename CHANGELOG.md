@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0 (2026-12-17)
+
+### Added
+- Salutation: the participation form asks for it with the `Gender` field of FrontendForms, and every email to the
+  participants has the placeholder `{gender}`. It is on by default and can be switched off in the module configuration.
+- Countdown to the start: before the participation begins, the page shows a countdown instead of the form and reloads
+  once at the start.
+- Remove a single participant in the list of participants, e.g. after a deletion request by phone or email. A winner
+  whose prize has not been sent yet is replaced at once.
+- Possible double entries (same first and last name, different email addresses) are marked in the list of participants.
+- Warning on the management page if a page that shows the form is cached (template cache or ProCache), because cached
+  forms are rejected for guests.
+- "Delete anyway after" (default 30 days): if a prize is never marked as sent, the managers get a reminder every 7 days
+  and the data is deleted anyway after this time.
+
+### Changed
+- "Mark prizes as sent" is now optional and off by default. Without it there is no button, no CSV column and no hint in
+  the manager email, and the automatic deletion does not wait for the shipping.
+- One entry per mailbox: variants of a registered address are rejected too (sub-address after `+`, Gmail dots and
+  `googlemail.com`).
+- The forms use the predefined fields of FrontendForms with their validators: `Name`, `Surname`, `Email` and `Privacy`,
+  and `Phone` in the prize form.
+- "Draw a replacement" sends the winner email to the new winner at once if the winner emails have already been sent.
+- At the draw, the personal data of registrations that were never confirmed is removed. The rows stay without personal
+  data for the anonymous statistics, and a confirmation link clicked after the draw says that it came too late.
+
 ## 1.0.0 (2026-12-15)
 
 First complete version: from the participation to the shipping of the prizes.
