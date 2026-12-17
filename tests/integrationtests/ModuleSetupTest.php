@@ -83,13 +83,13 @@ final class ModuleSetupTest extends TestCase
         $this->assertNotNull($template, 'the repeater has its template');
         $names = [];
         foreach ($template->fieldgroup as $subfield) $names[] = $subfield->name;
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description'], $names);
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description', 'fpd_prize_noshipping'], $names);
     }
 
     public function testParticipantsTable(): void
     {
         $columns = $this->api('database')->query('SHOW COLUMNS FROM `' . ParticipantRepository::TABLE . '`')->fetchAll(\PDO::FETCH_COLUMN);
-        foreach (['id', 'draw_id', 'email', 'email_key', 'firstname', 'lastname', 'gender', 'birthdate', 'anonymized_at', 'answer', 'answer_correct', 'status', 'token', 'is_winner', 'place', 'excluded', 'drawn_at', 'notified_at', 'created', 'confirmed_at'] as $column) {
+        foreach (['id', 'draw_id', 'email', 'email_key', 'firstname', 'lastname', 'gender', 'birthdate', 'anonymized_at', 'message_queued_at', 'answer', 'answer_correct', 'status', 'token', 'is_winner', 'place', 'excluded', 'drawn_at', 'notified_at', 'created', 'confirmed_at'] as $column) {
             $this->assertContains($column, $columns);
         }
     }

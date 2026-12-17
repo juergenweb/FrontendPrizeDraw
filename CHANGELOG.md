@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 (2026-12-17)
+
+### Added
+- Prizes without shipping (e.g. a course, a voucher code or a download): checkbox "No shipping" at the prize. The
+  winner confirms the prize with a phone number for questions only, no postal address is asked or stored.
+- Own texts for these prizes in the winner email, the reminders, the confirmation email, the email to the managers and
+  the terms of participation; the texts for the winners can be changed in the module configuration.
+- Draft: a prize draw with an unpublished page is not shown to visitors, sends no emails and is not drawn; prize draw
+  managers see a preview. Once somebody has taken part, it cannot be set back to a draft (cancel it instead).
+- Message to the participants: card on the management page with subject and text per language, recipients (confirmed,
+  all or winners), test email and a question before sending. Sent in the language of each participant through the mail
+  queue in batches, with the link to withdraw; the messages sent so far are listed.
+
+### Changed
+- Prize images in the list of prizes on the page: a smaller copy (max. 800 px wide) with width and height, so the page
+  does not jump while loading.
+- CSV export: phone numbers and postal codes (e.g. `+43 664 …`, `01067`) stay as they are in Excel, without an
+  apostrophe, without a calculation and with the leading 0.
+
 ## 1.1.0 (2026-12-17)
 
 ### Added

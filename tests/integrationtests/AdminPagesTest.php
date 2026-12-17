@@ -134,6 +134,20 @@ final class AdminPagesTest extends TestCase
         $this->assertStringContainsString(sprintf($this->tAdmin('%d entries could be the same person with different email addresses: same first and last name (and the same date of birth, if it is asked). This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), 2), $html);
     }
 
+    /** A draft: note on the management page and a badge in the list of draws */
+    public function testDraftOnTheManagementPage(): void
+    {
+        $draw = $this->createDraw();
+        $draw->of(false);
+        $draw->addStatus(\ProcessWire\Page::statusUnpublished);
+        $this->api('pages')->save($draw, ['quiet' => true]);
+        $draw = $this->api('pages')->getFresh($draw->id);
+        $this->api('input')->get->id = $draw->id;
+        $html = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($this->tAdmin('This prize draw is a draft: visitors do not see it, no emails are sent and nothing is drawn. Logged in prize draw managers see a preview on the page; entries are not saved there. Publish the page in the page editor to start the prize draw. As soon as somebody has taken part, it cannot be set back to a draft.'), $html);
+        $this->assertStringContainsString($this->tAdmin('Draft'), html_entity_decode($this->process()->execute(), ENT_QUOTES, 'UTF-8'), 'badge in the list');
+    }
+
     /** A cached page that shows a running draw: warning on the management page, none after the end */
     public function testWarningAboutACachedPageWithTheForm(): void
     {

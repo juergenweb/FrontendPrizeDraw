@@ -61,6 +61,7 @@ final class ParticipantRepositoryTest extends TestCase
             shipped_at TEXT NULL,
             forfeited_at TEXT NULL,
             anonymized_at TEXT NULL,
+            message_queued_at TEXT NULL,
             created TEXT NULL,
             confirmed_at TEXT NULL,
             UNIQUE (draw_id, email)
@@ -465,6 +466,59 @@ final class ParticipantRepositoryTest extends TestCase
         $this->repository->queueConsolations(10);
         $this->repository->markConsolation($id, false);
         $this->assertSame(['sent' => 0, 'queued' => 0], $this->repository->consolationStats(10));
+    }
+
+    // ------------------------------------------------------------------ messages to the participants
+
+    public function testMessageGroups(): void
+    {
+        $winner = $this->addWinner(10, 'winner@example.com', 1);
+        $this->add(10, 'confirmed@example.com');
+        $this->add(10, 'pending@example.com', ParticipantRepository::STATUS_PENDING);
+        $this->add(20, 'other@example.com');
+
+        $this->assertSame(2, $this->repository->countMessageRecipients(10, 'confirmed'));
+        $this->assertSame(3, $this->repository->countMessageRecipients(10, 'all'));
+        $this->assertSame(1, $this->repository->countMessageRecipients(10, 'winners'));
+        $this->assertSame(2, $this->repository->countMessageRecipients(10, 'unknown'), 'an unknown group means the confirmed participants');
+
+        $this->repository->anonymizePending(10);
+        $this->assertSame(2, $this->repository->countMessageRecipients(10, 'all'), 'anonymized participants get no message');
+        $this->assertNotNull($winner);
+    }
+
+    public function testQueueAndSendAMessage(): void
+    {
+        $this->add(10, 'a@example.com');
+        $this->add(10, 'b@example.com');
+        $this->add(10, 'pending@example.com', ParticipantRepository::STATUS_PENDING);
+        $this->add(20, 'other@example.com');
+
+        $this->assertSame(2, $this->repository->queueMessage(10, 'confirmed', 1000));
+        $this->assertSame(0, $this->repository->queueMessage(10, 'confirmed', 2000), 'already in the queue');
+        $this->assertSame(1, $this->repository->queueMessage(20, 'all', 3000));
+        $this->assertSame(2, $this->repository->countQueuedMessages(10));
+        $this->assertSame(3, $this->repository->countQueuedMessages());
+        $this->assertSame(3, $this->repository->countQueued(), 'in the same queue as the winner emails');
+
+        $batch = $this->repository->queuedMessageBatch(2);
+        $this->assertSame(['a@example.com', 'b@example.com'], array_column($batch, 'email'), 'oldest first, limited');
+        $this->assertSame([], $this->repository->queuedMessageBatch(0));
+
+        foreach ($batch as $row) {
+            $this->repository->markMessage((int)$row['id']);
+        }
+        $this->assertSame(0, $this->repository->countQueuedMessages(10));
+        $this->assertSame(['other@example.com'], array_column($this->repository->queuedMessageBatch(10), 'email'));
+        $this->assertSame(2, $this->repository->queueMessage(10, 'confirmed'), 'a later message can be sent again');
+    }
+
+    public function testAnonymizingRemovesTheQueuedMessage(): void
+    {
+        $this->add(10, 'pending@example.com', ParticipantRepository::STATUS_PENDING);
+        $this->repository->queueMessage(10, 'all');
+        $this->repository->anonymizePending(10);
+        $this->assertSame(0, $this->repository->countQueuedMessages(10));
     }
 
     /** Reminder to confirm: once, 24 hours after the registration, only for the given draws */

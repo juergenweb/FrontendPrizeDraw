@@ -54,7 +54,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.1.0',
+            'version' => '1.2.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             'permission' => self::PERMISSION,
@@ -649,6 +649,11 @@ class ProcessFrontendPrizeDraw extends Process
                     . $this->badge($this->_('Automatic draw'), 'green', 'magic', $this->_('The winners are drawn and informed automatically after the end of participation.'))
                     . '</span>';
             }
+            if ($module->isDraft($draw)) {
+                $title = '<span class="FpdStack">' . $title
+                    . $this->badge($this->_('Draft'), 'slate', 'pencil-square-o', $this->_('Not visible for visitors. Publish the page to start the prize draw.'))
+                    . '</span>';
+            }
             $period = $this->renderPeriod($draw);
             if ($draw->getUnformatted('fpd_deleted_at')) {
                 // the participants are deleted: only the anonymous statistics of the draw are left
@@ -709,6 +714,7 @@ class ProcessFrontendPrizeDraw extends Process
         }
         $session = $this->wire('session');
         $module = $this->prizeDraw();
+        $anchor = '';
         try {
             $session->CSRF->validate();
             switch ($action) {
@@ -758,6 +764,21 @@ class ProcessFrontendPrizeDraw extends Process
                     $count = $module->processMailQueue(null, true);
                     $this->message(sprintf($this->_n('%d winner email has been sent.', '%d winner emails have been sent.', $count), $count));
                     break;
+                case 'messagetest':
+                    $message = $this->readMessageInput();
+                    $module->saveMessageDraft($draw, $message);
+                    $this->message(sprintf($this->_('The test email has been sent to %s.'), $module->sendTestMessage($draw, $message)));
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'message';
+                    break;
+                case 'message':
+                    $message = $this->readMessageInput();
+                    $module->saveMessageDraft($draw, $message); // kept if it cannot be sent
+                    $result = $module->sendMessage($draw, $message);
+                    $this->message($result['sent'] < $result['recipients']
+                        ? sprintf($this->_('The message goes to %1$d participant(s): %2$d email(s) have been sent, the others follow in batches.'), $result['recipients'], $result['sent'])
+                        : sprintf($this->_('The message has been sent to %d participant(s).'), $result['recipients']));
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'message';
+                    break;
                 case 'cancel':
                     $count = $module->cancelDraw($draw, (string)$input->post('fpd_cancel_reason'));
                     $this->message(sprintf($this->_('The prize draw has been cancelled. %d confirmed participant(s) are informed by email.'), $count));
@@ -789,7 +810,154 @@ class ProcessFrontendPrizeDraw extends Process
         } catch (WireException $e) {
             $this->error($e->getMessage());
         }
-        $session->redirect('./?id=' . $draw->id);
+        $session->redirect('./?id=' . $draw->id . $anchor);
+    }
+
+    /**
+     * The message to the participants from the form: subject and text per language (key 0 = default language)
+     * @return array
+     */
+    protected function readMessageInput(): array
+    {
+        $post = $this->wire('input')->post;
+        $message = ['subject' => [0 => (string)$post->get('fpd_message_subject')], 'body' => [0 => (string)$post->get('fpd_message_body')],
+            'group' => (string)$post->get('fpd_message_group')];
+        foreach ($this->wire('languages') ?: [] as $language) {
+            if (!$language->isDefault()) {
+                $message['subject'][(int)$language->id] = (string)$post->get('fpd_message_subject__' . $language->id);
+                $message['body'][(int)$language->id] = (string)$post->get('fpd_message_body__' . $language->id);
+            }
+        }
+        return $message;
+    }
+
+    /**
+     * Card "Message to the participants": subject and text per language, recipients, test email, send (with a question)
+     * @param Page $draw
+     * @return string
+     */
+    protected function renderMessageCard(Page $draw): string
+    {
+        $module = $this->prizeDraw();
+        $modules = $this->wire('modules');
+        $sanitizer = $this->wire('sanitizer');
+        $config = $this->wire('config');
+        $repository = $module->participants();
+        $file = 'assets/admin/message.js';
+        $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
+
+        $body = '<p class="FpdCard__text">' . $sanitizer->entities($this->_('Sends an email to the participants of this prize draw, e.g. about a technical problem or a changed date. Every participant gets it in the language of the registration.')) . '</p>'
+            . $this->note($sanitizer->entities($this->_('Only for information about this prize draw: the participants gave their email address for the prize draw, not for advertising or newsletters.')), 'amber', 'exclamation-triangle');
+
+        $queued = $repository->countQueuedMessages((int)$draw->id);
+        if ($queued) {
+            $body .= '<p class="FpdBadges">' . $this->badge(sprintf($this->_('%d in the queue'), $queued), 'amber', 'clock-o') . '</p>'
+                . '<div class="FpdActions">' . $this->renderActionButton('sendbatch', $this->_('Send next batch now'), 'paper-plane', 'teal') . '</div>';
+        }
+
+        $draft = $module->getMessageDraft($draw);
+        /** @var InputfieldForm $form */
+        $form = $modules->get('InputfieldForm');
+        $form->attr('id', 'fpd-message-form');
+        $form->attr('method', 'post');
+        $form->attr('action', './?id=' . (int)$draw->id);
+        $languages = $this->wire('languages');
+        $multi = $languages && count($languages) > 1;
+
+        /** @var InputfieldText $subject */
+        $subject = $modules->get('InputfieldText');
+        $subject->attr('name', 'fpd_message_subject');
+        $subject->label = $this->_('Subject');
+        $subject->icon = 'envelope-o';
+        $subject->required = true;
+        $subject->attr('value', (string)($draft['subject'][0] ?? ''));
+
+        $class = (string)($this->wire('fields')->get('fpd_cancel_reason')?->get('inputfieldClass') ?: 'InputfieldCKEditor');
+        $text = $modules->isInstalled($class) ? $modules->get($class) : $modules->get('InputfieldTextarea');
+        $text->attr('name', 'fpd_message_body');
+        $text->label = $this->_('Text');
+        $text->icon = 'align-left';
+        $text->required = true;
+        $text->attr('rows', 8);
+        $text->attr('value', (string)($draft['body'][0] ?? ''));
+        $text->notes = $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}. The link to withdraw the participation is added automatically.')
+            . ($multi ? ' ' . $this->_('An empty language gets the text of the default language.') : '');
+        if ($multi) {
+            foreach ([$subject, $text] as $f) {
+                $f->useLanguages = true;
+                $part = $f === $subject ? 'subject' : 'body';
+                foreach ($languages as $language) {
+                    if (!$language->isDefault()) {
+                        $f->set('value' . $language->id, (string)($draft[$part][(int)$language->id] ?? ''));
+                    }
+                }
+            }
+        }
+        $form->add($subject);
+        $form->add($text);
+
+        /** @var InputfieldRadios $group */
+        $group = $modules->get('InputfieldRadios');
+        $group->attr('name', 'fpd_message_group');
+        $group->label = $this->_('Recipients');
+        $group->icon = 'users';
+        $group->optionColumns = 1;
+        $labels = [
+            'confirmed' => $this->_('All confirmed participants (%d)'),
+            'all' => $this->_('All participants, also the unconfirmed ones (%d)'),
+            'winners' => $this->_('Only the winners (%d)'),
+        ];
+        $counts = [];
+        foreach ($labels as $key => $label) {
+            $counts[$key] = $repository->countMessageRecipients((int)$draw->id, $key);
+            if ($key === 'winners' && !$counts[$key]) {
+                continue; // before the draw
+            }
+            $group->addOption($key, sprintf($label, $counts[$key]), ['data-count' => $counts[$key]]);
+        }
+        $group->attr('value', isset($labels[$draft['group'] ?? '']) ? $draft['group'] : 'confirmed');
+        $form->add($group);
+
+        $blocker = $module->messageBlocker($draw);
+        $recipient = $module->getTestRecipient($draw);
+        $question = $this->_('Do you really want to send this message to {count} participant(s)? This cannot be undone.');
+        /** @var InputfieldMarkup $markup */
+        $markup = $modules->get('InputfieldMarkup');
+        $markup->attr('name', 'fpd_message_actions');
+        $markup->skipLabel = Inputfield::skipLabelHeader;
+        $markup->value = $this->wire('session')->CSRF->renderInput()
+            . '<div class="FpdActions">'
+            . ($recipient !== '' ? '<button type="submit" name="fpd_action" value="messagetest" class="FpdBtn Fpd--indigo FpdBtn--outline">'
+                . '<i class="fa fa-flask" aria-hidden="true"></i> ' . $sanitizer->entities(sprintf($this->_('Send a test email to %s'), $recipient)) . '</button>' : '')
+            . '<button type="submit" name="fpd_action" value="message" class="FpdBtn Fpd--teal" disabled' . ($blocker !== '' ? ' data-fpd-blocked="1"' : '')
+            . ' data-confirm="' . $sanitizer->entities($question) . '">'
+            . '<i class="fa fa-paper-plane" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Send message')) . '</button></div>'
+            . ($blocker !== ''
+                ? $this->note($sanitizer->entities($blocker), 'slate', 'info-circle')
+                : $this->note($sanitizer->entities($this->_('The button can only be clicked when the subject and the text have been entered. Before sending, the browser asks once more.')), 'slate', 'info-circle'));
+        $form->add($markup);
+        $body .= $form->render();
+
+        // the messages sent so far (without email addresses)
+        $history = $module->getMessageHistory($draw);
+        if ($history) {
+            /** @var MarkupAdminDataTable $table */
+            $table = $modules->get('MarkupAdminDataTable');
+            $table->setEncodeEntities(false);
+            $table->setSortable(false);
+            $table->headerRow([$this->_('Sent'), $this->_('Subject'), $this->_('Recipients'), $this->_('By')]);
+            $groups = ['confirmed' => $this->_('confirmed'), 'all' => $this->_('all'), 'winners' => $this->_('winners')];
+            foreach ($history as $entry) {
+                $table->row([
+                    date('d.m.Y H:i', (int)$entry['time']),
+                    $sanitizer->entities((string)$entry['subject']),
+                    $sanitizer->entities((int)$entry['recipients'] . ' (' . ($groups[$entry['group']] ?? $entry['group']) . ')'),
+                    $sanitizer->entities((string)$entry['user']),
+                ]);
+            }
+            $body .= '<p class="FpdCard__text"><strong>' . $sanitizer->entities($this->_('Messages sent so far')) . '</strong></p>' . $table->render();
+        }
+        return $this->card($this->_('Message to the participants'), 'bullhorn', 'teal', $body, anchor: 'message');
     }
 
     /**
@@ -901,7 +1069,10 @@ class ProcessFrontendPrizeDraw extends Process
                 . '<div><span class="FpdMeta__label">' . $this->wire('sanitizer')->entities($label) . '</span>'
                 . '<span class="FpdMeta__value">' . $valueHtml . '</span></div></div>';
         };
-        $head = $this->renderTimeline($draw, $module->isAutomatic($draw))
+        $head = ($module->isDraft($draw)
+                ? $this->note($sanitizer->entities($this->_('This prize draw is a draft: visitors do not see it, no emails are sent and nothing is drawn. Logged in prize draw managers see a preview on the page; entries are not saved there. Publish the page in the page editor to start the prize draw. As soon as somebody has taken part, it cannot be set back to a draft.')), 'amber', 'pencil-square-o')
+                : '')
+            . $this->renderTimeline($draw, $module->isAutomatic($draw))
             // enough participants for all prizes? Only while there is still time to promote the draw
             . (in_array($this->getStatusKey($draw), ['scheduled', 'running'], true)
                 ? $this->renderParticipantCheck((int)$stats['eligible'], $places, (int)$stats['total'] - (int)$stats['confirmed'], trim((string)$draw->getUnformatted('fpd_question')) !== '')
@@ -1037,7 +1208,8 @@ class ProcessFrontendPrizeDraw extends Process
                 $prize = $module->getPrizeForPlace($draw, (int)$winner['place']);
                 $table->row(array_merge([
                     '<span class="FpdPlace Fpd--orange">' . (int)$winner['place'] . '</span>',
-                    $sanitizer->entities($sanitizer->truncate(strip_tags($prize['description'] ?? ''), 80)),
+                    $sanitizer->entities($sanitizer->truncate(strip_tags($prize['description'] ?? ''), 80))
+                        . (($prize['shipping'] ?? true) ? '' : ' ' . $this->badge($this->_('no shipping'), 'slate', 'envelope-o')),
                     '<strong>' . $sanitizer->entities($winner['firstname'] . ' ' . $winner['lastname']) . '</strong>',
                     $sanitizer->entities($winner['email']),
                     match (true) {
@@ -1110,6 +1282,9 @@ class ProcessFrontendPrizeDraw extends Process
             $body .= $this->note($this->_('Choose a prize draw manager with an email address to send test emails.'));
         }
         $out .= $this->card($this->_('Test emails'), 'envelope-o', 'indigo', $body, anchor: 'testmails');
+
+        // ---- message to the participants
+        $out .= $this->renderMessageCard($draw);
 
         // ---- cancel the draw (only before the winners have been drawn)
         if ($module->cancelBlocker($draw) === '') {

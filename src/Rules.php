@@ -252,6 +252,11 @@ class Rules
         foreach (array_merge([$header], $rows) as $row) {
             $row = array_map(function ($value) {
                 $value = (string)$value;
+                // phone numbers and postal codes (+43 664 ..., 0664 ..., 01067): Excel would calculate them or drop the
+                // leading 0, so they become a text formula ="..." (only digits, spaces and / ( ) -, no injection possible)
+                if (strlen($value) > 1 && preg_match('#^[+0][\d /()-]*\d$#', $value)) {
+                    return '="' . $value . '"';
+                }
                 // prevent formula injection in Excel: values starting with =, +, -, @ are treated as text
                 return preg_match('/^[=+\-@]/', $value) ? "'" . $value : $value;
             }, $row);

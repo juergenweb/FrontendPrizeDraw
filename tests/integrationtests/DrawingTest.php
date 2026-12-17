@@ -277,6 +277,89 @@ final class DrawingTest extends TestCase
     }
 
     /** The winners confirm their prize with the link of the winner email; without a confirmation in time the prize is drawn again */
+    /** A prize without shipping (e.g. a course): the winner confirms it with a phone number only, no postal address */
+    public function testPrizeWithoutShipping(): void
+    {
+        $module = $this->module();
+        $managerMails = [];
+        $hook = $this->api()->addHookBefore('FrontendPrizeDraw::notifyManager', function (HookEvent $event) use (&$managerMails) {
+            $event->replace = true;
+            $event->return = true;
+            $managerMails[] = ['body' => (string)$event->arguments(2), 'values' => (array)$event->arguments(3), 'html' => (array)$event->arguments(4)];
+        });
+        $get = $this->api('input')->get;
+        try {
+            $draw = $this->createDraw(['fpd_start' => time() - 7200, 'fpd_end' => time() - 3600], [[1, null, 'Online cooking course'], [2, null, 'Bike']]);
+            foreach ($draw->fpd_prizes as $item) {
+                if ((int)$item->fpd_prize_from === 1) {
+                    $item->of(false);
+                    $item->fpd_prize_noshipping = 1;
+                    $item->save('fpd_prize_noshipping');
+                }
+            }
+            $draw = $this->api('pages')->getFresh($draw->id);
+            $this->assertFalse($module->isShippedPlace($draw, 1));
+            $this->assertTrue($module->isShippedPlace($draw, 2));
+            $this->assertSame('some', $module->shippingOfPrizes($draw));
+
+            $this->confirmedParticipants($draw, 4);
+            $module->drawWinners($draw);
+            $module->sendWinnerMails($draw);
+            $winners = $module->participants()->winners($draw->id);
+            $mailTo = function (array $winner): string {
+                foreach ($this->mails as $mail) {
+                    if (array_key_exists(strtolower($winner['email']), array_change_key_case($mail->to))) {
+                        return html_entity_decode((string)$mail->body, ENT_QUOTES, 'UTF-8');
+                    }
+                }
+                return '';
+            };
+            [$course, $bike] = $winners;
+            $deadline = date('d.m.Y H:i', strtotime((string)$course['claim_deadline']));
+            $noShipping = strtr(explode('{claimlink}', $this->t('Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you enter a phone number for questions about the handover of your prize:' . "\n\n{claimlink}\n\n" . 'If you do not confirm your prize in time, it goes to another participant.'))[0], ['{claimdeadline}' => $deadline]);
+            $this->assertStringContainsString(trim($noShipping), $mailTo($course), 'the winner email of the course: no postal address');
+            $this->assertStringNotContainsString(trim($noShipping), $mailTo($bike), 'the bike: the text with the postal address');
+
+            // the form: phone only
+            $url = $module->getClaimUrl($draw, $course);
+            parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+            $get->set(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, $query[\ProcessWire\FrontendPrizeDraw::DRAW_PARAM]);
+            $get->set(\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM, $query[\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM]);
+            $html = $module->render($draw);
+            $this->assertStringContainsString('name="fpd-claim-' . $draw->id . '-phone"', $html);
+            foreach (['street', 'zip', 'city', 'country'] as $name) {
+                $this->assertStringNotContainsString('name="fpd-claim-' . $draw->id . '-' . $name . '"', $html, $name);
+            }
+            $this->assertStringContainsString(sprintf($this->t('Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s and enter a phone number for questions about the handover.'), $course['firstname'], '1.', $deadline),
+                html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
+
+            // confirmed with the phone number: the winner and the managers get the texts without address
+            $this->mails = [];
+            $this->assertTrue($module->claimPrize($draw, $course, ['phone' => '+43 732 999888']));
+            $row = $module->participants()->get($draw->id, (int)$course['id']);
+            $this->assertSame('+43 732 999888', $row['phone']);
+            $this->assertSame('', (string)$row['street'] . (string)$row['zip'] . (string)$row['city'], 'no postal address stored');
+            $this->assertCount(1, $this->mails);
+            $confirmation = html_entity_decode((string)$this->mails[0]->body, ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString('+43 732 999888', $confirmation);
+            $this->assertStringContainsString(strtr(explode('{phone}', $this->t("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}"))[0],
+                ['{firstname}' => $course['firstname'], '{title}' => $draw->title, "\n" => '']), str_replace("\n", '', $confirmation));
+            $manager = end($managerMails);
+            $this->assertStringStartsWith(explode('{prize}', $this->t("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nThis prize is not sent by post, so there is no postal address. Phone for questions: {phone}\n\nPlease hand over the prize now, e.g. send the access details or the voucher code to {email}."))[0], $manager['body']);
+            $this->assertSame('+43 732 999888', $manager['values']['phone']);
+            $this->assertArrayNotHasKey('address', $manager['html']);
+
+            // the reminder of the bike winner still asks for the postal address
+            $this->mails = [];
+            $this->assertTrue($module->sendClaimReminderMail($draw, $bike, 1));
+            $this->assertStringNotContainsString(trim($noShipping), html_entity_decode((string)$this->mails[0]->body, ENT_QUOTES, 'UTF-8'));
+        } finally {
+            $this->api()->removeHook($hook);
+            $get->remove(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM);
+            $get->remove(\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM);
+        }
+    }
+
     public function testWinnersConfirmTheirPrize(): void
     {
         $module = $this->module();

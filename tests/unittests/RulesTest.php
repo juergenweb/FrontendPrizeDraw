@@ -168,10 +168,25 @@ final class RulesTest extends TestCase
 
     public function testCsvPreventsFormulas(): void
     {
-        $csv = Rules::toCsv(['Name'], [['=HYPERLINK("x")'], ['+43 664'], ['@SUM']]);
+        $csv = Rules::toCsv(['Name'], [['=HYPERLINK("x")'], ['+43 664 =1+1'], ['@SUM'], ['-2+3']]);
         $this->assertStringNotContainsString("\n=", $csv);
-        $this->assertStringContainsString("'+43 664", $csv);
+        $this->assertStringContainsString("'+43 664 =1+1", $csv, 'not only digits: a plus at the start is text');
         $this->assertStringContainsString("'@SUM", $csv);
+        $this->assertStringContainsString("'-2+3", $csv);
+    }
+
+    /** Phone numbers and postal codes stay as they are in Excel: no apostrophe, no calculation, the leading 0 stays */
+    public function testCsvPhoneNumbersAndPostalCodes(): void
+    {
+        $values = ['+43 664 1234567', '0664/123-456', '01067', '+49 (0)30 123', '0', '1010', '4020 Linz'];
+        $lines = explode("\n", trim(substr(Rules::toCsv(['Value'], array_map(fn($value) => [$value], $values)), 3)));
+        $this->assertSame('"=""+43 664 1234567"""', $lines[1]);
+        $this->assertSame('"=""0664/123-456"""', $lines[2]);
+        $this->assertSame('"=""01067"""', $lines[3], 'German postal code with a leading 0');
+        $this->assertSame('"=""+49 (0)30 123"""', $lines[4]);
+        $this->assertSame('0', $lines[5]);
+        $this->assertSame('1010', $lines[6]);
+        $this->assertSame('"4020 Linz"', $lines[7], 'an address stays as it is');
     }
 
     // ------------------------------------------------------------------ translations

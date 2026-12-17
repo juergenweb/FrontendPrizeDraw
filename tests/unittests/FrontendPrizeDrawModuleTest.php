@@ -209,11 +209,12 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertStringContainsString('FieldtypeRepeater', implode(',', FrontendPrizeDraw::getModuleInfo()['requires']));
     }
 
-    /** Fields of one prize: place from, place to, image, description (in this order) */
+    /** Fields of one prize: place from, place to, image, description, no shipping (in this order) */
     public function testPrizeFields(): void
     {
         $definitions = (new \ReflectionMethod(FrontendPrizeDraw::class, 'getPrizeFieldDefinitions'))->invoke(new FrontendPrizeDraw());
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description'], array_keys($definitions));
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description', 'fpd_prize_noshipping'], array_keys($definitions));
+        $this->assertSame('FieldtypeCheckbox', $definitions['fpd_prize_noshipping']['type'], 'unchecked by default: existing prizes are sent by post');
 
         $this->assertSame('FieldtypeInteger', $definitions['fpd_prize_from']['type']);
         $this->assertSame(1, $definitions['fpd_prize_from']['required']);
@@ -595,6 +596,20 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertStringContainsString('{claimlink}', $own, 'the link to confirm is added to an own text');
         $this->assertStringContainsString('{declinelink}', $own, 'the link to decline too');
         $this->assertSame(1, substr_count($method->invoke($module, $module->getMailText('claimreminder', 'body')), '{claimlink}'), 'not twice');
+
+        // prizes without shipping (course, voucher code): own texts without the postal address
+        foreach (['claimed', 'claimreminder'] as $key) {
+            $this->assertStringNotContainsString('{address}', $module->getMailText($key, 'bodynoshipping'), $key);
+            $this->assertStringNotContainsString('postal address', $module->getMailText($key, 'bodynoshipping'), $key);
+        }
+        $this->assertStringContainsString('{address}', $module->getMailText('claimed', 'body'));
+        $this->assertStringContainsString('postal address', $module->getMailText('claimreminder', 'body'));
+        $this->assertStringContainsString('{phone}', $module->getMailText('claimed', 'bodynoshipping'), 'the phone number for questions');
+        $this->assertSame('mailClaimedBodynoshipping', FrontendPrizeDraw::mailConfigName('claimed', 'bodynoshipping'));
+        $this->assertStringContainsString('postal address', $module->getClaimMailText());
+        $this->assertStringNotContainsString('postal address', $module->getClaimMailText(false));
+        $this->assertStringContainsString('phone number', $module->getClaimMailText(false));
+        $this->assertStringContainsString('phone number for questions', $method->invoke($module, 'Hello {firstname}', false), 'added to an own text');
     }
 
     /** All email texts are set in the module configuration; a draw can only change the winner and the "not won" email */
@@ -634,6 +649,9 @@ final class FrontendPrizeDrawModuleTest extends TestCase
             foreach (array_keys(array_filter($mails[$key]['parts'], fn($part) => $part[0] !== null)) as $part) {
                 $name = "fpd_mail_{$key}_{$part}";
                 $this->assertArrayNotHasKey($name, $definitions, "$name: only in the module configuration");
+                if ($part === 'bodynoshipping') {
+                    continue; // newer text, never a field of the draw
+                }
                 $this->assertContains($name, FrontendPrizeDraw::OBSOLETE_FIELDS, "$name is removed on upgrade");
                 $this->assertNotContains($name, FrontendPrizeDraw::LANGUAGE_FIELDS);
             }
@@ -646,5 +664,33 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame('Config won {title}', $module->getDrawMailText(new \ProcessWire\Page(), 'winner', 'subject'), 'the configuration');
         $this->assertSame('Draw {title}', $module->getDrawMailText(new \ProcessWire\Page(['fpd_mail_winner_subject' => ' Draw {title} ']), 'winner', 'subject'), 'the text of the draw comes first');
         $this->assertSame('Config won {title}', $module->getDrawMailText(new \ProcessWire\Page(['fpd_mail_winner_subject' => '   ']), 'winner', 'subject'), 'blank: the configuration');
+    }
+
+    /** Message to the participants: subject and text per language, the default language as fallback */
+    public function testMessageToTheParticipants(): void
+    {
+        $message = ['subject' => [0 => 'Hello', 1234 => 'Hallo'], 'body' => [0 => '<p>Text</p>']];
+        $this->assertSame('Hallo', FrontendPrizeDraw::messageText($message, 'subject', 1234));
+        $this->assertSame('Hello', FrontendPrizeDraw::messageText($message, 'subject', 1017), 'empty language: the default language');
+        $this->assertSame('<p>Text</p>', FrontendPrizeDraw::messageText($message, 'body', 1234));
+        $this->assertSame('', FrontendPrizeDraw::messageText([], 'body', 0));
+
+        $GLOBALS['fpd_test_fuel'] = ['sanitizer' => new class {
+            public function purify(string $html): string { return preg_replace('#<script.*?</script>#s', '', $html); }
+        }];
+        try {
+            $clean = (new FrontendPrizeDraw())->normalizeMessage([
+                'subject' => [0 => "  <b>Technical</b>\n problem  ", 1234 => '   '],
+                'body' => [0 => '<p>Sorry</p><script>alert(1)</script>', 1234 => '<p>&nbsp;</p>'],
+                'group' => 'winners',
+            ]);
+            $this->assertSame(['subject' => [0 => 'Technical problem'], 'body' => [0 => '<p>Sorry</p>'], 'group' => 'winners'], $clean,
+                'tags out of the subject, the text purified, empty languages removed');
+            $this->assertSame('confirmed', (new FrontendPrizeDraw())->normalizeMessage(['group' => 'everybody'])['group'], 'unknown group: the confirmed participants');
+            $long = (new FrontendPrizeDraw())->normalizeMessage(['subject' => [str_repeat('a', 300)]]);
+            $this->assertSame(250, mb_strlen($long['subject'][0]));
+        } finally {
+            unset($GLOBALS['fpd_test_fuel']);
+        }
     }
 }

@@ -215,6 +215,12 @@
         "3c9c1f2cf4d0dc603a5b3c7770c0e24c": {
             "text": "Die Gewinner werden nach dem Teilnahmeschluss automatisch ausgelost und benachrichtigt."
         },
+        "f03ab16cd58372c77ba45a3d9a5a1cb9": {
+            "text": "Entwurf"
+        },
+        "624068a1f31f086093e7d8b4edabc255": {
+            "text": "Für Besucher nicht sichtbar. Veröffentliche die Seite, um das Gewinnspiel zu starten."
+        },
         "5cbbcdc1a757a7c885b8b8f68cc661a9": {
             "text": "In der Auslosung"
         },
@@ -275,6 +281,15 @@
         "781dd41e16ace30d382a7dafb6d6992f": {
             "text": "%d Gewinnermails wurden verschickt."
         },
+        "8d00f98571378c76d2813dc5659762c5": {
+            "text": "Die Test-E-Mail wurde an %s gesendet."
+        },
+        "a11d83fcfc5b0029442df955ad77f599": {
+            "text": "Die Nachricht geht an %1$d Teilnehmer: %2$d E-Mail(s) wurden gesendet, die übrigen folgen in Etappen."
+        },
+        "2f45d578fd9ad9f8aff31e1f025e38e5": {
+            "text": "Die Nachricht wurde an %d Teilnehmer gesendet."
+        },
         "fc7f4581c506e00059bf863c912e6a3e": {
             "text": "Das Gewinnspiel wurde abgebrochen. %d bestätigte Teilnehmer werden per E-Mail informiert."
         },
@@ -289,6 +304,75 @@
         },
         "e8d69e711ff39f2e713978df6339bffc": {
             "text": "Die personenbezogenen Daten von %d Teilnehmer(n) wurden gelöscht."
+        },
+        "9d3011c25fbc95f5df047ad4f91765b7": {
+            "text": "Sendet eine E-Mail an die Teilnehmer dieses Gewinnspiels, z. B. bei einem technischen Problem oder einem geänderten Termin. Jeder Teilnehmer erhält sie in der Sprache seiner Anmeldung."
+        },
+        "57adb2d0c9166aaab2b408d01f397777": {
+            "text": "Nur für Informationen zu diesem Gewinnspiel: Die Teilnehmer haben ihre E-Mail-Adresse für das Gewinnspiel angegeben, nicht für Werbung oder Newsletter."
+        },
+        "835b6fa9f3f3f627804fa5ce2a58a726": {
+            "text": "%d in der Warteschlange"
+        },
+        "b18ba7639c131d0e60d0385130694dd1": {
+            "text": "Nächsten Batch jetzt senden"
+        },
+        "c7892ebbb139886662c6f2fc8c450710": {
+            "text": "Betreff"
+        },
+        "9dffbf69ffba8bc38bc4e01abf4b1675": {
+            "text": "Text"
+        },
+        "08479f8409967df30095ade16fbed3c2": {
+            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}. Der Link zum Widerruf der Teilnahme wird automatisch angefügt."
+        },
+        "8ffcc897c2dfa82fcc3f52bc9a440d89": {
+            "text": "Eine leere Sprache erhält den Text der Standardsprache."
+        },
+        "5959cf158e76f7c6f27bff2917ee05b1": {
+            "text": "Empfänger"
+        },
+        "a1a6731f9282d28e242fd1150ab36445": {
+            "text": "Alle bestätigten Teilnehmer (%d)"
+        },
+        "13a44a87eb81fb3cdfd0243ae536946f": {
+            "text": "Alle Teilnehmer, auch die unbestätigten (%d)"
+        },
+        "6889281415ba2ffbb6616e9410713ffa": {
+            "text": "Nur die Gewinner (%d)"
+        },
+        "c66055d252322cb1033b8874b2e25e56": {
+            "text": "Willst du diese Nachricht wirklich an {count} Teilnehmer senden? Das kann nicht rückgängig gemacht werden."
+        },
+        "f32c88c119689577da81af4977975630": {
+            "text": "Test-E-Mail an %s senden"
+        },
+        "747c6a3564774149c989884e0c581d53": {
+            "text": "Nachricht senden"
+        },
+        "805b8189279f68dce23cd3057825aa71": {
+            "text": "Der Button ist erst klickbar, wenn Betreff und Text eingegeben sind. Vor dem Versand fragt der Browser noch einmal nach."
+        },
+        "7f8c0283f16925caed8e632086b81b9c": {
+            "text": "Gesendet"
+        },
+        "53e5aa2c97fef1555d2511de8218c544": {
+            "text": "Von"
+        },
+        "eda721c5f8c61daee37ca15ce3c4d881": {
+            "text": "bestätigte"
+        },
+        "a181a603769c1f98ad927e7367c7aa51": {
+            "text": "alle"
+        },
+        "af07d66895fce93fbef8040fa06e2d6d": {
+            "text": "Gewinner"
+        },
+        "671069b3b79a1840373a6568632b1012": {
+            "text": "Bisher gesendete Nachrichten"
+        },
+        "c7db3704873e0614618577e07703e0a2": {
+            "text": "Nachricht an die Teilnehmer"
         },
         "1a36a40a323ab118ce9c4a0f0deb2364": {
             "text": "offen bis %s"
@@ -310,6 +394,9 @@
         },
         "c9662172de4c9bb510b95423a46f903c": {
             "text": "Ersatz auslosen"
+        },
+        "67cdc683e313ab72ec4d0d90f83ee13c": {
+            "text": "Dieses Gewinnspiel ist ein Entwurf: Besucher sehen es nicht, es werden keine E-Mails verschickt und nichts ausgelost. Angemeldete Gewinnspiel-Verantwortliche sehen auf der Seite eine Vorschau; Teilnahmen werden dort nicht gespeichert. Veröffentliche die Seite im Seiteneditor, um das Gewinnspiel zu starten. Sobald jemand teilgenommen hat, kann es nicht mehr auf Entwurf gesetzt werden."
         },
         "650be61892bf690026089544abbd9d26": {
             "text": "Modus"
@@ -374,9 +461,6 @@
         "6fa62ee89334eab1e0fb60e74b9a12fa": {
             "text": "%d gesendet"
         },
-        "835b6fa9f3f3f627804fa5ce2a58a726": {
-            "text": "%d in der Warteschlange"
-        },
         "532ce91e6342ea1bb2233d9ce64d5d40": {
             "text": "%d fehlgeschlagen"
         },
@@ -385,9 +469,6 @@
         },
         "6aa260ad161cf6db72159401d6b92e09": {
             "text": "Batches mit %1$d E-Mails alle %2$d Minute(n)."
-        },
-        "b18ba7639c131d0e60d0385130694dd1": {
-            "text": "Nächsten Batch jetzt senden"
         },
         "18620f263c96d8076a4dfcc225431328": {
             "text": "Gewinnermails"
@@ -415,6 +496,9 @@
         },
         "fbccf78deab053f26700c142f4592e63": {
             "text": "Gewinn bestätigt"
+        },
+        "ac43d487a470ad8439df677937cc58d4": {
+            "text": "kein Versand"
         },
         "e8f7b19ba7711a9e34c441302782d9f9": {
             "text": "in der Warteschlange"

@@ -2,7 +2,7 @@
 
 Prize draw module for ProcessWire, based on FrontendForms.
 
-Status: version 1.1.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.2.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -161,6 +161,17 @@ echo $modules->get('FrontendPrizeDraw')->renderComplete();
 
 ## Managing a prize draw
 
+### Draft
+
+A prize draw whose page is **unpublished** is a draft (a new prize draw is one until you click "Publish" in the page
+editor): visitors do not see it, no emails are sent and nothing is drawn, whatever the dates say. Logged-in prize draw
+managers and superusers see a preview on the page with a hint; entries are not saved there. The list of prize draws
+shows the badge "Draft", the management page a note. As soon as somebody has taken part, the prize draw cannot be set
+back to a draft (to stop it, cancel it). `$module->isDraft($draw)`, `$module->isVisible($draw)` (for own templates).
+Prize draws of older versions are published once with the update, because the status had no meaning before.
+
+### Actions
+
 Setup > Prize draws > click on the title of a prize draw:
 
 - **Draw winners** (after the end of participation, only once): one winner per place, drawn with `random_int()`
@@ -216,6 +227,13 @@ After sending it
 - the prize draw managers get an email with the postal address and the phone number,
 - the management page shows the address in the list of winners; **Prize sent** marks the prize as sent,
 - the CSV export contains the address, the phone number and the dates.
+
+**Prizes without shipping** (e.g. a course, a voucher code or a download): check **No shipping** at the prize. The
+form then asks only for a phone number for questions, no postal address is stored, and the winner email, the
+reminders, the confirmation email, the email to the managers and the terms of participation use texts without the
+postal address. The texts for the winners can be changed in the module configuration ("Text for prizes without
+shipping" at "Prize confirmed" and "Reminders to confirm the prize"). The list of winners marks these prizes with
+"no shipping"; `$module->isShippedPlace($draw, $place)` and `$module->shippingOfPrizes($draw)` (all, none, some).
 
 The button **Prize sent** is optional: module configuration **Mark prizes as sent** (off by default). Switched off,
 there is no button, no "Prize sent" column in the CSV export and no hint in the manager email, and the automatic
@@ -319,6 +337,28 @@ once more before the draw is cancelled. Then:
 - the automatic deletion of the personal data counts from the cancellation.
 
 In code: `$module->cancelDraw($draw, '<p>Reason</p>')` (hookable), `$module->isCancelled($draw)`.
+
+### Message to the participants
+
+The card **Message to the participants** on the management page sends an email to the participants of one draw, e.g.
+about a technical problem or a changed date. Only for information about this draw: the participants gave their address
+for the prize draw, not for advertising or newsletters.
+
+- Subject and text (editor of the cancellation reason) per language; an empty language gets the default language.
+  Placeholders `{gender}`, `{firstname}`, `{lastname}`, `{title}`; the link to withdraw is added automatically.
+- Recipients: all confirmed participants, all participants (also the unconfirmed ones) or only the winners. Anonymized
+  registrations get nothing.
+- **Send a test email** sends the message once with sample data to the same recipient as the test emails.
+- **Send message** is enabled only when subject and text are filled, and the browser asks once more with the number of
+  recipients. Every participant gets the message in the language of the registration: the first batch at once, the rest
+  in the batches of the mail queue (after winner and "not won" emails).
+- A new message can be sent when the previous one is finished; not in a draft and not after the personal data was
+  deleted. The text being written is kept with every test email; the card lists the messages sent so far (time,
+  subject, recipients, user, without email addresses).
+
+In code: `$module->sendMessage($draw, ['subject' => [0 => '…'], 'body' => [0 => '<p>…</p>'], 'group' => 'confirmed'])`
+(hookable; keys of the language ids, 0 = default language), `$module->sendTestMessage($draw, $message)`,
+`$module->getMessageHistory($draw)`. Hook `FrontendPrizeDraw::sendMessageMail` to change the email per participant.
 
 ### Terms of participation
 

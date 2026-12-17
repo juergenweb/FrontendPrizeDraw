@@ -93,7 +93,9 @@ bei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({e
 "Please choose at least one email.","Bitte wähle mindestens eine E-Mail aus.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","df0b9be42b66296b3988536f661a63bf"
 "%1$d test emails have been sent to %2$s.","%1$d Testmails wurden an %2$s verschickt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","bd0d2d1ab5886effbfd2c29846dc7c00"
 "Please enter the same answers in the same order as in the default language.","Bitte gib dieselben Antworten in derselben Reihenfolge wie in der Standardsprache ein.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","17165f34471602e231104cf5d33565a7"
+"This prize draw already has participants, so it cannot be set back to a draft. To stop it, cancel it on the management page.","Dieses Gewinnspiel hat bereits Teilnehmer und kann deshalb nicht mehr auf Entwurf gesetzt werden. Um es zu stoppen, brich es auf der Verwaltungsseite ab.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","0c8ed89ae2fcabcb32eda5bcb0fbd29f"
 "The prizes","Die Preise","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","faae6f48472b456fe427f4eeb416b3a8"
+"Preview of a draft: visitors do not see this prize draw yet, and entries are not saved. Publish the prize draw in the page editor to start it.","Vorschau eines Entwurfs: Besucher sehen dieses Gewinnspiel noch nicht, und Teilnahmen werden nicht gespeichert. Veröffentliche das Gewinnspiel im Seiteneditor, um es zu starten.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1fbcdd69f17baf0fc8c3389bbe20d99c"
 "Sorry, your confirmation came too late: the winners have already been drawn.","Leider kam deine Bestätigung zu spät: Die Gewinner wurden bereits ausgelost.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","3d9b3f4ac50b31215208fd93ff3f4025"
 "Thank you, %s! Your participation is confirmed. Good luck!","Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1fece06b88ff11889709b83889ff558b"
 "%s, you have already confirmed your participation. You do not need to do anything else, good luck!","%s, du hast deine Teilnahme bereits bestätigt. Du musst nichts weiter tun – viel Glück!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1bfcc9319198bc8c3647d6370dcc3281"
@@ -118,6 +120,7 @@ bei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({e
 "TEST","TEST","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","033bd94b1168d7e4f0d644c3c95e35bf"
 "The winners have already been drawn.","Die Gewinner wurden bereits ausgelost.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","3e6383fb189c6b126611e7611c6f6833"
 "The prize draw has been cancelled.","Das Gewinnspiel wurde abgebrochen.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","7e5262d7d24635675cc7d2d34fab1e30"
+"The prize draw is a draft. Publish it in the page editor first.","Das Gewinnspiel ist ein Entwurf. Veröffentliche es zuerst im Seiteneditor.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8473dc46e7bc98827e349e3ef66a5b2e"
 "The winners can only be drawn after the end of participation (%s).","Die Gewinner können erst nach dem Teilnahmeschluss ausgelost werden (%s).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","febf258de4152444c4968fbdcf1a83b6"
 "The winners can only be drawn after the end of participation.","Die Gewinner können erst nach dem Teilnahmeschluss ausgelost werden.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4379e9d00754016bdc5fad7e58793719"
 "There are no participants who can be drawn (confirmed and with the correct answer).","Es gibt keine Teilnehmer, die ausgelost werden können (bestätigt und mit richtiger Antwort).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5e6b03ae96c606a613da4c544426cb03"
@@ -125,7 +128,25 @@ bei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({e
 "This participant is not a winner.","Diese Person ist kein Gewinner.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4a3ac2ad566058daadf70672bff5783c"
 "Congratulations!","Herzlichen Glückwunsch!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1a81759353d36dbd31059fc261af0aa2"
 "Thank you for taking part!","Danke fürs Mitmachen!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8edcc7561c10078ef600996c78a22679"
+"The prize draw is a draft: there are no participants yet. Test emails are possible.","Das Gewinnspiel ist ein Entwurf: Es gibt noch keine Teilnehmer. Test-E-Mails sind möglich.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","fbd6a66310cc9679429e0bd158fb1125"
+"The previous message is still being sent. A new message can be sent when it is finished.","Die vorige Nachricht wird noch versendet. Eine neue Nachricht kann gesendet werden, sobald sie fertig ist.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ed2af4be7e1b06c8b98b4d617a2d74eb"
+"Please enter the subject and the text of the message (at least in the default language).","Bitte Betreff und Text der Nachricht eingeben (mindestens in der Standardsprache).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5b164bf26f2d63f6de3daf52c0e8c8bb"
+"There are no participants in this group.","In dieser Gruppe gibt es keine Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","347db12d122dc35afa28222986714791"
+"There is no email address for the test emails. Choose a prize draw manager with an email address.","Für die Testmails gibt es keine E-Mail-Adresse. Wähle einen Gewinnspiel-Verantwortlichen mit E-Mail-Adresse.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9b63f8177c7bedc8ea7914a18a29847a"
+"Ms","Frau","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","78e8eaa33b1930e23d6b57bb4827fd70"
+"Jane","Max","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","2b95993380f8be6bd4bd46bf44f98db9"
+"Doe","Mustermann","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ad695f53ae7569fb981fc95598e27e67"
+"The test email could not be sent.","Die Test-E-Mail konnte nicht gesendet werden.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","33de8979da3569b092a2ed7a45cf05de"
 "Confirm prize","Gewinn bestätigen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","08ba566c51ce79f9e754de8f840c15cc"
+"Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you enter a phone number for questions about the handover of your prize:
+
+{claimlink}
+
+If you do not confirm your prize in time, it goes to another participant.","Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem kurzen Formular weitergeleitet, bei dem du eine Telefonnummer für Rückfragen zur Übergabe deines Gewinns angibst:
+
+{claimlink}
+
+Wenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9b1891e0162cdb8a006e9a3aee27bbf5"
 "Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a form where you enter your postal address and phone number, so that we can contact you and send you your prize:
 
 {claimlink}
@@ -139,8 +160,27 @@ Wenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Te
 "Sorry, %s: the time to confirm your prize has expired, so it has gone to another participant.","Leider, %s: Die Frist zur Bestätigung deines Gewinns ist abgelaufen, daher ging er an einen anderen Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","18adeb6e1d372007cfda54461a04414f"
 "%s, you have already confirmed your prize. You do not need to do anything else.","%s, du hast deinen Gewinn bereits bestätigt. Du musst nichts weiter tun.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","832a8cfcf809e09cd1e03c996f02887d"
 "Congratulations, %1$s! You have won the %2$s prize. Please enter your postal address and phone number by %3$s, so that we can send you your prize.","Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte gib bis %3$s deine Postanschrift und Telefonnummer an, damit wir dir deinen Gewinn zusenden können.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","56ad4b71ab1e4a9c80d0c43be55323a4"
+"Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s and enter a phone number for questions about the handover.","Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte bestätige ihn bis %3$s und gib eine Telefonnummer für Rückfragen zur Übergabe an.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1c78c76eed2efd7e31b73c719103058e"
 "You do not want the prize? Decline it here.","Du möchtest den Gewinn nicht? Dann verzichte hier darauf.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5c8880d47c2b25d30226e9121bf8ff25"
+"Hello {name},
+
+{winner} ({email}) has confirmed the {place} prize of ""{title}"":
+
+{prize}
+
+This prize is not sent by post, so there is no postal address. Phone for questions: {phone}
+
+Please hand over the prize now, e.g. send the access details or the voucher code to {email}.","Hallo {name},
+
+{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:
+
+{prize}
+
+Dieser Preis wird nicht per Post verschickt, deshalb gibt es keine Postanschrift. Telefon für Rückfragen: {phone}
+
+Bitte übergib den Preis jetzt, z. B. indem du die Zugangsdaten oder den Gutscheincode an {email} schickst.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d7155ad2561ac458cfe9c6b9880d6abe"
 "A winner has confirmed the prize","Ein Gewinner hat den Gewinn bestätigt","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d5736b5733cbc5a2e229a85ad31b24de"
+"Then mark it as sent on the management page.","Markiere ihn danach auf der Verwaltungsseite als versendet.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","13fce268694bb3406d612e39afb0d649"
 "Hello {name},
 
 {winner} ({email}) has confirmed the {place} prize of ""{title}"":
@@ -225,6 +265,8 @@ Du kannst den Preis jetzt verschicken.","","site/modules/FrontendPrizeDraw/Front
 "Participants must be at least %d years old.","Teilnehmer müssen mindestens %d Jahre alt sein.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4e00459afc8c5d8fddaa9697e77d2b0b"
 "Only participants who answer the prize question correctly take part in the draw.","An der Auslosung nehmen nur Teilnehmer teil, die die Gewinnfrage richtig beantworten.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e2419bdfd88fa37f5cc84a4f64ebb485"
 "The winners have to confirm their prize within %d days with the link in the winner email and enter their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.","Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und ihre Postanschrift angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1a7d90b8b6aa3f6b256c2e0bc3b50ea7"
+"The winners have to confirm their prize within %d days with the link in the winner email and enter a phone number for questions. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.","Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und eine Telefonnummer für Rückfragen angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","519d8091bdabae402b40bd12c8b58b5e"
+"The winners have to confirm their prize within %d days with the link in the winner email and enter a phone number for questions, for prizes that are sent by post also their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.","Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und eine Telefonnummer für Rückfragen angeben, bei Preisen, die per Post verschickt werden, auch ihre Postanschrift. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","158a9280f4d0414a9298582110d61a28"
 "The personal data is deleted automatically %d days after the end of participation. The data of the winners is kept until their prize has been sent.","Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht. Die Daten der Gewinner bleiben gespeichert, bis ihr Preis versendet wurde.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","b8613261a166a81fb9430cbf7ae2bcb6"
 "The personal data is deleted automatically %d days after the end of participation.","Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d67d6bdc4a0aed610ae921e61ec0f7cf"
 "The personal data is deleted after the prize draw has been completed.","Die personenbezogenen Daten werden nach Abschluss des Gewinnspiels gelöscht.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4b3655539e4c4fb1e4c5c2c49e194c51"
@@ -257,6 +299,12 @@ danke für die Bestätigung deines Gewinns bei „{title}“. Bitte überprüfe 
 Telefon: {phone}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8527db885997a877628e72d6549eb520"
 "If something is wrong, please contact us by email: {contactemail}","Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail: {contactemail}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","7a995a10986bb19a3f5bff6a92b856d6"
 "If something is wrong, please contact us by email.","Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1a1f52bee1b07a1096b9368040b659c3"
+"Hello {firstname},
+
+thank you for confirming your prize in ""{title}"". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}","Hallo {firstname},
+
+danke für die Bestätigung deines Gewinns bei „{title}“. Wir melden uns bald wegen der Übergabe deines Gewinns. Deine Telefonnummer für Rückfragen: {phone}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","588b2c1d41345b82d063b60cf3a449c0"
+"Text for prizes without shipping (e.g. a course)","Text für Preise ohne Versand (z. B. ein Kurs)","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","59105f3db6cc222207c7054f718f635b"
 "Hello {firstname},
 
 thank you for taking part in ""{title}"". The winners have been drawn, and unfortunately you were not among them this time.
@@ -488,10 +536,6 @@ Bitte markiere die verschickten Preise auf der Verwaltungsseite.","","site/modul
 "Winners drawn automatically because nobody drew them","Gewinner automatisch ausgelost, weil niemand ausgelost hat","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","2d1391452fbb6ffb866d560829d316d9"
 "Winners drawn","Ausgeloste Gewinner","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","756810408459254b26758f11e8c2e4ad"
 "Winners informed","Gewinner informiert","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","bf28b7d794223a5c1d7a86dc20a24eaf"
-"There is no email address for the test emails. Choose a prize draw manager with an email address.","Für die Testmails gibt es keine E-Mail-Adresse. Wähle einen Gewinnspiel-Verantwortlichen mit E-Mail-Adresse.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9b63f8177c7bedc8ea7914a18a29847a"
-"Jane","Max","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","2b95993380f8be6bd4bd46bf44f98db9"
-"Doe","Mustermann","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ad695f53ae7569fb981fc95598e27e67"
-"Ms","Frau","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","78e8eaa33b1930e23d6b57bb4827fd70"
 "Main Street 1","Hauptstraße 1","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4ed09dde84fdb2c9c81d463a8cf5fc26"
 "Vienna","Wien","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","601f9226a92f0a314068aa4395f65528"
 "Austria","Österreich","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9891739094756d2605946c867b32ad28"
@@ -626,7 +670,7 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Winner email: text","Gewinnermail: Text","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d805b9e76ceda16f7e0858bde4c8a920"
 "Placeholders: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (image of the prize, HTML version only), {claimlink} (link to confirm the prize), {claimdeadline}, {declinelink} (link to decline the prize), {contactemail}. Without {claimlink} and {declinelink} their texts are added at the end.","Platzhalter: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (Bild des Preises, nur in der HTML-Version), {claimlink} (Link zur Bestätigung des Gewinns), {claimdeadline}, {declinelink} (Link zum Verzichten), {contactemail}. Ohne {claimlink} und {declinelink} werden deren Texte am Ende angefügt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","201b94353af8e3d46136b8a0de711513"
 "Days to confirm the prize","Tage zur Bestätigung des Gewinns","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4dec005204b45dd9d4571f90c1dfaef7"
-"The winners confirm their prize with a link in the winner email and enter their postal address and phone number. You get them by email. Without a confirmation in time the prize is drawn again. 0 = no confirmation.","Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinnermail und geben Postanschrift und Telefonnummer an. Du bekommst die Daten per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ac1ed01f79895be21a781de1ba333065"
+"The winners confirm their prize with a link in the winner email and enter their phone number and, for prizes that are sent by post, their postal address. You get them by email. Without a confirmation in time the prize is drawn again. 0 = no confirmation.","Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinnermail und geben ihre Telefonnummer und, bei Preisen, die per Post verschickt werden, ihre Postanschrift an. Du bekommst sie per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","f18a53a649133973343538de4df7afad"
 "Reminders: 7 days after the winner email and 2 days before the deadline. Mention the deadline in the terms of participation.","Erinnerungen: 7 Tage nach der Gewinnermail und 2 Tage vor Ablauf der Frist. Nenne die Frist in den Teilnahmebedingungen.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","37fdba0a441f1e8af9e5794dee891de5"
 "Inform the other participants","Die anderen Teilnehmer informieren","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a545dd0d01b61d662c0874d8a42d8580"
 "All confirmed participants who did not win get an email when the winners are informed.","Alle bestätigten Teilnehmer, die nicht gewonnen haben, bekommen eine E-Mail, wenn die Gewinner informiert werden.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","41a81f1d85a2c0ede8eefa876963a753"
@@ -645,6 +689,8 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Only if the same prize is given for several places, e.g. 10 for places 4 to 10. Leave empty for a single place.","Nur wenn derselbe Preis für mehrere Plätze vergeben wird, z. B. 10 für die Plätze 4 bis 10. Für einen einzelnen Platz leer lassen.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","56e0b35075ed17deb98749f0a5ceeeb7"
 "Image","Bild","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","be53a0541a6d36f6ecb879fa2c584b08"
 "Description of the prize. Links and formatting are allowed.","Beschreibung des Preises. Links und Formatierungen sind erlaubt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1aa3f6b7e649e36cba8e9e0c33762909"
+"No shipping","Kein Versand","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","744ef0d110f736c9a91592a89e57a6fc"
+"Check this for a prize that is not sent by post, e.g. a course, a voucher code or a download. The winner then only confirms the prize and enters a phone number for questions, but no postal address.","Für einen Preis, der nicht per Post verschickt wird, z. B. ein Kurs, ein Gutscheincode oder ein Download. Der Gewinner bestätigt dann nur den Gewinn und gibt eine Telefonnummer für Rückfragen an, aber keine Postanschrift.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","fb68a3e3b5dd0dd5625a9a78da68fb20"
 "Prize draws","Gewinnspiele","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","4c19861cadc541262bcd3646dd5887e4"
 "Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.","Alle Gewinnspiele von FrontendPrizeDraw an einem Ort verwalten. Wird automatisch installiert: Bitte FrontendPrizeDraw statt dieses Moduls installieren.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","317d705141979c801808b6157038659b"
 "Manage prize draws (FrontendPrizeDraw)","Gewinnspiele verwalten (FrontendPrizeDraw)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","1b39afd926358e2851b11eb393525668"
@@ -716,6 +762,8 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Embed code","Einbettungscode","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","9d282b2b887e9528cc04a9d72354e12e"
 "Automatic draw","Automatische Verlosung","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","af4b6ca10795ddf9c2b43cc03fba504b"
 "The winners are drawn and informed automatically after the end of participation.","Die Gewinner werden nach dem Teilnahmeschluss automatisch ausgelost und benachrichtigt.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","3c9c1f2cf4d0dc603a5b3c7770c0e24c"
+"Draft","Entwurf","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","f03ab16cd58372c77ba45a3d9a5a1cb9"
+"Not visible for visitors. Publish the page to start the prize draw.","Für Besucher nicht sichtbar. Veröffentliche die Seite, um das Gewinnspiel zu starten.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","624068a1f31f086093e7d8b4edabc255"
 "In the draw","In der Auslosung","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","5cbbcdc1a757a7c885b8b8f68cc661a9"
 "Total","Gesamt","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","96b0141273eabab320119c467cdcaf17"
 "%d prize draw","%d Gewinnspiel","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","b0ab781ddd21a9d0e707759740c652d4"
@@ -736,11 +784,37 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "%d winners have been notified.","%d Gewinner wurden benachrichtigt.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","90431992a2ea15c026b42367fc83c57b"
 "%d winner email has been sent.","%d Gewinnermail wurde verschickt.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","5a1dc7662fa8c7ade1fd7b11e85b5732"
 "%d winner emails have been sent.","%d Gewinnermails wurden verschickt.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","781dd41e16ace30d382a7dafb6d6992f"
+"The test email has been sent to %s.","Die Test-E-Mail wurde an %s gesendet.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","8d00f98571378c76d2813dc5659762c5"
+"The message goes to %1$d participant(s): %2$d email(s) have been sent, the others follow in batches.","Die Nachricht geht an %1$d Teilnehmer: %2$d E-Mail(s) wurden gesendet, die übrigen folgen in Etappen.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","a11d83fcfc5b0029442df955ad77f599"
+"The message has been sent to %d participant(s).","Die Nachricht wurde an %d Teilnehmer gesendet.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","2f45d578fd9ad9f8aff31e1f025e38e5"
 "The prize draw has been cancelled. %d confirmed participant(s) are informed by email.","Das Gewinnspiel wurde abgebrochen. %d bestätigte Teilnehmer werden per E-Mail informiert.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","fc7f4581c506e00059bf863c912e6a3e"
 "This participant does not exist (any more).","Diese Person nimmt nicht (mehr) teil.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","af5015b37a6e9eb6018181849052b034"
 "%s has been removed from the prize draw, the data has been deleted.","%s wurde aus dem Gewinnspiel entfernt, die Daten wurden gelöscht.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","c937e156c7b294041781076727cff63e"
 "Please confirm the deletion.","Bitte bestätige das Löschen.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","1db0d7f8145d78609645a6d02f33f56b"
 "The personal data of %d participant(s) has been deleted.","Die personenbezogenen Daten von %d Teilnehmer(n) wurden gelöscht.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","e8d69e711ff39f2e713978df6339bffc"
+"Sends an email to the participants of this prize draw, e.g. about a technical problem or a changed date. Every participant gets it in the language of the registration.","Sendet eine E-Mail an die Teilnehmer dieses Gewinnspiels, z. B. bei einem technischen Problem oder einem geänderten Termin. Jeder Teilnehmer erhält sie in der Sprache seiner Anmeldung.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","9d3011c25fbc95f5df047ad4f91765b7"
+"Only for information about this prize draw: the participants gave their email address for the prize draw, not for advertising or newsletters.","Nur für Informationen zu diesem Gewinnspiel: Die Teilnehmer haben ihre E-Mail-Adresse für das Gewinnspiel angegeben, nicht für Werbung oder Newsletter.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","57adb2d0c9166aaab2b408d01f397777"
+"%d in the queue","%d in der Warteschlange","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","835b6fa9f3f3f627804fa5ce2a58a726"
+"Send next batch now","Nächsten Batch jetzt senden","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","b18ba7639c131d0e60d0385130694dd1"
+"Subject","Betreff","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","c7892ebbb139886662c6f2fc8c450710"
+"Text","Text","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","9dffbf69ffba8bc38bc4e01abf4b1675"
+"Placeholders: {gender}, {firstname}, {lastname}, {title}. The link to withdraw the participation is added automatically.","Platzhalter: {gender}, {firstname}, {lastname}, {title}. Der Link zum Widerruf der Teilnahme wird automatisch angefügt.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","08479f8409967df30095ade16fbed3c2"
+"An empty language gets the text of the default language.","Eine leere Sprache erhält den Text der Standardsprache.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","8ffcc897c2dfa82fcc3f52bc9a440d89"
+"Recipients","Empfänger","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","5959cf158e76f7c6f27bff2917ee05b1"
+"All confirmed participants (%d)","Alle bestätigten Teilnehmer (%d)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","a1a6731f9282d28e242fd1150ab36445"
+"All participants, also the unconfirmed ones (%d)","Alle Teilnehmer, auch die unbestätigten (%d)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","13a44a87eb81fb3cdfd0243ae536946f"
+"Only the winners (%d)","Nur die Gewinner (%d)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","6889281415ba2ffbb6616e9410713ffa"
+"Do you really want to send this message to {count} participant(s)? This cannot be undone.","Willst du diese Nachricht wirklich an {count} Teilnehmer senden? Das kann nicht rückgängig gemacht werden.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","c66055d252322cb1033b8874b2e25e56"
+"Send a test email to %s","Test-E-Mail an %s senden","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","f32c88c119689577da81af4977975630"
+"Send message","Nachricht senden","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","747c6a3564774149c989884e0c581d53"
+"The button can only be clicked when the subject and the text have been entered. Before sending, the browser asks once more.","Der Button ist erst klickbar, wenn Betreff und Text eingegeben sind. Vor dem Versand fragt der Browser noch einmal nach.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","805b8189279f68dce23cd3057825aa71"
+"Sent","Gesendet","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","7f8c0283f16925caed8e632086b81b9c"
+"By","Von","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","53e5aa2c97fef1555d2511de8218c544"
+"confirmed","bestätigte","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","eda721c5f8c61daee37ca15ce3c4d881"
+"all","alle","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","a181a603769c1f98ad927e7367c7aa51"
+"winners","Gewinner","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","af07d66895fce93fbef8040fa06e2d6d"
+"Messages sent so far","Bisher gesendete Nachrichten","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","671069b3b79a1840373a6568632b1012"
+"Message to the participants","Nachricht an die Teilnehmer","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","c7db3704873e0614618577e07703e0a2"
 "open until %s","offen bis %s","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","1a36a40a323ab118ce9c4a0f0deb2364"
 "%d reminder(s)","%d Erinnerung(en)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","98b455bfdd388c9dfa44030ef3b1eb54"
 "after the winner email","nach der Gewinnermail","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","90c96dc555be0a432eaf4089638f8288"
@@ -748,6 +822,7 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Not sent","Nicht versendet","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","3c8d5a29d8493af7344222d7767eb978"
 "Prize sent","Preis versendet","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","1749bb873c22bc769cb2d4cd4f95426a"
 "Draw a replacement","Ersatz auslosen","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","c9662172de4c9bb510b95423a46f903c"
+"This prize draw is a draft: visitors do not see it, no emails are sent and nothing is drawn. Logged in prize draw managers see a preview on the page; entries are not saved there. Publish the page in the page editor to start the prize draw. As soon as somebody has taken part, it cannot be set back to a draft.","Dieses Gewinnspiel ist ein Entwurf: Besucher sehen es nicht, es werden keine E-Mails verschickt und nichts ausgelost. Angemeldete Gewinnspiel-Verantwortliche sehen auf der Seite eine Vorschau; Teilnahmen werden dort nicht gespeichert. Veröffentliche die Seite im Seiteneditor, um das Gewinnspiel zu starten. Sobald jemand teilgenommen hat, kann es nicht mehr auf Entwurf gesetzt werden.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","67cdc683e313ab72ec4d0d90f83ee13c"
 "Mode","Modus","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","650be61892bf690026089544abbd9d26"
 "automatic (winners are drawn and informed after the end)","automatisch (Gewinner werden nach dem Ende ausgelost und informiert)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","06f1ea6f3b7e2970ac4a7c0e53b66e6b"
 "manual","manuell","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","3c78b35502b2693fefdfc51cba3a53a5"
@@ -769,11 +844,9 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Download winners (CSV)","Gewinner herunterladen (CSV)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","fea96a92b2ea9410f20fec63a6935fcc"
 "Draw","Auslosung","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","2d03c2d5a7ec65ef4619e0582c272ec2"
 "%d sent","%d gesendet","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","6fa62ee89334eab1e0fb60e74b9a12fa"
-"%d in the queue","%d in der Warteschlange","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","835b6fa9f3f3f627804fa5ce2a58a726"
 "%d failed","%d fehlgeschlagen","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","532ce91e6342ea1bb2233d9ce64d5d40"
 "Failed emails were tried 3 times. Use ""Notify winners by email"" to queue them again.","Fehlgeschlagene E-Mails wurden 3-mal versucht. Mit „Gewinner per E-Mail benachrichtigen“ kommen sie wieder in die Warteschlange.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","40da7ff0f9b1b77c5f451cd2efe55768"
 "Batches of %1$d emails every %2$d minute(s).","Batches mit %1$d E-Mails alle %2$d Minute(n).","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","6aa260ad161cf6db72159401d6b92e09"
-"Send next batch now","Nächsten Batch jetzt senden","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","b18ba7639c131d0e60d0385130694dd1"
 "Winner emails","Gewinnermails","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","18620f263c96d8076a4dfcc225431328"
 "They are queued when the winners are informed and sent after the winner emails, in the batches of the cron job.","Sie kommen in die Warteschlange, wenn die Gewinner informiert werden, und werden nach den Gewinnermails in den Batches des Cron-Jobs verschickt.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","3a906aec3079bcd5ad71f26f2f4459f0"
 "Emails to the other participants","E-Mails an die anderen Teilnehmer","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","e935e446219e3b218798d867fbc19d17"
@@ -783,6 +856,7 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Email","E-Mail","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","ce8ae9da5b7cd6c3df2929543a9af92d"
 "Notified at","Benachrichtigt am","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","62b7d642fe97288f4d0572a13eb02292"
 "Prize confirmed","Gewinn bestätigt","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","fbccf78deab053f26700c142f4592e63"
+"no shipping","kein Versand","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","ac43d487a470ad8439df677937cc58d4"
 "in the queue","in der Warteschlange","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","e8f7b19ba7711a9e34c441302782d9f9"
 "failed","fehlgeschlagen","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","26934eb377001f66e37289a5c93fe284"
 "open","offen","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","7cef8a734855777c2a9d0caf42666e69"
@@ -833,14 +907,17 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Thank you for taking part! We have sent you an email: please confirm your email address with the link in it. Only confirmed entries take part in the draw.","Danke für deine Teilnahme! Wir haben dir eine E-Mail geschickt: Bitte bestätige deine E-Mail-Adresse mit dem Link darin. Nur bestätigte Teilnahmen kommen in die Auslosung.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","a48a2785beaf067683827542e60f7459"
 "does not meet the minimum age of %d years.","erfüllt das Mindestalter von %d Jahren nicht.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","319c91607321ce9bf6abf9944b96b1fd"
 "or a variant of it (e.g. with +) has already been used for this prize draw.","oder eine Variante davon (z. B. mit +) wurde für dieses Gewinnspiel bereits verwendet.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","00be44ce08059333398c20c387396dbf"
+"Preview of a draft: the entry was not saved.","Vorschau eines Entwurfs: Die Teilnahme wurde nicht gespeichert.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","d18ee1583b95685e3a9efd1450218e37"
 "Sorry, your entry could not be saved. Please try again later.","Leider konnte deine Teilnahme nicht gespeichert werden. Bitte versuche es später noch einmal.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","e624339a2a87375be835d5d9218f3d39"
+"Only for questions about the delivery of your prize.","Nur für Rückfragen zur Zustellung deines Gewinns.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","2a6f277c262444b8e33da43807376bf1"
+"Only for questions about your prize.","Nur für Rückfragen zu deinem Gewinn.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","c131c0280a6b1f69bd7061ab0978468e"
+"Confirm prize","Gewinn bestätigen","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","08ba566c51ce79f9e754de8f840c15cc"
+"Thank you! Your prize is confirmed. We have sent you an email with your details and will send you the prize soon.","Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","516a917ab1a6a6c6061897bf0149cbf1"
+"Thank you! Your prize is confirmed. We have sent you an email and will contact you soon about the handover of your prize.","Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail geschickt und melden uns bald wegen der Übergabe deines Gewinns.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","3553bcbebded3d1f8fe056e4513c961d"
 "Street and house number","Straße und Hausnummer","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","4d62b4da10ebdc5f72fe408418739161"
 "Postal code","PLZ","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","572ed696f21038e6cc6c86bb272a3222"
 "City","Ort","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","57d056ed0984166336b7879c2af3657f"
 "Country","Land","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","59716c97497eb9694541f7c3d37b1a4d"
-"Only for questions about the delivery of your prize.","Nur für Rückfragen zur Zustellung deines Gewinns.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","2a6f277c262444b8e33da43807376bf1"
-"Confirm prize","Gewinn bestätigen","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","08ba566c51ce79f9e754de8f840c15cc"
-"Thank you! Your prize is confirmed. We have sent you an email with your details and will send you the prize soon.","Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","516a917ab1a6a6c6061897bf0149cbf1"
 "Sorry, your prize could not be confirmed. The link may have expired.","Leider konnte dein Gewinn nicht bestätigt werden. Möglicherweise ist der Link abgelaufen.","","site/modules/FrontendPrizeDraw/src/ClaimForm.php","4ba017e20508763baff7871e27203762"
 "Decline prize","Auf den Gewinn verzichten","","site/modules/FrontendPrizeDraw/src/WithdrawForm.php","b1629266c3a804301e1fedef8c1026ca"
 "Withdraw participation","Teilnahme zurückziehen","","site/modules/FrontendPrizeDraw/src/WithdrawForm.php","de0a466f38a9615a5e77bd3c4ab95d13"

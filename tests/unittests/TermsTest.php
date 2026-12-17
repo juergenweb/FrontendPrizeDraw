@@ -103,6 +103,21 @@ final class TermsTest extends TestCase
         $this->assertStringNotContainsString('confirm their prize within', $html, 'no confirmation of the prize: no sentence');
     }
 
+    /** The sentence about the confirmation of the prize: postal address only for prizes that are sent by post */
+    public function testClaimRuleDependsOnTheShipping(): void
+    {
+        $module = $this->module();
+        $course = new Page(['fpd_prize_from' => 2, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Kochkurs', 'fpd_prize_noshipping' => 1]);
+        $bike = new Page(['fpd_prize_from' => 1, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Fahrrad']);
+        $all = $this->render($module, $this->draw());
+        $this->assertStringContainsString('and enter their postal address.', $all);
+        $none = $this->render($module, $this->draw(['fpd_prizes' => [new Page(['fpd_prize_from' => 1, 'fpd_prize_description' => 'Kochkurs', 'fpd_prize_noshipping' => 1])]]));
+        $this->assertStringContainsString('and enter a phone number for questions.', $none);
+        $this->assertStringNotContainsString('postal address', $none);
+        $some = $this->render($module, $this->draw(['fpd_prizes' => [$bike, $course]]));
+        $this->assertStringContainsString('for prizes that are sent by post also their postal address', $some);
+    }
+
     public function testOwnText(): void
     {
         $module = $this->module();

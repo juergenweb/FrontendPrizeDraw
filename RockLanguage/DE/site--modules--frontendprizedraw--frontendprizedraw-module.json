@@ -200,8 +200,14 @@
         "17165f34471602e231104cf5d33565a7": {
             "text": "Bitte gib dieselben Antworten in derselben Reihenfolge wie in der Standardsprache ein."
         },
+        "0c8ed89ae2fcabcb32eda5bcb0fbd29f": {
+            "text": "Dieses Gewinnspiel hat bereits Teilnehmer und kann deshalb nicht mehr auf Entwurf gesetzt werden. Um es zu stoppen, brich es auf der Verwaltungsseite ab."
+        },
         "faae6f48472b456fe427f4eeb416b3a8": {
             "text": "Die Preise"
+        },
+        "1fbcdd69f17baf0fc8c3389bbe20d99c": {
+            "text": "Vorschau eines Entwurfs: Besucher sehen dieses Gewinnspiel noch nicht, und Teilnahmen werden nicht gespeichert. Veröffentliche das Gewinnspiel im Seiteneditor, um es zu starten."
         },
         "3d9b3f4ac50b31215208fd93ff3f4025": {
             "text": "Leider kam deine Bestätigung zu spät: Die Gewinner wurden bereits ausgelost."
@@ -275,6 +281,9 @@
         "7e5262d7d24635675cc7d2d34fab1e30": {
             "text": "Das Gewinnspiel wurde abgebrochen."
         },
+        "8473dc46e7bc98827e349e3ef66a5b2e": {
+            "text": "Das Gewinnspiel ist ein Entwurf. Veröffentliche es zuerst im Seiteneditor."
+        },
         "febf258de4152444c4968fbdcf1a83b6": {
             "text": "Die Gewinner können erst nach dem Teilnahmeschluss ausgelost werden (%s)."
         },
@@ -296,8 +305,38 @@
         "8edcc7561c10078ef600996c78a22679": {
             "text": "Danke fürs Mitmachen!"
         },
+        "fbd6a66310cc9679429e0bd158fb1125": {
+            "text": "Das Gewinnspiel ist ein Entwurf: Es gibt noch keine Teilnehmer. Test-E-Mails sind möglich."
+        },
+        "ed2af4be7e1b06c8b98b4d617a2d74eb": {
+            "text": "Die vorige Nachricht wird noch versendet. Eine neue Nachricht kann gesendet werden, sobald sie fertig ist."
+        },
+        "5b164bf26f2d63f6de3daf52c0e8c8bb": {
+            "text": "Bitte Betreff und Text der Nachricht eingeben (mindestens in der Standardsprache)."
+        },
+        "347db12d122dc35afa28222986714791": {
+            "text": "In dieser Gruppe gibt es keine Teilnehmer."
+        },
+        "9b63f8177c7bedc8ea7914a18a29847a": {
+            "text": "Für die Testmails gibt es keine E-Mail-Adresse. Wähle einen Gewinnspiel-Verantwortlichen mit E-Mail-Adresse."
+        },
+        "78e8eaa33b1930e23d6b57bb4827fd70": {
+            "text": "Frau"
+        },
+        "2b95993380f8be6bd4bd46bf44f98db9": {
+            "text": "Max"
+        },
+        "ad695f53ae7569fb981fc95598e27e67": {
+            "text": "Mustermann"
+        },
+        "33de8979da3569b092a2ed7a45cf05de": {
+            "text": "Die Test-E-Mail konnte nicht gesendet werden."
+        },
         "08ba566c51ce79f9e754de8f840c15cc": {
             "text": "Gewinn bestätigen"
+        },
+        "9b1891e0162cdb8a006e9a3aee27bbf5": {
+            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem kurzen Formular weitergeleitet, bei dem du eine Telefonnummer für Rückfragen zur Übergabe deines Gewinns angibst:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
         },
         "5b782220b2a44f09cb5688098d528dcf": {
             "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und Telefonnummer angibst, damit wir dich kontaktieren bzw. dir den Preis zukommen lassen können:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
@@ -314,11 +353,20 @@
         "56ad4b71ab1e4a9c80d0c43be55323a4": {
             "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte gib bis %3$s deine Postanschrift und Telefonnummer an, damit wir dir deinen Gewinn zusenden können."
         },
+        "1c78c76eed2efd7e31b73c719103058e": {
+            "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte bestätige ihn bis %3$s und gib eine Telefonnummer für Rückfragen zur Übergabe an."
+        },
         "5c8880d47c2b25d30226e9121bf8ff25": {
             "text": "Du möchtest den Gewinn nicht? Dann verzichte hier darauf."
         },
+        "d7155ad2561ac458cfe9c6b9880d6abe": {
+            "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nDieser Preis wird nicht per Post verschickt, deshalb gibt es keine Postanschrift. Telefon für Rückfragen: {phone}\n\nBitte übergib den Preis jetzt, z. B. indem du die Zugangsdaten oder den Gutscheincode an {email} schickst."
+        },
         "d5736b5733cbc5a2e229a85ad31b24de": {
             "text": "Ein Gewinner hat den Gewinn bestätigt"
+        },
+        "13fce268694bb3406d612e39afb0d649": {
+            "text": "Markiere ihn danach auf der Verwaltungsseite als versendet."
         },
         "63150314294abed2f2ad8af7bca3e8ac": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken. Markiere ihn danach auf der Verwaltungsseite als versendet."
@@ -428,6 +476,12 @@
         "1a7d90b8b6aa3f6b256c2e0bc3b50ea7": {
             "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und ihre Postanschrift angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
         },
+        "519d8091bdabae402b40bd12c8b58b5e": {
+            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und eine Telefonnummer für Rückfragen angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
+        },
+        "158a9280f4d0414a9298582110d61a28": {
+            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und eine Telefonnummer für Rückfragen angeben, bei Preisen, die per Post verschickt werden, auch ihre Postanschrift. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
+        },
         "b8613261a166a81fb9430cbf7ae2bcb6": {
             "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht. Die Daten der Gewinner bleiben gespeichert, bis ihr Preis versendet wurde."
         },
@@ -463,6 +517,12 @@
         },
         "1a1f52bee1b07a1096b9368040b659c3": {
             "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail."
+        },
+        "588b2c1d41345b82d063b60cf3a449c0": {
+            "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Wir melden uns bald wegen der Übergabe deines Gewinns. Deine Telefonnummer für Rückfragen: {phone}"
+        },
+        "59105f3db6cc222207c7054f718f635b": {
+            "text": "Text für Preise ohne Versand (z. B. ein Kurs)"
         },
         "ba7cfbb0c5468074a6847b13edb27725": {
             "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“. Die Gewinner wurden ausgelost, leider warst du diesmal nicht dabei.\n\nWir drücken dir beim nächsten Mal die Daumen!"
@@ -676,18 +736,6 @@
         },
         "bf28b7d794223a5c1d7a86dc20a24eaf": {
             "text": "Gewinner informiert"
-        },
-        "9b63f8177c7bedc8ea7914a18a29847a": {
-            "text": "Für die Testmails gibt es keine E-Mail-Adresse. Wähle einen Gewinnspiel-Verantwortlichen mit E-Mail-Adresse."
-        },
-        "2b95993380f8be6bd4bd46bf44f98db9": {
-            "text": "Max"
-        },
-        "ad695f53ae7569fb981fc95598e27e67": {
-            "text": "Mustermann"
-        },
-        "78e8eaa33b1930e23d6b57bb4827fd70": {
-            "text": "Frau"
         },
         "4ed09dde84fdb2c9c81d463a8cf5fc26": {
             "text": "Hauptstraße 1"
@@ -1085,8 +1133,8 @@
         "4dec005204b45dd9d4571f90c1dfaef7": {
             "text": "Tage zur Bestätigung des Gewinns"
         },
-        "ac1ed01f79895be21a781de1ba333065": {
-            "text": "Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinnermail und geben Postanschrift und Telefonnummer an. Du bekommst die Daten per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung."
+        "f18a53a649133973343538de4df7afad": {
+            "text": "Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinnermail und geben ihre Telefonnummer und, bei Preisen, die per Post verschickt werden, ihre Postanschrift an. Du bekommst sie per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung."
         },
         "37fdba0a441f1e8af9e5794dee891de5": {
             "text": "Erinnerungen: 7 Tage nach der Gewinnermail und 2 Tage vor Ablauf der Frist. Nenne die Frist in den Teilnahmebedingungen."
@@ -1141,6 +1189,12 @@
         },
         "1aa3f6b7e649e36cba8e9e0c33762909": {
             "text": "Beschreibung des Preises. Links und Formatierungen sind erlaubt."
+        },
+        "744ef0d110f736c9a91592a89e57a6fc": {
+            "text": "Kein Versand"
+        },
+        "fb68a3e3b5dd0dd5625a9a78da68fb20": {
+            "text": "Für einen Preis, der nicht per Post verschickt wird, z. B. ein Kurs, ein Gutscheincode oder ein Download. Der Gewinner bestätigt dann nur den Gewinn und gibt eine Telefonnummer für Rückfragen an, aber keine Postanschrift."
         }
     }
 }

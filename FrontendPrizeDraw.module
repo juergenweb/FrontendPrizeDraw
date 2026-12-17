@@ -63,6 +63,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_prize_to' => ['sort-numeric-desc', 'orange'],
         'fpd_prize_image' => ['picture-o', 'orange'],
         'fpd_prize_description' => ['align-left', 'orange'],
+        'fpd_prize_noshipping' => ['truck', 'orange'],
         'fpd_min_age' => ['birthday-cake', 'pink'],
         'fpd_terms_page' => ['gavel', 'pink'],
         'fpd_question' => ['question-circle', 'violet'],
@@ -82,7 +83,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_cancel_reason' => ['comment-o', 'red'],
         'fpd_select_draw' => ['gift', 'cyan'],
     ];
-    public const SCHEMA_VERSION = 37; // raise when fields or table columns change: ready() then runs the update steps once
+    public const SCHEMA_VERSION = 40; // raise when fields or table columns change: ready() then runs the update steps once
 
     protected ParticipantRepository|null $participants = null;
 
@@ -159,7 +160,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.1.0',
+            'version' => '1.2.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -176,6 +177,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     {
         // remove all participants if a draw page gets deleted (GDPR)
         $this->addHookAfter('Pages::deleted', $this, 'hookDrawDeleted');
+        // a draw with participants cannot be set back to a draft (unpublished)
+        $this->addHookBefore('Pages::saveReady', $this, 'hookKeepPublished');
         // check in the page editor that the places of the prizes are complete and the prize question is set up correctly
         $this->addHookAfter('ProcessPageEdit::processInput', $this, 'hookValidateDraw');
         // field texts in the language of the user, own label for the title field of a draw
@@ -450,6 +453,28 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             if ($consolations) {
                 $this->wire('log')->save(self::LOG, sprintf('Mail queue: %d email(s) to participants who did not win sent.', $consolations));
             }
+            // the rest of the batch: messages of the prize draw managers (one try each)
+            $messages = 0;
+            $messageDraws = [];
+            foreach ($repository->queuedMessageBatch($this->getBatchSize() - count($batch) - $consolations) as $participant) {
+                $draw = $this->getDraw((int)$participant['draw_id']);
+                if (($batch || $consolations || $messages) && $pause) {
+                    usleep($pause * 1000);
+                }
+                $ok = $draw->id && $this->sendMessageMail($draw, $participant);
+                $repository->markMessage((int)$participant['id']);
+                $messageDraws[$draw->id] = $draw;
+                if ($ok) {
+                    $messages++;
+                } else {
+                    $this->wire('log')->save(self::LOG, sprintf('Draw %d: message to participant %d could not be sent.', $participant['draw_id'], $participant['id']));
+                }
+            }
+            foreach ($messageDraws as $id => $draw) {
+                if ($id && !$repository->countQueuedMessages($id)) {
+                    $this->wire('log')->save(self::LOG, sprintf('Draw %d: the message has been sent to all recipients.', $id));
+                }
+            }
             // queue of a draw finished: one email to its manager with all informed winners
             foreach ($draws as $id => $draw) {
                 if (!$id || $repository->mailStats($id)['queued']) {
@@ -461,7 +486,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                     array_values(array_filter($winners, fn($w) => (int)$w['mail_failed'])));
             }
             $this->wire('log')->save(self::LOG, sprintf('Mail queue: %d winner email(s) sent.', $sent));
-            return $sent + $consolations;
+            return $sent + $consolations + $messages;
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);
@@ -641,6 +666,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $stats = $this->participants()->statsForAllDraws();
         $sent = 0;
         foreach ($only ?? $this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             $end = (int)$draw->getUnformatted('fpd_end');
             if (!$end || $now < $end + $hours * 3600 || $draw->getUnformatted('fpd_drawn_at') || $draw->getUnformatted('fpd_deleted_at') || $this->isCancelled($draw)) {
                 continue;
@@ -805,6 +833,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $stats = $this->participants()->statsForAllDraws();
         $sent = 0;
         foreach ($only ?? $this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             $time = $this->getEscalationTime($draw);
             if (!$time || $now < $time || $cache->get(self::CACHE_ESCALATED . $draw->id) !== null) {
                 continue;
@@ -860,6 +891,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $done = 0;
         foreach ($only ?? $this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             $time = $this->getFallbackDrawTime($draw);
             if (!$time || $now < $time || $this->drawBlockers($draw, $now)) {
                 continue; // blocked (e.g. nobody in the draw): the reminders have told the managers
@@ -919,6 +953,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $draws = [];
         foreach ($only ?? $this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             if ($draw->getUnformatted('fpd_drawn_at') || $draw->getUnformatted('fpd_deleted_at') || $this->isCancelled($draw)) {
                 continue;
             }
@@ -990,6 +1027,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $now ??= time();
         $done = 0;
         foreach ($this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             if (!$this->isAutomatic($draw) || $draw->getUnformatted('fpd_drawn_at') || $draw->getUnformatted('fpd_deleted_at') || $this->isCancelled($draw)) {
                 continue;
             }
@@ -1147,6 +1187,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $done = 0;
         foreach ($draws ?? $this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             $time = $this->getAutoDeleteTime($draw);
             if (!$time || $now < $time || !$this->canDeletePersonalData($draw, $now)) {
                 continue;
@@ -1303,6 +1346,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $weekday = (int)date('N', $now);
         $sent = 0;
         foreach ($this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             // only while people can take part (the form is shown): not before the start, never after the end
             $state = Rules::drawState((int)$draw->getUnformatted('fpd_start'), (int)$draw->getUnformatted('fpd_end'), $now);
             if ($state !== Rules::STATE_RUNNING || $draw->getUnformatted('fpd_deleted_at') || $this->isCancelled($draw)) {
@@ -1880,7 +1926,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /**
      * Get the prizes of a draw, sorted by place
      * @param Page $draw
-     * @return array [['from' => 4, 'to' => 10, 'image' => Pageimage|null, 'description' => string, 'item' => Page], ...]
+     * @return array [['from' => 4, 'to' => 10, 'image' => Pageimage|null, 'description' => string, 'shipping' => bool, 'item' => Page], ...]
+     *     shipping: false for a prize without shipping (course, voucher code, ...): no postal address
      */
     public function getPrizes(Page $draw): array
     {
@@ -1904,6 +1951,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 'to' => $to,
                 'image' => $image,
                 'description' => (string)$item->getUnformatted('fpd_prize_description'),
+                'shipping' => !(int)$item->getUnformatted('fpd_prize_noshipping'),
                 'item' => $item,
             ];
         }
@@ -1925,6 +1973,28 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             }
         }
         return null;
+    }
+
+    /**
+     * Are the prizes of a draw sent by post?
+     * @param Page $draw
+     * @return string all (also without prizes), none or some
+     */
+    public function shippingOfPrizes(Page $draw): string
+    {
+        $shipping = array_unique(array_column($this->getPrizes($draw), 'shipping'));
+        return count($shipping) > 1 ? 'some' : ($shipping === [false] ? 'none' : 'all');
+    }
+
+    /**
+     * Is the prize of a place sent by post (the winner enters the postal address)? Without a prize: yes
+     * @param Page $draw
+     * @param int $place
+     * @return bool
+     */
+    public function isShippedPlace(Page $draw, int $place): bool
+    {
+        return (bool)($this->getPrizeForPlace($draw, $place)['shipping'] ?? true);
     }
 
     /**
@@ -2356,6 +2426,45 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     }
 
     /**
+     * Is a draw a draft? A draw is a draft as long as its page is unpublished: visitors do not see it, no email is
+     * sent and nothing is drawn. Only prize draw managers and superusers see a preview.
+     * @param Page $draw
+     * @return bool
+     */
+    public function isDraft(Page $draw): bool
+    {
+        return $draw->id > 0 && $draw->isUnpublished();
+    }
+
+    /**
+     * May the current user see a draw on the page? Published draws: everybody; drafts: only prize draw managers
+     * (permission frontend-prizedraw) and superusers, as a preview
+     * @param Page $draw
+     * @return bool
+     */
+    public function isVisible(Page $draw): bool
+    {
+        return !$this->isDraft($draw) || $this->canManage();
+    }
+
+    /**
+     * Before saving a draw: a draw with participants stays published (no way back to a draft), cancel it instead
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookKeepPublished(HookEvent $event): void
+    {
+        $page = $event->arguments(0);
+        if (!$page instanceof Page || !$page->id || !$page->template || $page->template->name !== self::TEMPLATE || !$page->isUnpublished()) {
+            return;
+        }
+        if ($this->participants()->countByDraw((int)$page->id) > 0) {
+            $page->removeStatus(Page::statusUnpublished);
+            $this->warning($this->_('This prize draw already has participants, so it cannot be set back to a draft. To stop it, cancel it on the management page.'));
+        }
+    }
+
+    /**
      * Get all prize draw pages
      * @return PageArray
      */
@@ -2405,8 +2514,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public function ___renderComplete(int|Page|null $draw = null): string
     {
         $draw = $this->getDraw($draw);
-        if (!$draw->id) {
-            return '';
+        if (!$draw->id || !$this->isVisible($draw)) {
+            return ''; // a draft is only shown to the prize draw managers
         }
         $out = '';
         $description = trim((string)$draw->getUnformatted('fpd_description'));
@@ -2468,8 +2577,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public function ___render(int|Page|null $draw = null): string
     {
         $draw = $this->getDraw($draw);
-        if (!$draw->id) {
-            return '';
+        if (!$draw->id || !$this->isVisible($draw)) {
+            return ''; // a draft is only shown to the prize draw managers
         }
         $html = $this->renderContent($draw);
         return $this->wrapDepth > 0 ? $html : $this->wrapDraw($draw, $html);
@@ -2483,7 +2592,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     protected function renderContent(Page $draw): string
     {
         $input = $this->wire('input');
-        $out = '';
+        $out = $this->isDraft($draw)
+            ? $this->renderAlert($this->_('Preview of a draft: visitors do not see this prize draw yet, and entries are not saved. Publish the prize draw in the page editor to start it.'), 'info')
+            : '';
 
         // cancelled: the notice with the reason instead of the form (also for confirmation links)
         if ($this->isCancelled($draw)) {
@@ -2975,11 +3086,7 @@ JS;
         }
         $out = '';
         foreach ($this->getPrizes($draw) as $prize) {
-            $image = '';
-            if ($prize['image']) {
-                $alt = $this->wire('sanitizer')->entities((string)$prize['image']->description);
-                $image = '<img class="fpd-prize-image" src="' . $prize['image']->url . '" alt="' . $alt . '" loading="lazy" style="max-width:100%;height:auto">';
-            }
+            $image = $this->prizeImagePageHtml($prize['image'], $prize['description']);
             $places = sprintf($this->_('%s place'), self::placesLabel($prize));
             $out .= '<li class="fpd-prize"><div class="fpd-prize-places">' . $places . '</div>' . $image
                 . '<div class="fpd-prize-description">' . $prize['description'] . '</div></li>';
@@ -3075,6 +3182,9 @@ JS;
             }
         }
 
+        if ($this->isDraft($draw)) {
+            return false; // preview of a draft: nothing is saved
+        }
         // one entry per mailbox: also a variant of a registered address (max+1@example.com, m.a.x@gmail.com)
         if ($this->participants()->emailExists((int)$draw->id, (string)($data['email'] ?? ''))) {
             $this->wire('log')->save(self::LOG, 'Could not save participant of draw ' . $draw->id . ': the email address or a variant of it already takes part.');
@@ -3365,6 +3475,9 @@ JS;
             return [$this->_('The prize draw has been cancelled.')];
         }
         $reasons = [];
+        if ($this->isDraft($draw)) {
+            $reasons[] = $this->_('The prize draw is a draft. Publish it in the page editor first.');
+        }
         $end = (int)$draw->getUnformatted('fpd_end');
         if (Rules::drawState((int)$draw->getUnformatted('fpd_start'), $end, $now) !== Rules::STATE_ENDED) {
             $reasons[] = $end
@@ -3548,7 +3661,7 @@ JS;
                 $values += $claimValues;
                 $htmlValues += $claimHtml;
                 if (!str_contains($body, '{claimlink}')) {
-                    $body .= "\n\n" . $this->getClaimMailText();
+                    $body .= "\n\n" . $this->getClaimMailText($this->isShippedPlace($draw, (int)($winner['place'] ?? 0)));
                 }
             }
             if (!str_contains($body, '{declinelink}')) {
@@ -3593,6 +3706,189 @@ JS;
                 ['winnerslink' => [$link, $url]] + $this->withdrawPlaceholders($draw, $participant)
             );
         });
+    }
+
+    // ------------------------------------------------------------------ messages of the managers to the participants
+
+    /**
+     * Why no message can be sent to the participants now (empty: it can be sent)
+     * @param Page $draw
+     * @return string
+     */
+    public function messageBlocker(Page $draw): string
+    {
+        return match (true) {
+            $this->isDraft($draw) => $this->_('The prize draw is a draft: there are no participants yet. Test emails are possible.'),
+            (bool)$draw->getUnformatted('fpd_deleted_at') => $this->_('The personal data of this prize draw has already been deleted.'),
+            $this->participants()->countQueuedMessages((int)$draw->id) > 0 => $this->_('The previous message is still being sent. A new message can be sent when it is finished.'),
+            default => '',
+        };
+    }
+
+    /**
+     * A message: subject and text per language (key 0 = default language), recipients
+     * @param array $message ['subject' => [languageId => text], 'body' => [languageId => HTML], 'group' => string]
+     * @return array the same, cleaned up
+     */
+    public function normalizeMessage(array $message): array
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $clean = ['subject' => [], 'body' => [], 'group' => isset(ParticipantRepository::MESSAGE_GROUPS[$message['group'] ?? '']) ? (string)$message['group'] : 'confirmed'];
+        foreach (['subject', 'body'] as $part) {
+            foreach ((array)($message[$part] ?? []) as $languageId => $text) {
+                $text = trim((string)$text);
+                if ($part === 'body') {
+                    $text = Rules::hasText($text) ? $sanitizer->purify($text) : '';
+                } else {
+                    $text = mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($text))), 0, 250);
+                }
+                if ($text !== '') {
+                    $clean[$part][(int)$languageId] = $text;
+                }
+            }
+        }
+        return $clean;
+    }
+
+    /**
+     * Subject or text of a message in a language, the default language if it is empty there
+     * @param array $message
+     * @param string $part subject or body
+     * @param int $languageId 0 = default language
+     * @return string
+     */
+    public static function messageText(array $message, string $part, int $languageId): string
+    {
+        return (string)($message[$part][$languageId] ?? $message[$part][0] ?? '');
+    }
+
+    /**
+     * The message that is being written (stored with every test email and every attempt to send)
+     * @param Page $draw
+     * @return array
+     */
+    public function getMessageDraft(Page $draw): array
+    {
+        return (array)($draw->meta('fpd_message_draft') ?: []);
+    }
+
+    /**
+     * @param Page $draw
+     * @param array|null $message null: remove the draft
+     * @return void
+     */
+    public function saveMessageDraft(Page $draw, ?array $message): void
+    {
+        if ($message === null) {
+            $draw->meta()->remove('fpd_message_draft');
+        } else {
+            $draw->meta('fpd_message_draft', $this->normalizeMessage($message));
+        }
+    }
+
+    /**
+     * The messages sent so far, newest first: time, subject (default language), group, recipients, user
+     * @param Page $draw
+     * @return array
+     */
+    public function getMessageHistory(Page $draw): array
+    {
+        return array_reverse((array)($draw->meta('fpd_messages') ?: []));
+    }
+
+    /**
+     * Send a message to the participants of a draw: the first batch at once, the rest through the mail queue
+     * @param Page $draw
+     * @param array $message see normalizeMessage()
+     * @param int|null $now
+     * @return array ['recipients' => int, 'sent' => int] sent: emails of the first batch
+     * @throws WireException
+     */
+    public function ___sendMessage(Page $draw, array $message, ?int $now = null): array
+    {
+        $now ??= time();
+        $message = $this->normalizeMessage($message);
+        if (($blocker = $this->messageBlocker($draw)) !== '') {
+            throw new WireException($blocker);
+        }
+        if (self::messageText($message, 'subject', 0) === '' || self::messageText($message, 'body', 0) === '') {
+            throw new WireException($this->_('Please enter the subject and the text of the message (at least in the default language).'));
+        }
+        $draw->meta('fpd_message', $message); // the queue sends this text
+        $recipients = $this->participants()->queueMessage((int)$draw->id, $message['group'], $now);
+        if (!$recipients) {
+            throw new WireException($this->_('There are no participants in this group.'));
+        }
+        $history = (array)($draw->meta('fpd_messages') ?: []);
+        $history[] = ['time' => $now, 'subject' => self::messageText($message, 'subject', 0), 'group' => $message['group'],
+            'recipients' => $recipients, 'user' => (string)$this->wire('user')?->name];
+        $draw->meta('fpd_messages', $history);
+        $this->saveMessageDraft($draw, null);
+        $this->wire('log')->save(self::LOG, sprintf('Draw %d: message "%s" to %d participant(s) (%s) queued.', $draw->id, self::messageText($message, 'subject', 0), $recipients, $message['group']));
+        return ['recipients' => $recipients, 'sent' => $this->processMailQueue($now, true)];
+    }
+
+    /**
+     * The email with a message to one participant, in the language of the registration
+     * @param Page $draw
+     * @param array $participant row of the participants table
+     * @param array|null $message default: the message that is being sent
+     * @return bool
+     */
+    public function ___sendMessageMail(Page $draw, array $participant, ?array $message = null): bool
+    {
+        $message ??= (array)($draw->meta('fpd_message') ?: []);
+        $language = $this->participantLanguage($participant);
+        $subject = self::messageText($message, 'subject', $language);
+        $body = self::messageText($message, 'body', $language);
+        if ($subject === '' || $body === '') {
+            return false;
+        }
+        return $this->inLanguage($language, function () use ($draw, $participant, $subject, $body): bool {
+            $sanitizer = $this->wire('sanitizer');
+            $names = ['gender' => (string)($participant['gender'] ?? ''), 'firstname' => (string)$participant['firstname'],
+                'lastname' => (string)$participant['lastname'], 'title' => (string)$draw->getUnformatted('title')];
+            $html = Rules::replacePlaceholders($body, array_map(fn($value) => $sanitizer->entities($value), $names));
+            $text = Rules::replacePlaceholders(Rules::htmlToText($body), $names);
+            return $this->sendMail(
+                (string)$participant['email'],
+                $subject,
+                $this->withWithdrawText('{message}'),
+                (string)$draw->getUnformatted('title'),
+                $names,
+                ['message' => ['<div>' . $html . '</div>', $text]] + $this->withdrawPlaceholders($draw, $participant)
+            );
+        });
+    }
+
+    /**
+     * Send a message once as a test email (sample participant, language of the current user)
+     * @param Page $draw
+     * @param array $message
+     * @return string the recipient
+     * @throws WireException
+     */
+    public function sendTestMessage(Page $draw, array $message): string
+    {
+        $to = $this->getTestRecipient($draw);
+        if (!$this->wire('sanitizer')->email($to)) {
+            throw new WireException($this->_('There is no email address for the test emails. Choose a prize draw manager with an email address.'));
+        }
+        $message = $this->normalizeMessage($message);
+        if (self::messageText($message, 'subject', 0) === '' || self::messageText($message, 'body', 0) === '') {
+            throw new WireException($this->_('Please enter the subject and the text of the message (at least in the default language).'));
+        }
+        $participant = ['id' => 0, 'email' => $to, 'gender' => $this->asksGender() ? $this->_('Ms') : '',
+            'firstname' => $this->_('Jane'), 'lastname' => $this->_('Doe'), 'language_id' => $this->getCurrentLanguageId()];
+        $this->testRecipient = $to;
+        try {
+            if (!$this->sendMessageMail($draw, $participant, $message)) {
+                throw new WireException($this->_('The test email could not be sent.'));
+            }
+        } finally {
+            $this->testRecipient = '';
+        }
+        return $to;
     }
 
     // ------------------------------------------------------------------ confirmation of the prize by the winner
@@ -3689,10 +3985,14 @@ JS;
 
     /**
      * Text about the confirmation in the winner email (added if the text of the draw has no {claimlink})
+     * @param bool $shipping false for a prize without shipping: no postal address
      * @return string
      */
-    public function getClaimMailText(): string
+    public function getClaimMailText(bool $shipping = true): string
     {
+        if (!$shipping) {
+            return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you enter a phone number for questions about the handover of your prize:\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
+        }
         return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a form where you enter your postal address and phone number, so that we can contact you and send you your prize:\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
     }
 
@@ -3729,12 +4029,14 @@ JS;
         }
         $prize = $this->getPrizeForPlace($draw, (int)$winner['place']);
         $intro = '<div class="fpd-claim-intro"><p>' . $this->wire('sanitizer')->entities(sprintf(
-            $this->_('Congratulations, %1$s! You have won the %2$s prize. Please enter your postal address and phone number by %3$s, so that we can send you your prize.'),
+            ($prize['shipping'] ?? true)
+                ? $this->_('Congratulations, %1$s! You have won the %2$s prize. Please enter your postal address and phone number by %3$s, so that we can send you your prize.')
+                : $this->_('Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s and enter a phone number for questions about the handover.'),
             $name, $winner['place'] . '.', date('d.m.Y H:i', $deadline))) . '</p>'
             . (trim(strip_tags((string)($prize['description'] ?? ''))) !== '' ? '<div class="fpd-claim-prize">' . $prize['description'] . '</div>' : '')
             . '</div>';
         require_once __DIR__ . '/src/ClaimForm.php';
-        $form = new ClaimForm($draw, $winner, $this, $this->getClaimUrl($draw, $winner));
+        $form = new ClaimForm($draw, $winner, $this, $this->getClaimUrl($draw, $winner), $prize['shipping'] ?? true);
         $html = $form->render();
         $decline = '<p class="fpd-claim-decline"><a href="' . $this->wire('sanitizer')->entities($this->getWithdrawUrl($draw, $winner)) . '">'
             . $this->wire('sanitizer')->entities($this->_('You do not want the prize? Decline it here.')) . '</a></p>';
@@ -3745,7 +4047,7 @@ JS;
      * The winner confirms the prize: the address is stored, the managers get it by email, the winner gets a confirmation
      * @param Page $draw
      * @param array $winner row of the participants table
-     * @param array $data street, zip, city, country, phone
+     * @param array $data street, zip, city, country, phone (prizes without shipping: phone only)
      * @param int|null $now
      * @return bool false if the prize cannot be confirmed (any more)
      */
@@ -3793,6 +4095,14 @@ JS;
         $prize = $this->getPrizeForPlace($draw, (int)$winner['place']);
         $description = (string)($prize['description'] ?? '');
         $address = $this->formatAddress($winner);
+        if (!($prize['shipping'] ?? true)) {
+            $body = $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nThis prize is not sent by post, so there is no postal address. Phone for questions: {phone}\n\nPlease hand over the prize now, e.g. send the access details or the voucher code to {email}.");
+            return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
+                $body . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as sent on the management page.') : ''),
+                ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
+                    'place' => $winner['place'] . '.', 'phone' => (string)($winner['phone'] ?? '')],
+                ['prize' => [$description, trim(html_entity_decode(strip_tags($description), ENT_QUOTES, 'UTF-8'))]]);
+        }
         return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
             $this->tracksShipping()
                 ? $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now. Mark it as sent on the management page.")
@@ -3816,10 +4126,11 @@ JS;
         // in the language of the participant (registration): texts of the module, of the draw and the links
         return $this->inLanguage($this->participantLanguage($winner), function () use ($draw, $winner): bool {
             $address = $this->formatAddress($winner);
+            $shipping = $this->isShippedPlace($draw, (int)($winner['place'] ?? 0));
             return $this->sendMail(
                 (string)$winner['email'],
                 $this->getDrawMailText($draw, 'claimed', 'subject'),
-                $this->getDrawMailText($draw, 'claimed', 'body'),
+                $this->getDrawMailText($draw, 'claimed', $shipping ? 'body' : 'bodynoshipping'),
                 $this->_('Prize confirmed'),
                 ['gender' => (string)($winner['gender'] ?? ''), 'firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
                     'title' => (string)$draw->getUnformatted('title'), 'phone' => (string)($winner['phone'] ?? '')],
@@ -3840,10 +4151,11 @@ JS;
         // in the language of the participant (registration): texts of the module, of the draw and the links
         return $this->inLanguage($this->participantLanguage($winner), function () use ($draw, $winner, $level): bool {
             [$values, $htmlValues] = $this->claimPlaceholders($draw, $winner);
+            $shipping = $this->isShippedPlace($draw, (int)($winner['place'] ?? 0));
             return $this->sendMail(
                 (string)$winner['email'],
                 $this->getDrawMailText($draw, 'claimreminder', $level >= 2 ? 'lastsubject' : 'subject'),
-                $this->withClaimTexts($this->getDrawMailText($draw, 'claimreminder', 'body')),
+                $this->withClaimTexts($this->getDrawMailText($draw, 'claimreminder', $shipping ? 'body' : 'bodynoshipping'), $shipping),
                 $this->_('Please confirm your prize'),
                 $values + ['gender' => (string)($winner['gender'] ?? ''), 'firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
                     'title' => (string)$draw->getUnformatted('title'), 'place' => $winner['place'] . '.'],
@@ -3884,6 +4196,9 @@ JS;
         $now ??= time();
         $result = ['reminders' => 0, 'redraws' => 0];
         foreach ($only ?? $this->getDraws() as $draw) {
+            if ($this->isDraft($draw)) {
+                continue; // draft: no emails, no draw, no deletion
+            }
             if (!$draw->getUnformatted('fpd_drawn_at') || $draw->getUnformatted('fpd_deleted_at') || $this->isCancelled($draw)) {
                 continue;
             }
@@ -4267,8 +4582,11 @@ JS;
             'agerule' => $minAge > 0 ? $e(sprintf($this->_('Participants must be at least %d years old.'), $minAge)) : '',
             'questionrule' => trim((string)$draw->getUnformatted('fpd_question')) !== ''
                 ? $e($this->_('Only participants who answer the prize question correctly take part in the draw.')) : '',
-            'claimrule' => $claimDays > 0
-                ? $e(sprintf($this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'), $claimDays)) : '',
+            'claimrule' => $claimDays > 0 ? $e(sprintf(match ($this->shippingOfPrizes($draw)) {
+                'all' => $this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'),
+                'none' => $this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter a phone number for questions. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'),
+                default => $this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter a phone number for questions, for prizes that are sent by post also their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'),
+            }, $claimDays)) : '',
             'deletionrule' => $deleteDays > 0
                 ? ($this->tracksShipping()
                     ? $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation. The data of the winners is kept until their prize has been sent.'), $deleteDays))
@@ -4361,6 +4679,11 @@ JS;
             . ($this->getReturnEmail() !== ''
                 ? $this->_('If something is wrong, please contact us by email: {contactemail}')
                 : $this->_('If something is wrong, please contact us by email.'));
+        $claimedNoShipping = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}") . "\n\n"
+            . ($this->getReturnEmail() !== ''
+                ? $this->_('If something is wrong, please contact us by email: {contactemail}')
+                : $this->_('If something is wrong, please contact us by email.'));
+        $noShipping = $this->_('Text for prizes without shipping (e.g. a course)');
         $loser = $this->_("Hello {firstname},\n\nthank you for taking part in \"{title}\". The winners have been drawn, and unfortunately you were not among them this time.\n\nWe keep our fingers crossed for you next time!");
         return [
             'optin' => [
@@ -4409,6 +4732,7 @@ JS;
                 'parts' => [
                     'subject' => [$subject, $this->_('Your prize in "{title}" is confirmed'), 1],
                     'body' => [$text, $claimed, 9],
+                    'bodynoshipping' => [$noShipping, $claimedNoShipping, 7],
                 ],
                 'placeholders' => $common . ', {address}, {phone}',
             ],
@@ -4418,6 +4742,7 @@ JS;
                     'subject' => [$this->_('Subject of the first reminder'), $this->_('Reminder: please confirm your prize in "{title}"'), 1],
                     'lastsubject' => [$this->_('Subject of the last reminder'), $this->_('Last reminder: please confirm your prize in "{title}"'), 1],
                     'body' => [$text, $this->_("Hello {firstname},\n\nyou have won the {place} prize in \"{title}\", but you have not confirmed it yet.") . "\n\n" . $this->getClaimMailText() . "\n\n" . $this->getDeclineMailText(), 12],
+                    'bodynoshipping' => [$noShipping, $this->_("Hello {firstname},\n\nyou have won the {place} prize in \"{title}\", but you have not confirmed it yet.") . "\n\n" . $this->getClaimMailText(false) . "\n\n" . $this->getDeclineMailText(), 12],
                 ],
                 'placeholders' => $common . ', {place}, {claimlink}, {claimdeadline}, {declinelink}' . $withdraw,
             ],
@@ -4469,12 +4794,13 @@ JS;
     /**
      * Add the texts with the link to confirm and to decline the prize if an own text does not contain them
      * @param string $body
+     * @param bool $shipping false for a prize without shipping
      * @return string
      */
-    protected function withClaimTexts(string $body): string
+    protected function withClaimTexts(string $body, bool $shipping = true): string
     {
         if (!str_contains($body, '{claimlink}')) {
-            $body .= "\n\n" . $this->getClaimMailText();
+            $body .= "\n\n" . $this->getClaimMailText($shipping);
         }
         return str_contains($body, '{declinelink}') ? $body : $body . "\n\n" . $this->getDeclineMailText();
     }
@@ -4606,6 +4932,37 @@ JS;
 
     /** Width of the prize image in the winner email (pixels; most email clients show 600px wide content) */
     public const MAIL_IMAGE_WIDTH = 560;
+
+    /** Largest width of a prize image on the page (a smaller copy of larger images) */
+    public const PAGE_IMAGE_WIDTH = 800;
+
+    /**
+     * The image of a prize in the list of prizes on the page: a smaller copy of large images, with width and height
+     * (the browser reserves the space, the page does not jump while loading)
+     * @param mixed $image Pageimage or null
+     * @param string $description prize description (HTML), used as alternative text if the image has no description
+     * @return string HTML, empty without an image
+     */
+    public function prizeImagePageHtml(mixed $image, string $description = ''): string
+    {
+        if (!is_object($image) || !method_exists($image, 'width') || !method_exists($image, 'height')) {
+            return '';
+        }
+        if ((int)$image->width() > self::PAGE_IMAGE_WIDTH) {
+            $image = $image->width(self::PAGE_IMAGE_WIDTH); // smaller copy, the original stays as it is
+        }
+        $sanitizer = $this->wire('sanitizer');
+        $alt = trim((string)$image->get('description'));
+        if ($alt === '') {
+            $alt = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($description), ENT_QUOTES, 'UTF-8')));
+        }
+        $width = (int)$image->width();
+        $height = (int)$image->height();
+        return '<img class="fpd-prize-image" src="' . $sanitizer->entities((string)$image->get('url')) . '"'
+            . ' alt="' . $sanitizer->entities(mb_substr($alt, 0, 150)) . '"'
+            . ($width && $height ? ' width="' . $width . '" height="' . $height . '"' : '')
+            . ' loading="lazy" decoding="async" style="max-width:100%;height:auto">';
+    }
 
     /**
      * The image of a prize for the HTML version of the winner email: a copy with the email width, absolute URL
@@ -4946,6 +5303,9 @@ JS;
         $claimWinner = $participant + ['id' => 0, 'place' => 1,
             'claim_deadline' => date('Y-m-d H:i:s', time() + 2 * 86400), 'street' => $this->_('Main Street 1'),
             'zip' => '1010', 'city' => $this->_('Vienna'), 'country' => $this->_('Austria'), 'phone' => '+43 660 1234567'];
+        if (!$this->isShippedPlace($draw, 1)) {
+            $claimWinner = array_merge($claimWinner, ['street' => '', 'zip' => '', 'city' => '', 'country' => '']); // the 1st prize is not sent by post
+        }
         $senders = [
             'confirmation' => fn() => $this->sendConfirmationMail($draw, $participant, $confirmUrl),
             'reminder' => fn() => $this->sendReminderMail($draw, $participant, $confirmUrl),
@@ -5599,7 +5959,7 @@ JS;
             'fpd_claim_days' => [
                 'type' => 'FieldtypeInteger',
                 'label' => $this->_('Days to confirm the prize'),
-                'description' => $this->_('The winners confirm their prize with a link in the winner email and enter their postal address and phone number. You get them by email. Without a confirmation in time the prize is drawn again. 0 = no confirmation.'),
+                'description' => $this->_('The winners confirm their prize with a link in the winner email and enter their phone number and, for prizes that are sent by post, their postal address. You get them by email. Without a confirmation in time the prize is drawn again. 0 = no confirmation.'),
                 'notes' => $this->_('Reminders: 7 days after the winner email and 2 days before the deadline. Mention the deadline in the terms of participation.'),
                 'min' => 0,
                 'max' => 365,
@@ -5712,6 +6072,11 @@ JS;
                 'contentType' => FieldtypeTextarea::contentTypeHTML,
                 'rows' => 5,
             ],
+            'fpd_prize_noshipping' => [
+                'type' => 'FieldtypeCheckbox',
+                'label' => $this->_('No shipping'),
+                'description' => $this->_('Check this for a prize that is not sent by post, e.g. a course, a voucher code or a download. The winner then only confirms the prize and enters a phone number for questions, but no postal address.'),
+            ],
         ];
         return $this->withLanguageFieldtypes($definitions);
     }
@@ -5766,6 +6131,9 @@ JS;
     protected function runUpgrade(): void
     {
         $modules = $this->wire('modules');
+        if ((int)$this->get('schemaVersion') && (int)$this->get('schemaVersion') < 39) {
+            $this->publishOlderDraws();
+        }
         foreach (['FieldtypeRepeater', 'FieldtypeOptions', 'LazyCron'] as $name) {
             if (!$modules->isInstalled($name)) {
                 $modules->install($name);
@@ -5788,6 +6156,26 @@ JS;
         }
         $this->set('schemaVersion', self::SCHEMA_VERSION);
         $this->wire('modules')->saveConfig($this, 'schemaVersion', self::SCHEMA_VERSION);
+    }
+
+    /**
+     * Before drafts existed the status "unpublished" of a draw had no meaning: the draws of older versions are
+     * published once, so that no running prize draw disappears with the update
+     * @return int number of published draws
+     */
+    protected function publishOlderDraws(): int
+    {
+        $published = 0;
+        foreach ($this->wire('pages')->find('template=' . self::TEMPLATE . ', status=' . Page::statusUnpublished . ', include=all') as $draw) {
+            $draw->of(false);
+            $draw->removeStatus(Page::statusUnpublished);
+            $this->wire('pages')->save($draw, ['quiet' => true, 'noHooks' => true]);
+            $published++;
+        }
+        if ($published) {
+            $this->wire('log')->save(self::LOG, sprintf('Update: %d prize draw(s) of an older version published.', $published));
+        }
+        return $published;
     }
 
     /**

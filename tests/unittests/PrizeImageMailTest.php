@@ -64,6 +64,41 @@ final class PrizeImageMailTest extends TestCase
         $this->assertSame('', (new FrontendPrizeDraw())->prizeImageHtml((object)[], 'text'));
     }
 
+    // ------------------------------------------------------------------ the image on the page
+
+    /** Stand-in for a Pageimage with url and height (4:3) */
+    private function pageImage(int $width, string $description = ''): object
+    {
+        return new class($width, $description) {
+            public function __construct(private int $w, private string $description) {}
+            public function width(int $n = 0): int|object { return $n ? new self($n, $this->description) : $this->w; }
+            public function height(): int { return intdiv($this->w * 3, 4); }
+            public function get(string $key): string
+            {
+                return match ($key) { 'description' => $this->description, 'url' => '/site/assets/files/1/prize.' . $this->w . 'x0.jpg', default => '' };
+            }
+        };
+    }
+
+    public function testLargeImagesOnThePageAreResized(): void
+    {
+        $html = (new FrontendPrizeDraw())->prizeImagePageHtml($this->pageImage(4000, 'Kochtopf'));
+        $this->assertStringContainsString('src="/site/assets/files/1/prize.' . FrontendPrizeDraw::PAGE_IMAGE_WIDTH . 'x0.jpg"', $html, 'the smaller copy');
+        $this->assertStringContainsString('width="800" height="600"', $html, 'the browser reserves the space');
+        $this->assertStringContainsString('alt="Kochtopf"', $html);
+        $this->assertStringContainsString('loading="lazy"', $html);
+        $this->assertStringContainsString('class="fpd-prize-image"', $html);
+    }
+
+    public function testSmallImagesOnThePageKeepTheirSize(): void
+    {
+        $html = (new FrontendPrizeDraw())->prizeImagePageHtml($this->pageImage(400), '<p>Ein <b>Kurs</b></p>');
+        $this->assertStringContainsString('prize.400x0.jpg', $html);
+        $this->assertStringContainsString('width="400" height="300"', $html);
+        $this->assertStringContainsString('alt="Ein Kurs"', $html, 'without description: the text of the prize');
+        $this->assertSame('', (new FrontendPrizeDraw())->prizeImagePageHtml(null));
+    }
+
     /** A real Pageimage has the hookable ___httpUrl(), called as httpUrl() through __call() */
     public function testHookableHttpUrl(): void
     {

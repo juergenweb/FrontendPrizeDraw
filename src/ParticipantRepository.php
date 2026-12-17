@@ -72,6 +72,7 @@ class ParticipantRepository extends Wire
             `shipped_at` DATETIME NULL DEFAULT NULL,
             `forfeited_at` DATETIME NULL DEFAULT NULL,
             `anonymized_at` DATETIME NULL DEFAULT NULL,
+            `message_queued_at` DATETIME NULL DEFAULT NULL,
             `created` DATETIME NOT NULL,
             `confirmed_at` DATETIME NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
@@ -82,6 +83,7 @@ class ParticipantRepository extends Wire
             KEY `draw_winner` (`draw_id`, `is_winner`),
             KEY `queued` (`queued_at`),
             KEY `consolation_queued` (`consolation_queued_at`),
+            KEY `message_queued` (`message_queued_at`),
             KEY `reminder_token` (`reminder_token`)
         ) ENGINE=$engine DEFAULT CHARSET=$charset";
 
@@ -135,6 +137,8 @@ class ParticipantRepository extends Wire
             'anonymized_at' => "DATETIME NULL DEFAULT NULL AFTER `forfeited_at`",
             // the address without sub-address (+...) and Gmail dots: one entry per mailbox
             'email_key' => "VARCHAR(250) NULL DEFAULT NULL AFTER `email`, ADD KEY `draw_email_key` (`draw_id`, `email_key`)",
+            // a message of the prize draw managers to the participants, sent through the mail queue
+            'message_queued_at' => "DATETIME NULL DEFAULT NULL AFTER `anonymized_at`, ADD KEY `message_queued` (`message_queued_at`)",
         ];
     }
 
@@ -661,7 +665,93 @@ class ParticipantRepository extends Wire
     public function countQueued(): int
     {
         return (int)$this->wire('database')->query('SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `queued_at` IS NOT NULL AND `is_winner` = 1')->fetchColumn()
-            + $this->countQueuedConsolations();
+            + $this->countQueuedConsolations() + $this->countQueuedMessages();
+    }
+
+    // ------------------------------------------------------------------ messages of the managers to the participants
+
+    /** Recipients of a message: all confirmed participants, also the unconfirmed ones, or only the winners */
+    public const MESSAGE_GROUPS = [
+        'confirmed' => '`status` = 1 AND `anonymized_at` IS NULL',
+        'all' => '`anonymized_at` IS NULL',
+        'winners' => '`is_winner` = 1 AND `anonymized_at` IS NULL',
+    ];
+
+    /**
+     * Number of recipients of a message
+     * @param int $drawId
+     * @param string $group key of MESSAGE_GROUPS
+     * @return int
+     */
+    public function countMessageRecipients(int $drawId, string $group): int
+    {
+        $condition = self::MESSAGE_GROUPS[$group] ?? self::MESSAGE_GROUPS['confirmed'];
+        $query = $this->wire('database')->prepare('SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND ' . $condition);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return (int)$query->fetchColumn();
+    }
+
+    /**
+     * Put a message to a group of participants into the mail queue
+     * @param int $drawId
+     * @param string $group key of MESSAGE_GROUPS
+     * @param int|null $now
+     * @return int number of queued emails
+     */
+    public function queueMessage(int $drawId, string $group, ?int $now = null): int
+    {
+        $condition = self::MESSAGE_GROUPS[$group] ?? self::MESSAGE_GROUPS['confirmed'];
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `message_queued_at` = :now
+            WHERE `draw_id` = :draw AND `message_queued_at` IS NULL AND ' . $condition);
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount();
+    }
+
+    /**
+     * The next queued messages of all draws, oldest first
+     * @param int $limit
+     * @return array rows of the participants table
+     */
+    public function queuedMessageBatch(int $limit): array
+    {
+        if ($limit < 1) {
+            return [];
+        }
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '`
+            WHERE `message_queued_at` IS NOT NULL ORDER BY `message_queued_at`, `draw_id`, `id` LIMIT ' . $limit);
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * A message was sent (or could not be sent: it is not tried again)
+     * @param int $participantId
+     * @return void
+     */
+    public function markMessage(int $participantId): void
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `message_queued_at` = NULL WHERE `id` = :id');
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
+     * Number of queued messages, of one draw or of all draws
+     * @param int|null $drawId
+     * @return int
+     */
+    public function countQueuedMessages(?int $drawId = null): int
+    {
+        $query = $this->wire('database')->prepare('SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `message_queued_at` IS NOT NULL'
+            . ($drawId !== null ? ' AND `draw_id` = :draw' : ''));
+        if ($drawId !== null) {
+            $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        }
+        $query->execute();
+        return (int)$query->fetchColumn();
     }
 
     // ------------------------------------------------------------------ "Sorry, you have not won" emails (in the same queue, after the winners)
@@ -882,7 +972,7 @@ class ParticipantRepository extends Wire
         $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
         $query->execute();
         $ids = array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
-        $update = $database->prepare('UPDATE `' . self::TABLE . '` SET `email` = :email, `email_key` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL,
+        $update = $database->prepare('UPDATE `' . self::TABLE . '` SET `email` = :email, `email_key` = NULL, `message_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL,
             `birthdate` = NULL, `token` = NULL, `reminder_token` = NULL, `anonymized_at` = :now WHERE `id` = :id');
         foreach ($ids as $id) {
             $update->execute([':email' => 'anonymized-' . $id . '@invalid', ':now' => date('Y-m-d H:i:s', $now ?? time()), ':id' => $id]);

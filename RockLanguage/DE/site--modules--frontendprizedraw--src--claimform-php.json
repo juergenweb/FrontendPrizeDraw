@@ -2,6 +2,21 @@
     "file": "site/modules/FrontendPrizeDraw/src/ClaimForm.php",
     "textdomain": "site--modules--frontendprizedraw--src--claimform-php",
     "translations": {
+        "2a6f277c262444b8e33da43807376bf1": {
+            "text": "Nur für Rückfragen zur Zustellung deines Gewinns."
+        },
+        "c131c0280a6b1f69bd7061ab0978468e": {
+            "text": "Nur für Rückfragen zu deinem Gewinn."
+        },
+        "08ba566c51ce79f9e754de8f840c15cc": {
+            "text": "Gewinn bestätigen"
+        },
+        "516a917ab1a6a6c6061897bf0149cbf1": {
+            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu."
+        },
+        "3553bcbebded3d1f8fe056e4513c961d": {
+            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail geschickt und melden uns bald wegen der Übergabe deines Gewinns."
+        },
         "4d62b4da10ebdc5f72fe408418739161": {
             "text": "Straße und Hausnummer"
         },
@@ -13,15 +28,6 @@
         },
         "59716c97497eb9694541f7c3d37b1a4d": {
             "text": "Land"
-        },
-        "2a6f277c262444b8e33da43807376bf1": {
-            "text": "Nur für Rückfragen zur Zustellung deines Gewinns."
-        },
-        "08ba566c51ce79f9e754de8f840c15cc": {
-            "text": "Gewinn bestätigen"
-        },
-        "516a917ab1a6a6c6061897bf0149cbf1": {
-            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu."
         },
         "4ba017e20508763baff7871e27203762": {
             "text": "Leider konnte dein Gewinn nicht bestätigt werden. Möglicherweise ist der Link abgelaufen."

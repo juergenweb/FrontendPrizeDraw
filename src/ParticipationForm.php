@@ -213,7 +213,9 @@ class ParticipationForm extends Form
                 'answer' => (string)($this->getValue('answer') ?? ''),
             ]);
             if (!$this->registered) {
-                $this->setSuccessMsg($this->_('Sorry, your entry could not be saved. Please try again later.'));
+                $this->setSuccessMsg($this->module->isDraft($this->draw)
+                    ? $this->_('Preview of a draft: the entry was not saved.')
+                    : $this->_('Sorry, your entry could not be saved. Please try again later.'));
             }
         }
         return parent::render();

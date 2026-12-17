@@ -600,7 +600,7 @@ final class QuizAdminTest extends TestCase
     {
         $draw = $this->createDraw();
         $file = sys_get_temp_dir() . '/fpd-test-prize-' . bin2hex(random_bytes(3)) . '.png';
-        $gd = imagecreatetruecolor(800, 400);
+        $gd = imagecreatetruecolor(1600, 800);
         imagepng($gd, $file);
         try {
             $draw->of(false);
@@ -616,6 +616,9 @@ final class QuizAdminTest extends TestCase
             $this->assertMatchesRegularExpression('#<img src="https?://[^"]+/site/assets/files/[^"]+\.png" alt="[^"]*" width="' . \ProcessWire\FrontendPrizeDraw::MAIL_IMAGE_WIDTH . '"#', $mail->bodyHTML, 'absolute URL of the smaller copy');
             $this->assertStringNotContainsString('<img', $mail->body);
             $this->assertStringNotContainsString('{image}', $mail->body);
+
+            // on the page: a smaller copy with width and height
+            $this->assertMatchesRegularExpression('#<img class="fpd-prize-image" src="[^"]*/site/assets/files/[^"]+\.png" alt="[^"]*" width="' . \ProcessWire\FrontendPrizeDraw::PAGE_IMAGE_WIDTH . '" height="400"#', $this->module()->renderPrizes($draw));
         } finally {
             @unlink($file);
         }

@@ -94,6 +94,46 @@ final class ParticipationTest extends TestCase
         }
     }
 
+    /** A draw with an unpublished page is a draft: guests see nothing, managers a preview; no entries, no draw */
+    public function testDraft(): void
+    {
+        $users = $this->api('users');
+        $current = $this->api('user');
+        $module = $this->module();
+        $draw = $this->createDraw();
+        $draw->of(false);
+        $draw->addStatus(\ProcessWire\Page::statusUnpublished);
+        $this->api('pages')->save($draw, ['quiet' => true]);
+        $draw = $this->api('pages')->getFresh($draw->id);
+        $this->assertTrue($module->isDraft($draw));
+        try {
+            $users->setCurrentUser($users->getGuestUser());
+            $this->assertFalse($module->isVisible($draw));
+            $this->assertSame('', $module->render($draw), 'guests see nothing');
+            $this->assertSame('', $module->renderComplete($draw));
+
+            $users->setCurrentUser($current); // superuser
+            $html = html_entity_decode($module->renderComplete($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString($this->t('Preview of a draft: visitors do not see this prize draw yet, and entries are not saved. Publish the prize draw in the page editor to start it.'), $html);
+            $this->assertStringContainsString('name="fpd-' . $draw->id . '-email"', $html, 'the form in the preview');
+            $this->assertFalse($module->registerParticipant($draw, ['firstname' => 'A', 'lastname' => 'B', 'email' => 'fpd-draft@example.com']), 'nothing is saved');
+            $this->assertSame(0, $module->participants()->countByDraw($draw->id));
+            $this->assertCount(0, $this->mails);
+            $this->assertContains($this->t('The prize draw is a draft. Publish it in the page editor first.'), $module->drawBlockers($draw));
+
+            // published, somebody takes part: no way back to a draft
+            $draw->of(false);
+            $draw->removeStatus(\ProcessWire\Page::statusUnpublished);
+            $this->api('pages')->save($draw, ['quiet' => true]);
+            $this->assertTrue($module->registerParticipant($draw, ['firstname' => 'A', 'lastname' => 'B', 'email' => 'fpd-draft@example.com']));
+            $draw->addStatus(\ProcessWire\Page::statusUnpublished);
+            $this->api('pages')->save($draw, ['quiet' => true]);
+            $this->assertFalse($this->api('pages')->getFresh($draw->id)->isUnpublished(), 'stays published');
+        } finally {
+            $users->setCurrentUser($current);
+        }
+    }
+
     public function testGuestsCanEnterTheirEmail(): void
     {
         $users = $this->api('users');

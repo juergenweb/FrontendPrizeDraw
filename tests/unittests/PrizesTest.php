@@ -95,6 +95,23 @@ final class PrizesTest extends TestCase
         $this->assertNull($module->getPrizeForPlace($draw, 11));
     }
 
+    /** A prize without shipping (course, voucher code): no postal address; the default is a prize sent by post */
+    public function testPrizesWithoutShipping(): void
+    {
+        $module = new FrontendPrizeDraw();
+        $course = $this->prize(2, 3, 'Online course');
+        $course->set('fpd_prize_noshipping', 1);
+        $draw = $this->draw([$this->prize(1, null, 'Bike'), $course]);
+        $this->assertSame([true, false], array_column($module->getPrizes($draw), 'shipping'));
+        $this->assertTrue($module->isShippedPlace($draw, 1));
+        $this->assertFalse($module->isShippedPlace($draw, 3));
+        $this->assertTrue($module->isShippedPlace($draw, 9), 'no prize for the place: as before');
+        $this->assertSame('some', $module->shippingOfPrizes($draw));
+        $this->assertSame('none', $module->shippingOfPrizes($this->draw([$course])));
+        $this->assertSame('all', $module->shippingOfPrizes($this->draw([$this->prize(1)])));
+        $this->assertSame('all', $module->shippingOfPrizes($this->draw([])), 'without prizes');
+    }
+
     // ------------------------------------------------------------------ checking the places
 
     public function testCompletePlacesAreValid(): void
