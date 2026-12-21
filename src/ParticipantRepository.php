@@ -375,7 +375,60 @@ class ParticipantRepository extends Wire
         $query->execute();
         $data = $query->fetchColumn();
         $statistics = is_string($data) ? json_decode($data, true) : null;
+        if (is_array($statistics)) {
+            unset($statistics['public_winners']); // not part of the statistics, see loadPublicWinners()
+        }
         return is_array($statistics) ? $statistics : null;
+    }
+
+    /**
+     * The public list of winners kept after the deletion of the participants (stored with the statistics):
+     * only the place and the short name ("Max M.") of the winners who agreed to the publication
+     * @param int $drawId
+     * @return array [['place' => int, 'name' => string (empty: anonymous)], ...]
+     */
+    public function loadPublicWinners(int $drawId): array
+    {
+        $query = $this->wire('database')->prepare('SELECT `data` FROM `' . self::STATS_TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $data = $query->fetchColumn();
+        $data = is_string($data) ? json_decode($data, true) : null;
+        $winners = is_array($data) && is_array($data['public_winners'] ?? null) ? $data['public_winners'] : [];
+        return array_values(array_map(fn($winner) => ['place' => (int)($winner['place'] ?? 0), 'name' => (string)($winner['name'] ?? '')], $winners));
+    }
+
+    /**
+     * Remove a name from the public list of winners kept after the deletion (the consent was withdrawn)
+     * @param int $drawId
+     * @param int $place
+     * @return bool false if there is no published name for this place
+     */
+    public function hidePublicWinner(int $drawId, int $place): bool
+    {
+        $database = $this->wire('database');
+        $query = $database->prepare('SELECT `data` FROM `' . self::STATS_TABLE . '` WHERE `draw_id` = :draw');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        $data = $query->fetchColumn();
+        $data = is_string($data) ? json_decode($data, true) : null;
+        if (!is_array($data) || !is_array($data['public_winners'] ?? null)) {
+            return false;
+        }
+        $changed = false;
+        foreach ($data['public_winners'] as $i => $winner) {
+            if ((int)($winner['place'] ?? 0) === $place && (string)($winner['name'] ?? '') !== '') {
+                $data['public_winners'][$i]['name'] = '';
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $update = $database->prepare('UPDATE `' . self::STATS_TABLE . '` SET `data` = :data WHERE `draw_id` = :draw');
+            $update->bindValue(':data', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+            $update->bindValue(':draw', $drawId, PDO::PARAM_INT);
+            $update->execute();
+        }
+        return $changed;
     }
 
     /**
@@ -493,7 +546,7 @@ class ParticipantRepository extends Wire
      * SQL condition for participants that take part in the draw:
      * confirmed, correct answer (or no question), not yet a winner, not excluded
      */
-    protected const ELIGIBLE = '`status` = 1 AND (`answer_correct` IS NULL OR `answer_correct` = 1) AND `is_winner` = 0 AND `excluded` = 0';
+    protected const ELIGIBLE = '`status` = 1 AND (`answer_correct` IS NULL OR `answer_correct` = 1) AND `is_winner` = 0 AND `excluded` = 0 AND `anonymized_at` IS NULL';
 
     /**
      * Ids of all participants that can still be drawn
@@ -1003,14 +1056,34 @@ class ParticipantRepository extends Wire
     }
 
     /**
-     * Entries that could be the same person with different email addresses: same first and last name (and the same
-     * date of birth, if it was asked), case and spaces ignored. Only a hint for the managers, no proof.
+     * Remove the personal data of all participants of a draw that are not (or no longer) winners. The rows stay
+     * for the anonymous statistics, but cannot be drawn any more. Used when only the shipping of the prizes delays
+     * the deletion: the data of the winners is still needed, the data of the others not.
+     * @param int $drawId
+     * @param int|null $now
+     * @return int number of anonymized participants
+     */
+    public function anonymizeNonWinners(int $drawId, ?int $now = null): int
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `email` = CONCAT(\'anonymized-\', `id`, \'@invalid\'), `email_key` = NULL,
+            `message_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL, `birthdate` = NULL, `token` = NULL, `reminder_token` = NULL,
+            `street` = NULL, `zip` = NULL, `city` = NULL, `country` = NULL, `phone` = NULL, `anonymized_at` = :now
+            WHERE `draw_id` = :draw AND `is_winner` = 0 AND `anonymized_at` IS NULL');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount();
+    }
+
+    /**
+     * Entries that could be the same person with different email addresses: same first and last name, case and spaces
+     * ignored. Only a hint for the managers, no proof.
      * @param int $drawId
      * @return int[] ids of the participants with at least one possible double entry
      */
     public function possibleDuplicates(int $drawId): array
     {
-        $query = $this->wire('database')->prepare('SELECT `id`, `firstname`, `lastname`, `birthdate` FROM `' . self::TABLE . '`
+        $query = $this->wire('database')->prepare('SELECT `id`, `firstname`, `lastname` FROM `' . self::TABLE . '`
             WHERE `draw_id` = :draw AND `anonymized_at` IS NULL');
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->execute();
@@ -1021,7 +1094,7 @@ class ParticipantRepository extends Wire
             if ($first === '' || $last === '') {
                 continue;
             }
-            $groups[$first . "\0" . $last . "\0" . (string)($row['birthdate'] ?? '')][] = (int)$row['id'];
+            $groups[$first . "\0" . $last][] = (int)$row['id'];
         }
         $ids = [];
         foreach ($groups as $group) {

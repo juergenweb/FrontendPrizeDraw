@@ -42,7 +42,7 @@
             "text": "am %s"
         },
         "c41bce803c1725d122356bc8f9d74700": {
-            "text": "keine Ziehung"
+            "text": "keine Auslosung"
         },
         "74215418ab4c66ab8637e5c9a9f668e8": {
             "text": "automatisch nach dem Ende"
@@ -100,6 +100,12 @@
         },
         "3d82276372827f079967faecf5759e48": {
             "text": "Ausgelost / Plätze mit Preis"
+        },
+        "ddb5f26a1ae868f1f5fa3578582b8223": {
+            "text": "Gesamtwert aller Preise"
+        },
+        "c33e404a441c6ba9648f88af3c68a1ca": {
+            "text": "Statistik"
         },
         "18647ea23bb4e7d099d15a49c51f428b": {
             "text": "Bestätigungsquote"
@@ -160,9 +166,6 @@
         },
         "a58f982436ffbdc5fe30d2365a9a9575": {
             "text": "anonym, bleibt nach dem Löschen erhalten"
-        },
-        "c33e404a441c6ba9648f88af3c68a1ca": {
-            "text": "Statistik"
         },
         "fd1a1cffc89a57706482b9a79c317c90": {
             "text": "Teilnehmer pro Gewinnspiel"
@@ -233,6 +236,24 @@
         "cff3fc6e479165341a08e50d8c6553a3": {
             "text": "%d Gewinnspiele"
         },
+        "d96b50fb105b4661d1869d7e9ae5b851": {
+            "text": "Alle Jahre"
+        },
+        "537c66b24ef5c83b7382cdc3f34885f2": {
+            "text": "Jahr"
+        },
+        "03249ab15de7849145f0718986e192ee": {
+            "text": "Durchschnittlicher Preiswert pro Gewinnspiel"
+        },
+        "55aed9bfc08b694ad1455654d8f1de3b": {
+            "text": "In diesem Jahr gibt es keine Gewinnspiele."
+        },
+        "a8346af4ff31b142a80a4dfb0841040e": {
+            "text": "Gesamtwert aller Preise je Gewinnspiel, der höchste zuerst. Ein Preis für mehrere Plätze zählt einmal pro Platz. Das Jahr ist das Jahr des Teilnahmebeginns."
+        },
+        "e98f5abdffe7cf8a087afa7d7c88dbc2": {
+            "text": "Preiswerte"
+        },
         "9f5292759f9a1aa84218389f783d2ff4": {
             "text": "Gewinnspiel nicht gefunden"
         },
@@ -249,13 +270,22 @@
             "text": "Neuer Gewinner für Platz %d: %s"
         },
         "2d91dc8c49d2536207b05cdc9c3ce5d0": {
-            "text": "Die Gewinnermail wurde verschickt."
+            "text": "Die Gewinner-E-Mail wurde verschickt."
         },
         "659c800c471f215f2e31a9e0ca337f50": {
-            "text": "Es ist niemand mehr übrig, der gezogen werden kann: Der Platz bleibt leer."
+            "text": "Es ist niemand mehr übrig, der ausgelost werden kann: Der Platz bleibt leer."
+        },
+        "af5015b37a6e9eb6018181849052b034": {
+            "text": "Diese Person nimmt nicht (mehr) teil."
         },
         "35cdd26681fcb263ec87785dcbb48c07": {
             "text": "Der Name des Gewinners wird nicht mehr veröffentlicht: Die Seite zeigt „Gewinner/in (anonym)“."
+        },
+        "06aa8944449a01b59498d9c7d9f9b9cd": {
+            "text": "Die Zustimmung von %s zur Veröffentlichung des Namens wurde zurückgenommen: Gewinnt %s, zeigt die Seite „Gewinner/in (anonym)“."
+        },
+        "eaac0c200433e090e6a4c96b4958c30b": {
+            "text": "Für diesen Platz ist kein veröffentlichter Name (mehr) vorhanden."
         },
         "13619708bc3cc65aed2844040469d3da": {
             "text": "Der Preis wurde als versendet markiert."
@@ -270,7 +300,7 @@
             "text": "%1$d Testmails wurden an %2$s verschickt."
         },
         "e36e28d1f518d9172b3fc5f66ab24530": {
-            "text": "%d Gewinnermails sind in der Warteschlange und werden in Batches verschickt."
+            "text": "%d Gewinner-E-Mails sind in der Warteschlange und werden in Batches verschickt."
         },
         "1f02099ff2256cb3504d66a8f44272f7": {
             "text": "%d Gewinner wurde benachrichtigt."
@@ -279,10 +309,10 @@
             "text": "%d Gewinner wurden benachrichtigt."
         },
         "5a1dc7662fa8c7ade1fd7b11e85b5732": {
-            "text": "%d Gewinnermail wurde verschickt."
+            "text": "%d Gewinner-E-Mail wurde verschickt."
         },
         "781dd41e16ace30d382a7dafb6d6992f": {
-            "text": "%d Gewinnermails wurden verschickt."
+            "text": "%d Gewinner-E-Mails wurden verschickt."
         },
         "8d00f98571378c76d2813dc5659762c5": {
             "text": "Die Test-E-Mail wurde an %s gesendet."
@@ -295,9 +325,6 @@
         },
         "fc7f4581c506e00059bf863c912e6a3e": {
             "text": "Das Gewinnspiel wurde abgebrochen. %d bestätigte Teilnehmer werden per E-Mail informiert."
-        },
-        "af5015b37a6e9eb6018181849052b034": {
-            "text": "Diese Person nimmt nicht (mehr) teil."
         },
         "c937e156c7b294041781076727cff63e": {
             "text": "%s wurde aus dem Gewinnspiel entfernt, die Daten wurden gelöscht."
@@ -326,8 +353,8 @@
         "9dffbf69ffba8bc38bc4e01abf4b1675": {
             "text": "Text"
         },
-        "08479f8409967df30095ade16fbed3c2": {
-            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}. Der Link zum Widerruf der Teilnahme wird automatisch angefügt."
+        "42e71ddb62f2eb7a34b4d6bac5808fd6": {
+            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}. Die E-Mail enthält nur die Nachricht, ohne Link zum Zurückziehen der Teilnahme."
         },
         "8ffcc897c2dfa82fcc3f52bc9a440d89": {
             "text": "Eine leere Sprache erhält den Text der Standardsprache."
@@ -384,7 +411,25 @@
             "text": "%d Erinnerung(en)"
         },
         "90c96dc555be0a432eaf4089638f8288": {
-            "text": "nach der Gewinnermail"
+            "text": "nach der Gewinner-E-Mail"
+        },
+        "7b9cf007806ed854cd12ab800c8a982b": {
+            "text": "Platz"
+        },
+        "056e6b5dd99a9ad0326634f5f1831d73": {
+            "text": "Name auf der Seite"
+        },
+        "f3c211a1ef557b0560501bc765c84fea": {
+            "text": "Preis"
+        },
+        "39c4fe3ac7ed399fb6fcc5662b08ed5d": {
+            "text": "Name ausblenden"
+        },
+        "6f1bc0f08c49f13a5c730ab23e6328ba": {
+            "text": "Nach der Löschung bleiben nur Vorname und Anfangsbuchstabe des Nachnamens der Gewinner erhalten, die der Veröffentlichung zugestimmt haben. Widerruft ein Gewinner seine Einwilligung, klicke auf „Name ausblenden“."
+        },
+        "4f26be987087dec0606184890936a7b6": {
+            "text": "Gewinner auf der Seite"
         },
         "3f546385e561eec1662748cc1be648f9": {
             "text": "versendet am %s"
@@ -394,9 +439,6 @@
         },
         "1749bb873c22bc769cb2d4cd4f95426a": {
             "text": "Preis versendet"
-        },
-        "39c4fe3ac7ed399fb6fcc5662b08ed5d": {
-            "text": "Name ausblenden"
         },
         "c9662172de4c9bb510b95423a46f903c": {
             "text": "Ersatz auslosen"
@@ -477,19 +519,13 @@
             "text": "Batches mit %1$d E-Mails alle %2$d Minute(n)."
         },
         "18620f263c96d8076a4dfcc225431328": {
-            "text": "Gewinnermails"
+            "text": "Gewinner-E-Mails"
         },
         "3a906aec3079bcd5ad71f26f2f4459f0": {
-            "text": "Sie kommen in die Warteschlange, wenn die Gewinner informiert werden, und werden nach den Gewinnermails in den Batches des Cron-Jobs verschickt."
+            "text": "Sie kommen in die Warteschlange, wenn die Gewinner informiert werden, und werden nach den Gewinner-E-Mails in den Batches des Cron-Jobs verschickt."
         },
         "e935e446219e3b218798d867fbc19d17": {
             "text": "E-Mails an die anderen Teilnehmer"
-        },
-        "7b9cf007806ed854cd12ab800c8a982b": {
-            "text": "Platz"
-        },
-        "f3c211a1ef557b0560501bc765c84fea": {
-            "text": "Preis"
         },
         "49ee3087348e8d44e1feda1917443987": {
             "text": "Name"
@@ -539,11 +575,11 @@
         "0a38e5283f7879721b4c228abf159919": {
             "text": "Mögliche Doppelteilnahme"
         },
-        "5e85f7fa2758205d23cb185af802238c": {
-            "text": "Hier kannst du einzelne Teilnehmer entfernen, zum Beispiel wenn jemand doch nicht mehr teilnehmen möchte. Jede E-Mail an die Teilnehmer enthält zwar einen Link zum Zurückziehen der Teilnahme, der die Daten sofort löscht. Viele melden sich aber per Telefon oder E-Mail oder finden die Mail nicht mehr; nach der DSGVO musst du so eine Löschung trotzdem umsetzen. Wird ein Gewinner entfernt, dessen Preis noch nicht verschickt wurde, wird der Platz sofort neu ausgelost; der neue Gewinner bekommt die Gewinnermail, wenn die Gewinnermails schon verschickt waren. Das Log hält die Löschung ohne E-Mail-Adresse fest."
+        "b81c3cb1b3dbb163773f7cbdd231a39d": {
+            "text": "Hier kannst du einzelne Teilnehmer entfernen, zum Beispiel wenn jemand doch nicht mehr teilnehmen möchte. Die Bestätigungs- und die Erinnerungsmail enthalten zwar einen Link zum Zurückziehen der Teilnahme, der die Daten sofort löscht. Viele melden sich aber per Telefon oder E-Mail oder finden die Mail nicht mehr; nach der DSGVO musst du so eine Löschung trotzdem umsetzen. Wird ein Gewinner entfernt, dessen Preis noch nicht verschickt wurde, wird der Platz sofort neu ausgelost; der neue Gewinner bekommt die Gewinner-E-Mail, wenn die Gewinner-E-Mails schon verschickt waren. Das Log hält die Löschung ohne E-Mail-Adresse fest."
         },
-        "d3991ebafb0091e66477f772e62a425f": {
-            "text": "%d Einträge könnten dieselbe Person mit verschiedenen E-Mail-Adressen sein: gleicher Vor- und Nachname (und gleiches Geburtsdatum, wenn es abgefragt wird). Das ist nur ein Hinweis, kein Beweis: Prüfe sie vor der Auslosung und entferne Doppelteilnahmen, wenn deine Teilnahmebedingungen nur eine Teilnahme pro Person erlauben."
+        "c81e704a9dc1d2a1590eb0b93b5043f1": {
+            "text": "%d Einträge könnten dieselbe Person mit verschiedenen E-Mail-Adressen sein: gleicher Vor- und Nachname. Das ist nur ein Hinweis, kein Beweis: Prüfe sie vor der Auslosung und entferne Doppelteilnahmen, wenn deine Teilnahmebedingungen nur eine Teilnahme pro Person erlauben."
         },
         "89a21aed8b16099797c7786be9bfa2a8": {
             "text": "Alle Teilnehmer"
@@ -593,6 +629,9 @@
         "0db3486415cb2a2a44554d4d78b86ce5": {
             "text": "Schalte den Cache für diese Templates ab: Setup > Templates > (Template) > Cache sowie in den Einstellungen von ProCache. Nach dem Teilnahmeschluss ist der Cache wieder unproblematisch, weil die Seite dann nur noch die Gewinner zeigt."
         },
+        "d17dfc937a9547e6666854d2153da589": {
+            "text": "Der Teilnehmer hat der Veröffentlichung des Namens zugestimmt. Zustimmung zurücknehmen, z. B. nach einer Bitte per E-Mail: Gewinnt der Teilnehmer, zeigt die Seite „Gewinner/in (anonym)“."
+        },
         "df34905e702e201192da09ad926e407c": {
             "text": "%s aus dem Gewinnspiel entfernen und die Daten löschen? %s ist ein Gewinner: Der Platz wird sofort neu ausgelost. Das kann nicht rückgängig gemacht werden."
         },
@@ -620,14 +659,140 @@
         "3c16a89541110010470e430902f603f7": {
             "text": "Gewinnspiel abbrechen"
         },
-        "cca7bea43f36ba3752a11223867013e8": {
-            "text": "Der Button kann erst geklickt werden, wenn die Begründung für den Abbruch eingegeben wurde."
+        "588c8f965618c76a2b19be5539595fb7": {
+            "text": "Die Buttons sind erst klickbar, wenn der Grund für den Abbruch eingegeben wurde. Die Testmail geht nur an dich, die Platzhalter werden mit Beispieldaten befüllt; das Gewinnspiel wird dabei nicht abgebrochen. Vor dem Abbruch fragt der Browser noch einmal nach."
         },
         "a6ca49120b6e993d0aa8162e6ad07783": {
             "text": "Bricht das Gewinnspiel ab, bevor die Gewinner ausgelost werden, z. B. weil ein Sponsor abgesprungen ist. Alle bestätigten Teilnehmer bekommen eine E-Mail mit der Begründung, und die Seite zeigt die Begründung statt des Formulars. Danach wird nichts mehr ausgelost oder verschickt. Das kann nicht rückgängig gemacht werden."
         },
         "4d329971aba0046e8ced7928fb78ac42": {
             "text": "Das Gewinnspiel wurde am %s abgebrochen. Der Grund:"
+        },
+        "053e33131ff8fbd26ab7b42fa73eb9d1": {
+            "text": "Berichte als PDF"
+        },
+        "26bfc9cf2192ac6509b279677d77d296": {
+            "text": "PDF mit allen Gewinnspielen, deren Gewinner im gewählten Jahr oder Monat ausgelost wurden (entscheidend ist der Tag der Auslosung), mit den verlosten Preisen, ihren Werten und den Summen."
+        },
+        "17263c7f863fdf5b47410a7b9c6bfaa1": {
+            "text": "Es wurde noch kein Gewinnspiel ausgelost, daher gibt es noch keinen Jahresbericht."
+        },
+        "b2bfe424a9bf8dceb5d3a058886c4596": {
+            "text": "Ganzes Jahr"
+        },
+        "725060cc98f2ac1f077cc91e1855d447": {
+            "text": "Jahr der Auslosung"
+        },
+        "7cbb885aa1164b390a0bc050a64e1812": {
+            "text": "Monat"
+        },
+        "16efb4c0904c6bdad8c1920e29e221df": {
+            "text": "Bericht als PDF exportieren"
+        },
+        "86f5978d9b80124f509bdb71786e929e": {
+            "text": "Januar"
+        },
+        "659e59f062c75f81259d22786d6c44aa": {
+            "text": "Februar"
+        },
+        "fa3e5edac607a88d8fd7ecb9d6d67424": {
+            "text": "März"
+        },
+        "3fcf026bbfffb63fb24b8de9d0446949": {
+            "text": "April"
+        },
+        "195fbb57ffe7449796d23466085ce6d8": {
+            "text": "Mai"
+        },
+        "688937ccaf2a2b0c45a1c9bbba09698d": {
+            "text": "Juni"
+        },
+        "1b539f6f34e8503c97f6d3421346b63c": {
+            "text": "Juli"
+        },
+        "41ba70891fb6f39327d8ccb9b1dafb84": {
+            "text": "August"
+        },
+        "cc5d90569e1c8313c2b1c2aab1401174": {
+            "text": "September"
+        },
+        "eca60ae8611369fe28a02e2ab8c5d12e": {
+            "text": "Oktober"
+        },
+        "7e823b37564da492ca1629b4732289a8": {
+            "text": "November"
+        },
+        "82331503174acbae012b2004f6431fa5": {
+            "text": "Dezember"
+        },
+        "1e76f21f8e60105ff08b94180e1e0fa2": {
+            "text": "monatsbericht-gewinnspiele-%1$d-%2$02d"
+        },
+        "8cc3447ec79e34ab62bfc7340ff97d0b": {
+            "text": "jahresbericht-gewinnspiele-%d"
+        },
+        "07e3ee57a4ba40f51b90b9a858de9b7f": {
+            "text": "Monatsbericht Gewinnspiele"
+        },
+        "17e0fea5c4e1c51511ab2cb12ab19357": {
+            "text": "Jahresbericht Gewinnspiele"
+        },
+        "0bf9ffb4235c935307719427717c2ddf": {
+            "text": "Monatsbericht Gewinnspiele auf %s"
+        },
+        "927342d4c4bd4093080735039a43efe1": {
+            "text": "Jahresbericht Gewinnspiele auf %s"
+        },
+        "9c1e254d6d5822930ef4207f79531ade": {
+            "text": "Berichtszeitraum"
+        },
+        "80590ad30dac95e3c07ae7df6c2e9924": {
+            "text": "Berichtsjahr"
+        },
+        "f7f19392da30e81c3abf433ce7b8ca38": {
+            "text": "Erstellt am"
+        },
+        "260d8e9b20c593b45ec8a87485ee7050": {
+            "text": "Auslosung am"
+        },
+        "8051779945aba09df9856caa591a4c80": {
+            "text": "Verloste Preise: %d"
+        },
+        "3e56e9a45b474b34f91df43df344d31c": {
+            "text": "Wert in Euro"
+        },
+        "da263daa935b6c8a63f22773cf909fcf": {
+            "text": "Gesamtsumme"
+        },
+        "7df724f7492616bf2663d5fbe11ca928": {
+            "text": "(Fortsetzung)"
+        },
+        "c7079c40a79f5faf980ce5a2118eb6ea": {
+            "text": "In diesem Monat wurde kein Gewinnspiel ausgelost."
+        },
+        "75313875b37f4a7fa29ebe849e539297": {
+            "text": "In diesem Jahr wurde kein Gewinnspiel ausgelost."
+        },
+        "95762f6844524a9a93ab9f7f29e663b0": {
+            "text": "Bei diesem Gewinnspiel wurden keine Preise verlost."
+        },
+        "290612199861c31d1036b185b4e69b75": {
+            "text": "Zusammenfassung"
+        },
+        "6f321d70795bf07ab11f6286a7e97043": {
+            "text": "Jahresgesamtübersicht"
+        },
+        "2ec8ba2d223d5b7161e160cd82039f90": {
+            "text": "Ausgeloste Gewinnspiele"
+        },
+        "7e269b6b3d225d1623d087908a214ffe": {
+            "text": "Verloste Einzelpreise"
+        },
+        "4b6180560095f7a8cf74f8ef5dfb4b1b": {
+            "text": "Gesamtsumme aller verlosten Preise"
+        },
+        "3a1ed905045e5cf29efec452131f9403": {
+            "text": "Seite %1$d von %2$d"
         }
     }
 }

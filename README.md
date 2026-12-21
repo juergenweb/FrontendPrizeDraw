@@ -2,7 +2,7 @@
 
 Prize draw module for ProcessWire, based on FrontendForms.
 
-Status: version 1.3.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.4.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -45,7 +45,7 @@ If you click install on the admin module first, ProcessWire installs both module
 - Module `FrontendPrizeDraw` (autoload) and admin page `Setup > Prize draws` (`ProcessFrontendPrizeDraw`)
 - Permission `frontend-prizedraw` to access the admin page
 - Template `frontend-prizedraw`: each prize draw is a page below the admin page
-- Fields (prefix `fpd_`): description, start, end, prizes (repeater: place from, place to, image, description as CKEditor; the number of winners is the number of places), minimum age, terms page, email texts, anonymous statistics
+- Fields (prefix `fpd_`): description, start, end, prizes (repeater: place from, place to, image, description as CKEditor, prize value in euros, no shipping; the number of winners is the number of places), minimum age, terms page, email texts, anonymous statistics
 - Table `frontend_prizedraw_participants` for the participants
 - Table `frontend_prizedraw_statistics` for the anonymous statistics kept after the deletion of the participants
 
@@ -76,7 +76,7 @@ $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_descript
 `render()` shows
 
 - before the start / after the end: a message instead of the form,
-- while running: the form (salutation, first name, last name, email, date of birth if a minimum age is set, prize question if set,
+- while running: the form (salutation, first name, last name, email, checkbox "I am at least x years old" (required) if a minimum age is set, prize question if set,
   optional consent to the publication of the name as a winner, terms of participation (the page of the draw, otherwise
   the generated terms with the data protection notice), general privacy policy),
   the CAPTCHA of FrontendForms stands before the three checkboxes; these get less space between them through the
@@ -97,8 +97,8 @@ One entry per mailbox: variants of an address that already takes part are reject
 `+` (`max+2@example.com` = `max@example.com`) and, at Gmail, dots and `googlemail.com`
 (`m.a.x@googlemail.com` = `max@gmail.com`).
 
-The list of participants on the management page marks **possible double entries**: the same first and last name (and
-date of birth, if asked) with different email addresses. Only a hint, the managers decide and remove entries themselves.
+The list of participants on the management page marks **possible double entries**: the same first and last name with
+different email addresses. Only a hint, the managers decide and remove entries themselves.
 
 ### Wrapper and CSS classes
 
@@ -143,9 +143,13 @@ winner ticked the optional checkbox "my first name and the initial of my last na
 Art. 6 (1) (a) GDPR, voluntary, no influence on the participation); otherwise the list shows "Winner (anonymous)"
 (class `fpd-winner-name--anonymous`). The consent can be withdrawn with the personal link of the emails (button
 "Do not publish my name", the participant stays in the draw) or by the managers (button "Hide name" in the winners
-table); the CSV export has the column "Name may be published". Participants of versions before this option count as
+table, and for participants who have not won yet in the list of all participants, e.g. after a request by email
+before the draw); the CSV export has the column "Name may be published". Participants of versions before this option count as
 consenting (they agreed with the terms). In code: `$module->setPublishConsent($draw, $participantId, false)` (hookable). Before the draw it shows
-"The winners will be drawn soon", after the deletion of the personal data only "This prize draw has ended".
+"The winners will be drawn soon". The list stays on the page after the deletion of the personal data: only the place
+and the short name ("Max M.") of the winners with consent are kept (with the anonymous statistics). If a winner withdraws
+the consent after the deletion (e.g. by email), click "Hide name" in the card "Winners on the page" of the prize draw
+(in code: `$module->hidePublishedName($draw, $place)`, hookable).
 The list alone: `echo $prizeDraw->renderWinners(1234);` (hookable), the data: `$prizeDraw->getPublicWinners($draw)`.
 If a draw has only one prize for one winner, the place is left out here, in `renderPrizes()` and in `{prizes}` of the
 terms; in own templates: `if (!FrontendPrizeDraw::isSinglePrize($prizes)) echo FrontendPrizeDraw::placesLabel($prize);`.
@@ -200,7 +204,7 @@ Setup > Prize draws > click on the title of a prize draw:
   instead of using the withdraw link of the emails): after a confirmation in the browser the data is deleted at once,
   like with the withdraw link; a winner whose prize has not been sent yet is replaced by a new winner.
 - **Delete personal data** (GDPR, only after the end of the draw): deletes all participants; the anonymous statistics (drawn at, number of participants,
-  deleted at) are kept on the prize draw page.
+  deleted at) are kept on the prize draw page, and the short names of the winners who agreed to the publication.
 
 All actions are written to the log `frontendprizedraw`.
 
@@ -228,8 +232,8 @@ Hookable: `sendEscalations()`, `runFallbackDraws()`, `getSuperusers()`.
 ### Winners confirm their prize
 
 The winner email contains a personal link (`?fpd_draw=1234&fpd_claim=...`) and a deadline. The link opens a form on
-the page of the prize draw (FrontendForms): street and house number, postal code, city, country and phone number.
-After sending it
+the page of the prize draw (FrontendForms): street and house number, postal code, city, country and, voluntarily, a phone number (data minimisation; the emails
+show "–" without one). After sending it
 
 - the winner gets an email with the entered address,
 - the prize draw managers get an email with the postal address and the phone number,
@@ -237,11 +241,19 @@ After sending it
 - the CSV export contains the address, the phone number and the dates.
 
 **Prizes without shipping** (e.g. a course, a voucher code or a download): check **No shipping** at the prize. The
-form then asks only for a phone number for questions, no postal address is stored, and the winner email, the
+form then only offers the voluntary phone number for questions, no postal address is stored, and the winner email, the
 reminders, the confirmation email, the email to the managers and the terms of participation use texts without the
 postal address. The texts for the winners can be changed in the module configuration ("Text for prizes without
 shipping" at "Prize confirmed" and "Reminders to confirm the prize"). The list of winners marks these prizes with
 "no shipping"; `$module->isShippedPlace($draw, $place)` and `$module->shippingOfPrizes($draw)` (all, none, some).
+
+**Prizes sent by a partner company** (cooperation): enter name and address of the company in **Shipping by a partner
+company** at the prize (only shown without "No shipping"; empty = the organizer sends the prize). The terms of
+participation mark the prize with "(shipping by …)" (first line of the field) and add `{partnerrule}`: the partner
+sends the prize and receives name and postal address of the winner. `{shippingliabilityrule}` (own transport company)
+is left out if the draw has only partner prizes. The data protection notice names the partner(s) with their address in
+`{transportrule}` as recipients; the general privacy page lists the partners of all draws that are not in the trash.
+The address is passed on by the organizer (list of winners or CSV export); `$module->getPrizePartners($draw)`.
 
 The button **Prize sent** is optional: module configuration **Mark prizes as sent** (off by default). Switched off,
 there is no button, no "Prize sent" column in the CSV export and no hint in the manager email, and the automatic
@@ -259,7 +271,9 @@ Hookable: `renderClaim()`, `claimPrize()`, `processClaims()`, `sendClaimReminder
 
 Every email to a participant contains a personal link (`?fpd_draw=1234&fpd_withdraw=...`, signed, nothing is stored):
 
-- confirmation email, reminder and email to the other participants: **Withdraw participation** (`{withdrawlink}`),
+- confirmation email and reminder: **Withdraw participation** (`{withdrawlink}`); the email to the participants who
+  did not win has no such text (the prize draw is over), an own text can still contain `{withdrawlink}`; the message
+  to the participants contains only the message,
 - winner email and reminders to confirm the prize: **Decline prize** (`{declinelink}`); the page to confirm the prize
   links to it as well.
 
@@ -353,7 +367,8 @@ about a technical problem or a changed date. Only for information about this dra
 for the prize draw, not for advertising or newsletters.
 
 - Subject and text (editor of the cancellation reason) per language; an empty language gets the default language.
-  Placeholders `{gender}`, `{firstname}`, `{lastname}`, `{title}`; the link to withdraw is added automatically.
+  Placeholders `{gender}`, `{firstname}`, `{lastname}`, `{title}`; the email contains only the message (no link to
+  withdraw).
 - Recipients: all confirmed participants, all participants (also the unconfirmed ones) or only the winners. Anonymized
   registrations get nothing.
 - **Send a test email** sends the message once with sample data to the same recipient as the test emails.
@@ -395,20 +410,40 @@ link opens the terms with the GET parameter. Every root element has the class `f
 also `.fpd-terms-dialog-head`, `-title`, `-close`, `-body` (the styles of the module use `:where()`, so every rule of
 the template wins).
 
-- **Organizer**: name and address (`{organizer}`), empty: the sender name.
+- **Organizer of the prize draws** (top of the configuration, one tab per language): name, address, email address and
+  phone number (`{organizer}` in the terms and the data protection notice), empty: the sender name. A prize draw can
+  overwrite it in its field **Organizer** (group "Participation"), e.g. for a draw with a sponsor.
 - **Own terms of participation** (CKEditor): empty = the sample text in the language of the visitor. On multi-language
-  sites organizer and own terms have one tab per language (stored as `termsTemplate__{language id}`, as in
+  sites the organizer and own terms have one tab per language (stored as `termsTemplate__{language id}`, as in
   FrontendForms); an empty language uses the text of the default language. The sample text is shown below the field to
   copy it.
-- Placeholders: `{title}`, `{organizer}`, `{start}`, `{end}`, `{drawdate}`, `{minage}`, `{claimdays}`, `{winners}`,
-  `{contactemail}`, `{prizes}` (list, prizes without shipping are marked if a draw has both kinds), and the sentences
-  `{agerule}`, `{questionrule}`, `{drawrule}`, `{claimrule}`, `{deliveryrule}`, `{costrule}`, `{deletionrule}`, which
-  are left out if they do not apply to the draw (empty paragraphs are removed).
+- Placeholders (in the configuration listed below the field, each with an explanation): `{title}`, `{organizer}`, `{start}`, `{end}`, `{drawdate}`, `{minage}`, `{claimdays}`, `{winners}`,
+  `{contactemail}`, `{residencecountry}`, `{shippingcountry}`, `{lawcountry}`, `{prizes}` (list, prizes without shipping are marked if a
+  draw has both kinds, prizes of a partner company with "(shipping by …)"), and the sentences `{eligibilityrule}` (natural persons, with country of residence and minimum age),
+  `{residencerule}`, `{agerule}`, `{questionrule}`, `{drawrule}`,
+  `{claimrule}`, `{deliveryrule}`, `{costrule}`, `{partnerrule}`, `{deletionrule}`, `{shippingliabilityrule}`, `{lawrule}`, `{privacyrule}`, which are left out if they do not
+  apply to the draw (empty paragraphs are removed).
+- **Country of residence of the participants** and **Applicable law** (text fields, one tab per language): e.g.
+  "Austria". `{eligibilityrule}` becomes "Natural persons resident in Austria who have reached the age of 18 ... are eligible
+  to participate." (empty: without a country), `{lawrule}`
+  "Recourse to the courts is excluded. The law of Austria applies." (empty: only the first sentence).
+- **Time zone in the terms** (text field, one tab per language): e.g. "Austrian local time", shown in brackets after
+  the end of participation (`{timezone}`); empty: no brackets. The note below the field shows the time zone of the
+  site. In the terms `{start}`, `{end}` and the date of an automatic draw are written as "17.12.2026, 16:27 Uhr"
+  (German) or "17.12.2026, 16:27", without the abbreviation of the time zone.
+- **Shipping country** (text field, one tab per language): `{costrule}` becomes "The shipping of the prize to an address
+  in Austria is free of charge for the winner. Further costs ..."; empty: the country of residence, both empty: without
+  a country. Draws without shipped prizes only get the sentence about further costs.
+- An end of participation at exactly 0:00 is shown as 23:59 of the day before in all texts (terms, form, countdown,
+  admin), e.g. "24.12.2026 23:59" instead of "25.12.2026 00:00"; the stored time does not change.
 - The sample text contains what terms of a prize draw usually need: organizer, who may take part (minimum age, once per
   person), start and end, the prizes with the costs for the winners, the date of the draw (automatic draw: the end;
   otherwise at the latest the date of the fallback draw), the random draw among the confirmed participants, and the
-  way the prizes are handed over (by post or by email/phone for prizes without shipping). Further restrictions (e.g.
-  country of residence, employees of the organizer) belong in an own text.
+  way the prizes are handed over (by post or by email/phone for prizes without shipping), the exclusion of employees
+  of the organizer and their relatives, and a section "Liability and final provisions" (reservation to cancel or change
+  the draw for an important reason, no liability for technical faults or circumstances beyond the control of the organizer,
+  shipping by a transport company with the statutory provisions for transport damage (only if prizes are sent),
+  liability for intent, gross negligence and injury to life, body or health unaffected, exclusion of legal recourse and the applicable law).
 - Own place on the site: `echo $prizeDraw->renderTerms($draw);` (hookable). CSS: `div.fpd-terms`.
 
 ### Privacy policy
@@ -431,10 +466,26 @@ checked legally.**
 
 - **Own text for the privacy policy** (CKEditor, one tab per language as the terms): empty = the sample text in the
   language of the visitor; the sample text is shown below the field to copy it.
-- Placeholders: `{organizer}`, `{contactemail}`, `{deletiondays}`, and the sentences `{genderitem}`, `{birthdateitem}`,
-  `{answeritem}`, `{winnerrule}`, `{reminderrule}`, `{deletionrule}`. A sentence is left out (also an empty list item)
-  if no prize draw of the site needs it, e.g. the date of birth if no draw has a minimum age. Without any draw
+- Placeholders: `{organizer}`, `{contactemail}`, `{deletiondays}`, and the sentences `{genderitem}`, `{ageitem}` (old name `{birthdateitem}` still works),
+  `{answeritem}`, `{winnerrule}`, `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`. A sentence is left out (also an empty list item)
+  if no prize draw of the site needs it, e.g. the confirmation of the minimum age if no draw has one. Without any draw
   everything is mentioned.
+- **Page with the privacy policy** (optional): the page that outputs the data protection notice. The section "Data
+  protection" of the sample terms only refers to the notice (`{privacyrule}`) and links to this page; empty: the sentence
+  without a link.
+- `{eurule}`: processing outside the EU cannot be ruled out for all technical services; if it takes place, it complies
+  with Art. 44 et seq. GDPR.
+- **Storage period of the server logs** (days, empty by default): the access logs of the web server are kept by the
+  hoster, the module cannot delete them. With a number `{logrule}` says "… are deleted as a rule at the latest 14 days
+  after they were collected …", without one that they are only kept as long as needed; both with the exception for
+  security incidents and statutory retention obligations. The sample text also says that records of
+  consents are only kept as long as needed (they are part of the participant data and deleted with it).
+- The sample text also says that the data is required for participation (only the consent to the publication of the
+  name is voluntary) and that the web server processes technically necessary access data (IP address, date and time;
+  Art. 6 (1) (f) GDPR, with the legitimate interest).
+- **Competent data protection authority** (textarea, optional, one tab per language): shown at the end of the data
+  protection notice under "Competent data protection authority:", escaped, line breaks kept; also below an own text
+  (or where it has `{authoritysection}`, or the value alone with `{authority}`). Empty: no section at all.
 - The modal window with the generated terms (and the page with `?fpd_terms=1`) shows the data protection notice of the
   draw as its own section after the terms: `renderTermsAndPrivacy($draw)` (hookable); `renderTerms()` alone stays
   without it.
@@ -488,6 +539,38 @@ statistics stay. They contain no names, email addresses or free text answers. In
 `$modules->get('FrontendPrizeDraw')->getStatistics($draw)` (hookable), own markup: hook
 `ProcessFrontendPrizeDraw::renderStatistics`.
 
+The statistics also show the total value of all prizes (field "Prize value" of every prize, whole amounts in the currency of the configuration; a prize for
+several places counts once per place). The overview of all prize draws has the card "Prize values": a bar chart with
+the total value per prize draw, a filter for the year (year of the start of participation) and the number of prize
+draws, the total value and the average value per prize draw. Own markup: hook
+`ProcessFrontendPrizeDraw::renderPrizeValues`.
+Date, time, time zone and currency are set in the module configuration (fieldset "Date, time and currency"), so the
+module can be used outside the euro area: e.g. `12/19/2026 8:00 PM EST` and `$1,250.00`. Date and time format can be set per
+language. In code:
+`$prizeDraw->formatDateTime($timestamp)`, `$prizeDraw->formatDate($timestamp)`, `$prizeDraw->formatMoney($amount)`.
+
+Below it, the **report** can be downloaded as PDF for every year with drawn prize draws, for the whole year or for one
+month: the prize draws drawn in that period (the day of the draw decides) with their really drawn prizes, values and
+sums, and the summary of the period (`ProcessFrontendPrizeDraw::buildYearReport($year)`, for a month
+`buildYearReport($year, true, null, $month)`).
+
+**Reports by email** (module configuration > Reports by email): switch on the month report and/or the year report and
+enter the recipients, one email address per line (they need no user account). On the 1st of every month from 7:00 the
+report of the previous month is sent as PDF attachment, on 1 January also the report of the previous year; periods
+without a drawn prize draw send no email. The scheduled task (cron job or LazyCron) sends every period once and catches
+up a missed sending until the 7th. With the checkbox "Send a test email to the recipients when saving" you can check
+it at once. In code: `$prizeDraw->sendPeriodReport($year, $month)` (hookable, `$month = null` for the year).
+
+**Warning threshold for the drawn prizes** (module configuration): in some countries a tax or a permit is due above a
+certain total of drawn prizes per year (e.g. 10000 in Austria). Enter the amount (empty or 0: off) and optionally an
+early warning in percent (default 80). The total counts like the year report (day of the draw, really drawn places).
+When it is reached, the card "Prize values" and the year report show a note, and with the checkbox the recipients of
+the reports get an email (once for the early warning, once for the threshold). The note is neutral and no legal advice.
+In code: `$prizeDraw->prizeLimitStatus($year)`, `$prizeDraw->drawnPrizeTotal($year)`.
+The PDF embeds the font Liberation Sans (`assets/fonts`, SIL Open Font License 1.1, see `assets/fonts/LICENSE-LiberationSans.txt`)
+with only the used characters: Latin (also Central and Eastern European), Greek and Cyrillic. Chinese, Japanese,
+Korean and right-to-left scripts are not supported.
+
 ### Automatic deletion of the personal data
 
 Module configuration > **Delete personal data automatically**: number of days after the end of participation (default
@@ -498,6 +581,9 @@ sent**: the postal address is still needed). Existing installations keep their s
 If only the shipping is missing, the prize draw managers get a reminder every 7 days; after **Delete anyway after**
 (default 30 days, counted from the planned deletion or the last confirmation of a prize, whichever is later) the data
 is deleted anyway and the managers are informed. 0 = wait until all prizes are marked as sent.
+While only the shipping is missing, the data of the participants who did not win is deleted on time (names, email
+addresses and tokens are removed, the rows stay for the statistics and can no longer be drawn); only the data of the
+winners waits. Until all winners have confirmed, everybody is kept, because substitute winners are drawn from them.
 The page of the draw shows the date of the deletion. In code: `$module->runAutomaticDeletions()` (hookable).
 
 ## Configuration

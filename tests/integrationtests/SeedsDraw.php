@@ -24,6 +24,50 @@ trait SeedsDraw
         return $this->api('modules')->get('FrontendPrizeDraw');
     }
 
+    /** Heartbeat of the cron job before pauseLazyCron() (false: not paused) */
+    private mixed $heartbeatBeforePause = false;
+
+    /**
+     * Keep the scheduled tasks of OTHER requests away from the test: while the site is open in the browser, LazyCron
+     * runs the mail queue on page views and holds its lock (then the test sends nothing) or sends the queued emails of
+     * the test draws. A fresh heartbeat of the cron job makes LazyCron pause; then wait until a running batch is done.
+     */
+    protected function pauseLazyCron(): void
+    {
+        $cache = $this->api('cache');
+        $this->heartbeatBeforePause = $cache->get(FrontendPrizeDraw::CACHE_HEARTBEAT);
+        $cache->save(FrontendPrizeDraw::CACHE_HEARTBEAT, time(), \ProcessWire\WireCache::expireNever);
+        $file = $this->api('config')->paths->cache . 'FrontendPrizeDraw-mailqueue.lock';
+        for ($i = 0; $i < 120 && is_file($file); $i++) {
+            $handle = @fopen($file, 'c');
+            if (!$handle) {
+                break;
+            }
+            $free = flock($handle, LOCK_EX | LOCK_NB);
+            if ($free) {
+                flock($handle, LOCK_UN);
+            }
+            fclose($handle);
+            if ($free) {
+                break;
+            }
+            usleep(500000); // another request is sending a batch right now
+        }
+    }
+
+    /** The heartbeat as before pauseLazyCron() */
+    protected function resumeLazyCron(): void
+    {
+        if ($this->heartbeatBeforePause === false) {
+            return;
+        }
+        $cache = $this->api('cache');
+        $this->heartbeatBeforePause === null
+            ? $cache->delete(FrontendPrizeDraw::CACHE_HEARTBEAT)
+            : $cache->save(FrontendPrizeDraw::CACHE_HEARTBEAT, $this->heartbeatBeforePause, \ProcessWire\WireCache::expireNever);
+        $this->heartbeatBeforePause = false;
+    }
+
     /**
      * A text of the module in the language of the test run (the site may translate the module, e.g. German as default language)
      * @param string $text English source text
@@ -94,13 +138,14 @@ trait SeedsDraw
     }
 
     /** Add a prize (repeater item) to a draw */
-    protected function addPrize(Page $draw, int $from, ?int $to, string $description): void
+    protected function addPrize(Page $draw, int $from, ?int $to, string $description, int $value = 100): void
     {
         $draw->of(false);
         $item = $draw->fpd_prizes->getNew();
         $item->fpd_prize_from = $from;
         $item->fpd_prize_to = $to;
         $item->fpd_prize_description = $description;
+        $item->fpd_prize_value = $value;
         $item->save();
         // getNew() already added the item to the repeater value: adding it again would list it twice
         $draw->save('fpd_prizes');

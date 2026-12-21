@@ -171,9 +171,17 @@ final class QuizAdminTest extends TestCase
         $admin = $this->adminMails();
         $this->assertCount(2, $admin, 'drawn + informed');
         $this->assertStringContainsString((string)$draw->title, $admin[0]->subject);
-        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{count} winner(s) of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}", 'count', ['count' => 3, 'participants' => 4, 'title' => (string)$draw->title]), $admin[0]->body);
-        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{sent} winner(s) of \"{title}\" have been informed by email:\n\n{winners}", 'sent', ['sent' => 3, 'title' => (string)$draw->title]), $admin[1]->body);
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{count} winners of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}", 'count', ['count' => 3, 'participants' => 4, 'title' => (string)$draw->title]), $admin[0]->body);
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{sent} winners of \"{title}\" have been informed by email:\n\n{winners}", 'sent', ['sent' => 3, 'title' => (string)$draw->title]), $admin[1]->body);
         $this->assertStringContainsString('draw/?id=' . $draw->id, $admin[1]->body, 'link to the prize draw');
+
+        // one winner: singular
+        $this->mails = [];
+        $this->assertTrue($this->module()->notifyWinnersDrawn($draw, [$this->module()->participants()->winners($draw->id)[0]], 35));
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{count} winner of \"{title}\" has been drawn from {participants} participant(s):\n\n{winners}", 'count', ['count' => 1, 'participants' => 35, 'title' => (string)$draw->title]), $this->adminMails()[0]->body, 'singular');
+        $this->mails = [];
+        $this->assertTrue($this->module()->notifyWinnersInformed($draw, [$this->module()->participants()->winners($draw->id)[0]], []));
+        $this->assertStringContainsString($this->tLine("Hello {name},\n\n{sent} winner of \"{title}\" has been informed by email:\n\n{winners}", 'sent', ['sent' => 1, 'title' => (string)$draw->title]), $this->adminMails()[0]->body, 'informed: singular');
 
         // both emails list the winners with place, name, email and prize
         foreach ($this->module()->participants()->winners($draw->id) as $winner) {
@@ -209,6 +217,7 @@ final class QuizAdminTest extends TestCase
         $about = fn(Page $draw) => array_values(array_filter($this->adminMails(), fn($mail) => preg_match('/[?&]id=' . $draw->id . '\\b/', $mail->body)));
         $this->assertCount(1, $this->adminMails(), 'Friday (default): only while the form is shown, not before the start, not after the end (drawn or not)');
         $this->assertCount(1, $about($running));
+        $this->assertMatchesRegularExpression('/' . preg_quote($this->t('This message is only for information about the progress of the registrations for this prize draw.'), '/') . '\R\R' . preg_quote($this->t('Manage the prize draw'), '/') . ': /', $about($running)[0]->body, 'the hint as own paragraph before the link');
         $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe current numbers of \"{title}\":\n\nParticipants in total: {total}\nConfirmed: {confirmed}\nIn the draw (confirmed and correct answer): {eligible}\n\nParticipation ends on {end}.", 'confirmed', ['confirmed' => 3]), $about($running)[0]->body);
 
         $this->mails = [];
@@ -276,7 +285,7 @@ final class QuizAdminTest extends TestCase
             $this->assertCount(1, $superMails());
             $body = $superMails()[0]->body;
             $this->assertStringContainsString('manager@example.com', $body, 'the managers are named');
-            $this->assertStringContainsString($this->t('If nobody draws the winners, they are drawn automatically on {fallback}.', ['fallback' => date('d.m.Y H:i', $end + 7 * 86400)]), $body);
+            $this->assertStringContainsString($this->t('If nobody draws the winners, they are drawn automatically on {fallback} (provided that the automatic draw works technically).', ['fallback' => date('d.m.Y H:i', $end + 7 * 86400)]), $body);
             $this->assertSame(0, $module->sendEscalations($now + 4 * 86400, $draws), 'only once');
 
             $this->assertSame(0, $module->runFallbackDraws($now + 6 * 86400, $draws), 'not yet');
@@ -436,13 +445,16 @@ final class QuizAdminTest extends TestCase
             $this->assertStringStartsWith('[TEST] ', $mail->subject);
         }
         $bodies = implode("\n", array_map(fn($mail) => $mail->body, $this->mails));
-        $this->assertStringContainsString($this->tFirstFixedLine("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address by clicking the following link. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part, simply ignore this email."), $bodies, 'confirmation');
+        $this->assertStringContainsString($this->tFirstFixedLine("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address by clicking the following link. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part or no longer want to take part in the prize draw, simply click the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.\n\n{withdrawlink}\n\nIf you do nothing and ignore this email, you will receive one more reminder that your email address has not been confirmed yet."), $bodies, 'confirmation');
         $this->assertStringContainsString('1st prize', $bodies, 'winner email with the prize of place 1');
         $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe current numbers of \"{title}\":\n\nParticipants in total: {total}\nConfirmed: {confirmed}\nIn the draw (confirmed and correct answer): {eligible}\n\nParticipation ends on {end}.", 'confirmed', ['confirmed' => 38]), $bodies, 'daily report');
         $this->assertStringContainsString($this->tLine("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}\n\nPlease check the prize draw in the admin.", 'title', ['title' => (string)$draw->title]), $bodies, 'automatic draw failed');
 
         $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe participation in \"{title}\" ended on {end}, but the winners have not been drawn yet. {eligible} participant(s) are waiting for the draw.\n\nPlease draw the winners.\n\nYou get this reminder every day until the winners have been drawn.", 'eligible', ['eligible' => 35, 'title' => (string)$draw->title, 'end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))]), $bodies, 'reminder to draw the winners');
-        $this->assertStringContainsString($this->t('We are very sorry, {firstname}, and hope you will take part again next time!', ['firstname' => $this->t('Jane')]), $bodies, 'cancellation email with the sample reason and the name');
+        $cancel = $this->t("Hello {firstname},\n\nunfortunately we had to cancel the prize draw \"{title}\". The reason:\n\n{reason}\n\nAll the personal data you gave us will of course be deleted within the next {deletiondays} days.\n\nThank you for your understanding.");
+        $sentence = current(array_filter(explode("\n\n", $cancel), fn($part) => str_contains($part, '{deletiondays}')));
+        $this->assertStringContainsString(str_replace('{deletiondays}', (string)($this->module()->getDeleteAfterDays() ?: 30), $sentence), $bodies, 'cancellation email: the deletion with the number of days');
+        $this->assertStringContainsString($this->t('Unfortunately our sponsor has withdrawn at short notice, so the prizes are no longer available.'), $bodies, 'cancellation email with the sample reason');
         $this->assertFalse($this->module()->isCancelled($this->api('pages')->getFresh($draw->id)), 'the test does not cancel the draw');
         $this->assertSame(0, $this->module()->participants()->countByDraw($draw->id), 'nothing is stored');
         $this->assertSame(0, (int)$this->api('pages')->getFresh($draw->id)->getUnformatted('fpd_drawn_at'));
@@ -739,6 +751,58 @@ final class QuizAdminTest extends TestCase
         }
     }
 
+    /** Only the shipping is missing: the data of the participants who did not win is deleted on time, the winners wait */
+    public function testNonWinnersAreDeletedOnTimeWhileTheShippingIsMissing(): void
+    {
+        $module = $this->module();
+        $before = [$module->get('deleteAfterDays'), $module->get('deleteUnsentAfterDays'), $module->get('trackShipping')];
+        $module->set('deleteAfterDays', 1);
+        $module->set('deleteUnsentAfterDays', 0);
+        $module->set('trackShipping', 1);
+        try {
+            $draw = $this->endedDraw();
+            $this->addConfirmedParticipants($draw, 4);
+            $module->drawWinners($draw);
+            $module->sendWinnerMails($draw);
+            $winners = $module->participants()->winners($draw->id);
+            $this->assertNotEmpty($winners);
+            $this->assertLessThan(4, count($winners), 'at least one participant did not win');
+            foreach ($winners as $winner) {
+                $this->assertTrue($module->claimPrize($draw, $winner, ['street' => 'Main Street 1', 'zip' => '1010', 'city' => 'Vienna', 'phone' => '+43 1 234567']));
+            }
+            $planned = $module->getAutoDeleteTime($this->api('pages')->getFresh($draw->id));
+            $this->assertCount(4, $module->participants()->listByDraw($draw->id), 'before the planned deletion everything is there');
+
+            $this->assertSame(0, $this->runDeletions([$draw], $planned - 60), 'too early: nothing happens');
+            $this->assertCount(4, $module->participants()->listByDraw($draw->id));
+
+            $this->assertSame(0, $this->runDeletions([$draw], $planned + 60), 'the draw waits for the shipping');
+            $left = $module->participants()->listByDraw($draw->id);
+            $this->assertCount(count($winners), $left, 'only the winners are left');
+            foreach ($left as $row) {
+                $this->assertSame(1, (int)$row['is_winner']);
+                $this->assertSame('Main Street 1', $row['street'], 'the postal address is still needed');
+            }
+            $this->assertSame(4, $module->participants()->countByDraw($draw->id), 'the rows stay for the statistics');
+            $this->assertSame([], $module->participants()->eligibleIds($draw->id), 'deleted participants cannot be drawn as substitute winners');
+            $database = $this->api('database');
+            $query = $database->prepare('SELECT COUNT(*) FROM `' . \FrontendPrizeDraw\ParticipantRepository::TABLE . '` WHERE `draw_id` = :draw AND `is_winner` = 0 AND (`firstname` <> \'\' OR `lastname` <> \'\' OR `email` NOT LIKE \'anonymized-%@invalid\')');
+            $query->execute([':draw' => $draw->id]);
+            $this->assertSame(0, (int)$query->fetchColumn(), 'no names or email addresses of the others');
+
+            foreach ($winners as $winner) {
+                $module->participants()->markShipped($draw->id, (int)$winner['id'], true);
+            }
+            $this->assertSame(1, $this->runDeletions([$draw], $planned + 120), 'all prizes sent: everything is deleted');
+            $this->assertSame(0, $module->participants()->countByDraw($draw->id));
+        } finally {
+            [$a, $b, $c] = $before;
+            $module->set('deleteAfterDays', $a);
+            $module->set('deleteUnsentAfterDays', $b);
+            $module->set('trackShipping', $c);
+        }
+    }
+
     /** With 0 the deletion waits until every prize is marked as sent */
     public function testDeleteAnywayCanBeSwitchedOff(): void
     {
@@ -859,6 +923,7 @@ final class QuizAdminTest extends TestCase
             $this->module()->runAutomaticDraws();
             $this->assertCount(1, $this->adminMails());
             $this->assertStringContainsString($this->t('There are no participants who can be drawn (confirmed and with the correct answer).'), $this->adminMails()[0]->body);
+            $this->assertMatchesRegularExpression('/' . preg_quote($this->t('There are no participants who can be drawn (confirmed and with the correct answer).'), '/') . '\R\R' . preg_quote($this->t('If there are no participants in the prize draw, nothing can be given away. The prize draw therefore ends without a draw.'), '/') . '/', $this->adminMails()[0]->body, 'the explanation as own paragraph right after it');
         } finally {
             $this->api('cache')->delete('FrontendPrizeDraw_autoFailed_' . $draw->id);
         }

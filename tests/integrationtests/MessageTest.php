@@ -32,6 +32,7 @@ final class MessageTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->pauseLazyCron();
         $this->mails = [];
         $this->hookIds[] = $this->api()->addHookBefore('WireMail::send', function (HookEvent $event) {
             $event->replace = true;
@@ -51,6 +52,7 @@ final class MessageTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->resumeLazyCron();
         foreach ($this->hookIds as $id) {
             $this->api()->removeHook($id);
         }
@@ -136,7 +138,7 @@ final class MessageTest extends TestCase
             $this->assertSame('Technical problem in FrontendPrizeDraw test', $mail->subject, 'placeholders in the subject');
             $this->assertMatchesRegularExpression('/Hello First\d, the form was offline/', $mail->body, 'placeholders in the text');
             $this->assertMatchesRegularExpression('/Hello First\d, the form was offline/', (string)$mail->bodyHTML);
-            $this->assertStringContainsString(FrontendPrizeDraw::WITHDRAW_PARAM, $mail->body, 'the link to withdraw');
+            $this->assertStringNotContainsString(FrontendPrizeDraw::WITHDRAW_PARAM, $mail->body, 'only the message, no link to withdraw');
         }
         $this->assertCount(4, array_unique($recipients), 'every participant once');
         foreach ($recipients as $email) {
@@ -204,6 +206,33 @@ final class MessageTest extends TestCase
         $this->assertStringContainsString('Hello ' . $this->t('Jane') . ', the form was offline', $this->mails[0]->body, 'sample participant');
         $this->assertSame(0, $this->module()->participants()->countQueuedMessages($draw->id), 'nothing is queued');
         $this->assertSame([], $this->module()->getMessageHistory($draw), 'not in the history');
+    }
+
+    /** Test email of the cancellation: only to the manager, with the placeholders filled in; the draw is not cancelled */
+    public function testTestEmailOfTheCancellation(): void
+    {
+        $user = $this->api('users')->add('fpd-test-cancel-' . bin2hex(random_bytes(3)));
+        $user->of(false);
+        $user->email = 'manager@example.com';
+        $role = $this->api('roles')->get(self::ROLE)->id ? $this->api('roles')->get(self::ROLE) : $this->api('roles')->add(self::ROLE);
+        $user->addRole($role);
+        $this->api('users')->save($user);
+        $this->setAdminRoles([self::ROLE]);
+        $draw = $this->drawWithParticipants(2, ['fpd_admin' => $user]);
+
+        $this->assertSame('manager@example.com', $this->module()->sendTestCancellation($draw, '<p>Sorry {firstname}, the <b>sponsor</b> withdrew.</p>'));
+        $this->assertCount(1, $this->mails, 'only the test email, no participant is informed');
+        $this->assertSame(['manager@example.com'], array_keys($this->mails[0]->to));
+        $this->assertStringContainsString('[' . $this->t('TEST') . ']', $this->mails[0]->subject);
+        $this->assertStringContainsString('Sorry ' . $this->t('Jane') . ', the sponsor withdrew.', $this->mails[0]->body, 'placeholders as in the real email');
+        $this->assertStringContainsString('<b>sponsor</b>', (string)$this->mails[0]->bodyHTML, 'formatting');
+
+        $fresh = $this->api('pages')->getFresh($draw->id);
+        $this->assertFalse($this->module()->isCancelled($fresh), 'the draw is not cancelled');
+        $this->assertSame('', (string)$fresh->getUnformatted('fpd_cancel_reason'), 'no reason stored');
+
+        $this->expectException(WireException::class);
+        $this->module()->sendTestCancellation($draw, '<p> </p>'); // no reason
     }
 
     /** Multi-language sites: every participant gets the message in the language of the registration */

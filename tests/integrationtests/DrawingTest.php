@@ -24,6 +24,7 @@ final class DrawingTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->pauseLazyCron();
         $this->mails = [];
         $this->hookId = $this->api()->addHookBefore('WireMail::send', function (HookEvent $event) {
             $event->replace = true;
@@ -34,6 +35,7 @@ final class DrawingTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->resumeLazyCron();
         $this->api()->removeHook($this->hookId);
         $this->removeSeeds();
     }
@@ -92,10 +94,26 @@ final class DrawingTest extends TestCase
         $this->assertStringContainsString('– 1st prize', $html, 'the prize stays');
         $this->assertStringContainsString($this->t('Name may be published'), $this->module()->winnersCsv($draw), 'column in the CSV export');
 
+        $named = array_slice($this->module()->participants()->winners($draw->id), 1);
         $this->module()->deletePersonalData($draw);
         $draw = $this->api('pages')->getFresh($draw->id);
-        $this->assertSame('', $this->module()->renderWinners($draw), 'gone with the personal data');
-        $this->assertStringNotContainsString('fpd-winners', $this->module()->render($draw));
+        $this->assertSame(0, $this->module()->participants()->countByDraw($draw->id), 'the personal data is deleted');
+        // the short names of the winners with consent stay on the page, the anonymous winner stays anonymous
+        $html = $this->module()->render($draw);
+        $this->assertStringContainsString('class="fpd-winners"', $html, 'the winners stay on the page after the deletion');
+        $this->assertSame(1, substr_count(html_entity_decode($html, ENT_QUOTES, 'UTF-8'), $this->t('Winner (anonymous)')));
+        foreach ($named as $winner) {
+            $this->assertStringContainsString('<span class="fpd-winner-name">' . $winner['firstname'] . ' ' . mb_substr($winner['lastname'], 0, 1) . '.</span>', $html);
+            $this->assertStringNotContainsString($winner['lastname'], $html);
+        }
+        $this->assertStringContainsString('– 1st prize', $html);
+        // the consent is withdrawn after the deletion: the name of this place is removed
+        $place = (int)$named[0]['place'];
+        $this->assertTrue($this->module()->hidePublishedName($draw, $place));
+        $this->assertFalse($this->module()->hidePublishedName($draw, $place), 'already hidden');
+        $this->assertSame(2, substr_count(html_entity_decode($this->module()->renderWinners($draw), ENT_QUOTES, 'UTF-8'), $this->t('Winner (anonymous)')));
+        $this->assertStringNotContainsString($named[0]['firstname'] . ' ', $this->module()->renderWinners($draw));
+        $this->assertArrayNotHasKey('public_winners', $this->module()->getStatistics($draw), 'not part of the statistics');
     }
 
     // ------------------------------------------------------------------ draw
@@ -344,9 +362,14 @@ final class DrawingTest extends TestCase
             };
             [$course, $bike] = $winners;
             $deadline = date('d.m.Y H:i', strtotime((string)$course['claim_deadline']));
-            $noShipping = strtr(explode('{claimlink}', $this->t('Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you enter a phone number for questions about the handover of your prize:' . "\n\n{claimlink}\n\n" . 'If you do not confirm your prize in time, it goes to another participant.'))[0], ['{claimdeadline}' => $deadline]);
+            $noShipping = strtr(explode('{claimlink}', $this->t('Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you can voluntarily enter a phone number for questions about the handover of your prize:' . "\n\n{claimlink}\n\n" . 'If you do not confirm your prize in time, it goes to another participant.'))[0], ['{claimdeadline}' => $deadline]);
             $this->assertStringContainsString(trim($noShipping), $mailTo($course), 'the winner email of the course: no postal address');
             $this->assertStringNotContainsString(trim($noShipping), $mailTo($bike), 'the bike: the text with the postal address');
+            // the sentence about the handover ({handover}): by contact for the course, by post for the bike
+            $this->assertStringContainsString($this->t('We will contact you soon about the handover of your prize.'), $mailTo($course), 'course: handover by contact');
+            $this->assertStringContainsString($this->t('We will send your prize to you by post.'), $mailTo($bike), 'bike: sent by post');
+            $this->assertStringNotContainsString($this->t('We will contact you soon about the handover of your prize.'), $mailTo($bike), 'bike: no handover');
+            $this->assertStringNotContainsString('{handover}', $mailTo($bike), 'placeholder replaced');
 
             // the form: phone only
             $url = $module->getClaimUrl($draw, $course);
@@ -358,7 +381,7 @@ final class DrawingTest extends TestCase
             foreach (['street', 'zip', 'city', 'country'] as $name) {
                 $this->assertStringNotContainsString('name="fpd-claim-' . $draw->id . '-' . $name . '"', $html, $name);
             }
-            $this->assertStringContainsString(sprintf($this->t('Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s and enter a phone number for questions about the handover.'), $course['firstname'], '1.', $deadline),
+            $this->assertStringContainsString(sprintf($this->t('Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s; you can voluntarily enter a phone number for questions about the handover.'), $course['firstname'], '1.', $deadline),
                 html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
 
             // confirmed with the phone number: the winner and the managers get the texts without address
@@ -422,6 +445,8 @@ final class DrawingTest extends TestCase
                 $this->assertStringContainsString('name="fpd-claim-' . $draw->id . '-' . $name . '"', $html, $name);
             }
             $this->assertMatchesRegularExpression('/<input[^>]+type="tel"[^>]+name="fpd-claim-' . $draw->id . '-phone"|<input[^>]+name="fpd-claim-' . $draw->id . '-phone"[^>]+type="tel"/', $html, 'the phone field of FrontendForms');
+            $this->assertDoesNotMatchRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-phone"[^>]*required/', $html, 'the phone number is voluntary');
+            $this->assertMatchesRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-street"[^>]*required|<input[^>]+required[^>]+name="fpd-claim-' . $draw->id . '-street"/', $html, 'the postal address is required');
             $this->assertStringContainsString($query[\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM], $html, 'the form is sent to the personal link');
 
             // confirmed: the winner gets a confirmation, the managers get the address
@@ -532,16 +557,23 @@ final class DrawingTest extends TestCase
         }
     }
 
-    /** The emails to the participants contain the link to withdraw */
-    public function testEmailsContainTheLinkToWithdraw(): void
+    /** The email to the participants who did not win has no text about withdrawing, only with an own {withdrawlink} */
+    public function testEmailToTheOthersWithoutTheLinkToWithdraw(): void
     {
         $module = $this->module();
         $draw = $this->endedDraw();
         [$id] = $this->confirmedParticipants($draw, 1);
         $participant = $module->participants()->get($draw->id, $id);
         $this->assertTrue($module->sendConsolationMail($draw, $participant));
-        $this->assertStringContainsString($module->getWithdrawUrl($draw, $participant), $this->mails[0]->body, 'email to the other participants');
-        $this->assertStringContainsString($this->tFirstFixedLine($module->getWithdrawMailText()), $this->mails[0]->body);
+        $this->assertStringNotContainsString($module->getWithdrawUrl($draw, $participant), $this->mails[0]->body, 'the prize draw is over: no link');
+        $this->assertStringNotContainsString($this->tFirstFixedLine($module->getWithdrawMailText()), $this->mails[0]->body, 'and no text');
+
+        $this->mails = [];
+        $draw->of(false);
+        $draw->set('fpd_mail_loser_body', "Hello {firstname},\n\nsorry.\n\nWithdraw: {withdrawlink}");
+        $draw->save();
+        $this->assertTrue($module->sendConsolationMail($this->api('pages')->getFresh($draw->id), $participant));
+        $this->assertStringContainsString($module->getWithdrawUrl($draw, $participant), $this->mails[0]->body, 'own text with {withdrawlink}');
     }
 
     /** A winner declines: the place is drawn again at once, the new winner and the managers are informed */
@@ -662,14 +694,14 @@ final class DrawingTest extends TestCase
             $winner = $module->participants()->winners($draw->id)[0];
             $address = ['street' => 'Hauptstraße 1', 'zip' => '4020', 'city' => 'Linz', 'country' => '', 'phone' => '+43 732 123456'];
 
-            // without: no Reply-To, no envelope sender, the sentence without an address
+            // without: no Reply-To, no envelope sender, the sender address in the text
             $module->set('returnEmail', '');
             $this->assertSame('', $module->getReturnEmail());
             $this->assertSame($module->getSenderEmail(), $module->getContactEmail(), 'the sender address as contact');
             $this->assertTrue($module->sendClaimConfirmationMail($draw, array_merge($winner, $address)));
             $mail = $this->mails[0];
             $this->assertEmpty($mail->replyTo);
-            $this->assertStringContainsString($this->t('If something is wrong, please contact us by email.'), $mail->body);
+            $this->assertStringContainsString($this->t('If something is wrong, please contact us by email at the following address: {contactemail}', ['contactemail' => $module->getSenderEmail()]), $mail->body);
 
             // with: Reply-To, envelope sender and the address in the text
             $this->mails = [];
@@ -679,7 +711,7 @@ final class DrawingTest extends TestCase
             $mail = $this->mails[0];
             $this->assertSame('gewinnspiel@beispiel.at', $mail->replyTo, 'replies go to the address');
             $this->assertContains('-fgewinnspiel@beispiel.at', (array)$mail->param, 'undeliverable emails come back to the address');
-            $this->assertStringContainsString($this->t('If something is wrong, please contact us by email: {contactemail}', ['contactemail' => 'gewinnspiel@beispiel.at']), $mail->body);
+            $this->assertStringContainsString($this->t('If something is wrong, please contact us by email at the following address: {contactemail}', ['contactemail' => 'gewinnspiel@beispiel.at']), $mail->body);
 
             // the placeholder in an own text of the draw
             $this->mails = [];

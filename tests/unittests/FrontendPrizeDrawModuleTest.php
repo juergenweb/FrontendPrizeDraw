@@ -213,7 +213,10 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     public function testPrizeFields(): void
     {
         $definitions = (new \ReflectionMethod(FrontendPrizeDraw::class, 'getPrizeFieldDefinitions'))->invoke(new FrontendPrizeDraw());
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description', 'fpd_prize_noshipping'], array_keys($definitions));
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], array_keys($definitions));
+        $this->assertSame('FieldtypeInteger', $definitions['fpd_prize_value']['type'], 'whole euros');
+        $this->assertSame(1, $definitions['fpd_prize_value']['required']);
+        $this->assertSame(1, $definitions['fpd_prize_value']['min']);
         $this->assertSame('FieldtypeCheckbox', $definitions['fpd_prize_noshipping']['type'], 'unchecked by default: existing prizes are sent by post');
 
         $this->assertSame('FieldtypeInteger', $definitions['fpd_prize_from']['type']);
@@ -457,6 +460,8 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame("Hello Max,\n\nNEW\n\nYou have won.\n\nBye", $module->insertAfterGreeting("Hello Max,\n\nYou have won.\n\nBye", 'NEW'));
         $this->assertSame("Hello Max,\n\nNEW\n\nYou have won.", $module->insertAfterGreeting("Hello Max,\r\n\r\nYou have won.", 'NEW'), 'Windows line breaks');
         $this->assertSame("NEW\n\nYou have won.", $module->insertAfterGreeting('You have won.', 'NEW'), 'one paragraph only: at the beginning');
+        $this->assertSame("Hallo Max,\n\ndu bist nachgerückt.\n\nHerzlichen Glückwunsch!", $module->insertAfterGreeting("Hallo Max,\n\nherzlichen Glückwunsch!", 'du bist nachgerückt.'),
+            'the old text after the new paragraph with a capital letter, the new paragraph unchanged');
     }
 
     /** Every field of a draw belongs to exactly one group of the page editor */
@@ -530,10 +535,10 @@ final class FrontendPrizeDrawModuleTest extends TestCase
             $this->assertMatchesRegularExpression('/^Fieldtype(Text|Textarea)$/', $definitions[$name]['type'], $name . ': without language support a normal field');
         }
         $this->assertNotContains('fpd_cancel_reason', FrontendPrizeDraw::LANGUAGE_FIELDS, 'the reason is entered once on the management page');
-        foreach (['fpd_description', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_prize_description'] as $name) {
+        foreach (['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_prize_description'] as $name) {
             $this->assertContains($name, FrontendPrizeDraw::LANGUAGE_FIELDS, $name . ' per language');
         }
-        $this->assertCount(9, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
+        $this->assertCount(10, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
         $this->assertSame('InputfieldCKEditor', $definitions['fpd_prize_description']['inputfieldClass'], 'the editor of the prizes stays');
         $this->assertNotEmpty($definitions['fpd_answer_options']['notes'], 'hint: same answers in every language');
     }
@@ -589,7 +594,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame('Own {title}', $module->getMailText('winner', 'subject'), 'own text of the configuration');
         $this->assertStringContainsString('{winnerslink}', $module->getMailText('loser', 'body'));
         $this->assertStringNotContainsString('{winnerslink}', $module->getMailText('loser', 'bodynopage'), 'without a page: no link to the winners');
-        $this->assertStringContainsString('please contact us by email.', $module->getMailText('claimed', 'body'), 'without return address: no placeholder');
+        $this->assertStringContainsString('please contact us by email at the following address: {contactemail}', $module->getMailText('claimed', 'body'), 'always with the contact address');
 
         $method = new \ReflectionMethod(FrontendPrizeDraw::class, 'withClaimTexts');
         $own = $method->invoke($module, 'Hello {firstname}');

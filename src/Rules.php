@@ -6,7 +6,7 @@ namespace FrontendPrizeDraw;
 
 /*
  * Pure helper functions without ProcessWire dependencies:
- * age check, state of a draw, prize question, tokens, placeholders.
+ * state of a draw, prize question, tokens, placeholders.
  *
  * File name: Rules.php
  */
@@ -16,41 +16,6 @@ class Rules
     public const STATE_SCHEDULED = 'scheduled';
     public const STATE_RUNNING = 'running';
     public const STATE_ENDED = 'ended';
-
-    /**
-     * Age in full years on a given day
-     * @param string $birthdate date in the format YYYY-MM-DD (as sent by input type=date)
-     * @param int|null $now timestamp of the day to check, default today
-     * @return int|null null if the date is invalid or in the future
-     */
-    public static function age(string $birthdate, ?int $now = null): ?int
-    {
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', trim($birthdate));
-        if (!$date || $date->format('Y-m-d') !== trim($birthdate)) {
-            return null;
-        }
-        $today = (new \DateTimeImmutable('@' . ($now ?? time())))->setTimezone(new \DateTimeZone(date_default_timezone_get()))->setTime(0, 0);
-        if ($date > $today) {
-            return null;
-        }
-        return $date->diff($today)->y;
-    }
-
-    /**
-     * Has the person reached the minimum age?
-     * @param string $birthdate YYYY-MM-DD
-     * @param int $minAge 0 = no age check
-     * @param int|null $now
-     * @return bool
-     */
-    public static function isOldEnough(string $birthdate, int $minAge, ?int $now = null): bool
-    {
-        if ($minAge <= 0) {
-            return true;
-        }
-        $age = self::age($birthdate, $now);
-        return $age !== null && $age >= $minAge;
-    }
 
     /**
      * State of a draw at a given time
@@ -451,5 +416,16 @@ class Rules
             'field' => ['first' => ['remove' => '', 'add' => 'mb-2'], 'second' => $keep],
             default => ['first' => $keep, 'second' => $keep],
         };
+    }
+
+    /**
+     * The end of participation as shown in texts: an end at exactly 0:00 (server time) is shown as 23:59 of the day
+     * before, e.g. 25.12.2026 00:00 as 24.12.2026 23:59. Other times stay as they are.
+     * @param int $end
+     * @return int
+     */
+    public static function displayEnd(int $end): int
+    {
+        return $end > 0 && date('H:i:s', $end) === '00:00:00' ? $end - 60 : $end;
     }
 }

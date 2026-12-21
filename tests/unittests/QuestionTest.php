@@ -52,7 +52,7 @@ final class QuestionTest extends TestCase
             public function __construct(private array $inputfields) {}
             public function getChildByName(string $name) { return $this->inputfields[$name] ?? null; }
         };
-        $prize = new Page(['fpd_prize_from' => 1]);
+        $prize = new Page(['fpd_prize_from' => 1, 'fpd_prize_value' => 100]);
         $page = new Page([
             'template' => (object)['name' => FrontendPrizeDraw::TEMPLATE],
             'fpd_prizes' => [$prize],

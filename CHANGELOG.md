@@ -1,5 +1,220 @@
 # Changelog
 
+## 1.4.0 (2026-12-21)
+
+### Added
+- The phone number in the form to confirm a prize is voluntary now (data minimisation); the emails show "–" without
+  one. The winner emails, the terms and the notes say so; the privacy notice names the purposes of the phone number
+  (questions about the delivery, shipping problems, coordinating the handover) the legal basis (consent, Art. 6 (1) (a) GDPR),
+  the withdrawal and that not giving it has no influence on the claim to the prize.
+- Terms: if a notification of a prize cannot be delivered, the organizer may make a further attempt at delivery (no obligation) before excluding the winner.
+- The list of winners stays on the page after the deletion of the personal data: only the place and the short name
+  ("Max M.") of the winners who agreed to the publication are kept with the anonymous statistics. New card "Winners on the
+  page" with the button "Hide name" for a withdrawal after the deletion (`hidePublishedName($draw, $place)`, hookable).
+  Terms and privacy notice: the publication stays visible as long as the page of the prize draw is online and is removed
+  at the request of the winner or after a withdrawal; the storage period of the privacy notice says that the
+  publication is based on the consent alone, independently of the storage of the other data.
+- Privacy notice: new section "2. Recipients and technical service providers" with the list of the service providers (hosting, storage and database, email), access only as far as necessary and Art. 28 GDPR, the transport company and the partner companies, other recipients only with a legal obligation or another legal basis, and the sentence about third countries. The storage period and the rights are now sections 3 and 4.
+- Privacy notice: the paragraph on the data of the winners now says explicitly that data required because of retention obligations or legal claims is excepted from the deletion after the delivery.
+- Terms of participation: sentence that the draw is carried out automatically with a random generator and every
+  eligible person has the same chance.
+- Terms of participation and data protection notice: the same paragraph about the publication of the winners' names in
+  both (the notice adds the legal basis).
+- Admin, list of all participants: button "Hide name" for participants with consent to the publication who have not
+  won (yet), e.g. after a withdrawal by email before the draw; if they win, the page shows "Winner (anonymous)".
+- Data protection notice: new wording of the paragraph about the publication of the winners' names (how long it is
+  visible, removal after a withdrawal).
+- Terms of participation: new wording of the reservation to cancel, interrupt or adapt the prize draw (objective
+  reason, interests of the participants, information in good time).
+- Data protection notice: `{winnerrule}` now says for which purposes the phone number and the postal address of the
+  winners are processed.
+- Data protection notice: `{eurule}` now always says that processing outside the EU cannot be ruled out for all
+  technical services and complies with Art. 44 et seq. GDPR. The checkbox "Processing within the EU" and the sentence
+  "The data is processed exclusively within the EU." were removed.
+- Data protection notice: new wording of the paragraph about the storage of the winners' data (deletion without delay
+  after the delivery, legal claims).
+- Data protection notice: new wording of the legal basis Art. 6 (1) (b) GDPR.
+- Data protection notice, storage period: the deletion period now refers to the participants who were not determined
+  as winners; `{logrule}` names IP addresses, date and time and the exception for security incidents; the records of
+  consents also mention legitimate interests. The paragraph about the winners adds that documents kept by law are only
+  stored to the extent necessary and for the period prescribed by law.
+- Data protection notice: the beginning is now the section "Contact for data protection requests" with the organizer
+  (name, address, email, phone from the field "Organizer"); the address for returns and questions is no longer added
+  there (`{contactemail}` still works in own texts).
+- Data protection notice: the list of rights now includes the right to object (Art. 21 GDPR) for processing based on
+  legitimate interests.
+- Data protection notice: new wording about the required data and the voluntary consent to the publication of the
+  name (no disadvantages, otherwise listed as "Winner (anonymous)").
+- Data protection notice: new paragraphs at the end of the storage period about the server logs (`{logrule}`) and the
+  records of consents. New field "Storage period of the server logs" (days) in the privacy fieldset: with a number the
+  sentence names it, otherwise it says that the logs are deleted when they are no longer needed.
+- Data protection notice: the sentence about the web server now names the access data (IP address, date and time)
+  and the legitimate interest (secure operation, detecting and preventing attacks and misuse).
+- Automatic deletion: if only the shipping of confirmed prizes delays the deletion, the personal data of the
+  participants who did not win is now deleted at the planned time; only the data of the winners waits until the
+  prizes are marked as sent (before, all participants waited).
+- Data protection notice, storage period: new texts. `{deletionrule}` now says that the data of the participants is
+  deleted "as a rule at the latest" {deletiondays} days after the end of participation; new paragraph about the data
+  of the winner (kept as long as needed for the confirmation, handling and delivery of the prize); new wording for
+  unconfirmed registrations and for ending the participation.
+- Prizes sent by a partner company: new field "Shipping by a partner company" (name and address) per prize. The terms
+  mark the prize with "(shipping by …)" and get the new placeholder `{partnerrule}`; `{shippingliabilityrule}` is left
+  out if the organizer does not ship any prize itself; `{transportrule}` of the data protection notice names the
+  partner companies as recipients of name and postal address of the winner.
+- Organizer per prize draw: new field "Organizer" (group "Participation") overwrites the organizer of the module
+  configuration for this draw (`{organizer}` in its terms and data protection notice). The organizer of the
+  configuration is now at the top of the configuration (before in the fieldset of the terms).
+- Competent data protection authority: new field in the fieldset "Privacy policy" of the module configuration (one
+  tab per language). It is shown at the end of the data protection notice under "Competent data protection authority:"
+  (also below an own text, placeholders `{authority}` and `{authoritysection}`); empty: the section is left out.
+- Prize value: new required field "Prize value" in every prize (repeater, whole amounts only, at least 1). A new
+  prize without a value is not saved, and the page editor shows an error for every prize without a value. Input such
+  as "12,50" or "12.5" is rejected instead of being turned into 1250 or 13. `getPrizes()` returns the key `value`.
+  Existing prizes have no value yet: enter it in the page editor.
+- Statistics of a prize draw: "Total value of all prizes" (e.g. 250,00 €), calculated from the prizes on every call,
+  also before the first participation. A prize for several places counts once per place.
+- Overview of the prize draws: new card "Prize values" with a bar chart of the total value of the prizes of every
+  draw (highest first, value next to the bar), a filter for the year (year of the start of participation; current
+  year by default, otherwise the last year with prize draws; "All years") and the key figures number of prize draws,
+  total value and average value per prize draw. The filter updates figures and chart at once.
+- Year report as PDF (overview of the prize draws, card "Prize values"): choose a year with drawn prize draws and
+  download the report (A4 portrait). It lists every prize draw whose winners were drawn in that year, in the order of
+  the draw, with the date of the draw, a table of the really drawn prizes (one row per drawn place; places without
+  a participant are left out) with their values and the sum, and at the end the summary of the year (drawn prize
+  draws, drawn prizes, total value). Created on the server without an external library (`src/PdfDocument.php`,
+  `src/YearReport.php`, `src/TrueTypeFont.php`); new pages with page numbers, tables continue on the next page with
+  their heading. The font Liberation Sans (`assets/fonts`, SIL Open Font License 1.1) is embedded with only the used
+  characters, so titles and prizes in Central and Eastern European languages, Greek and Cyrillic are shown correctly
+  (and can be copied and searched). Without the font files the standard font Helvetica is used.
+- PDF report also per month: next to the year a month can be chosen ("Whole year" or January to December). The month
+  report lists the prize draws whose winners were drawn in that month (the day of the draw decides), with the same
+  tables and a summary of the month. The section is now called "Reports as PDF", the button "Export report as PDF".
+- Reports by email (module configuration, new fieldset "Reports by email", off by default): the month report of the
+  previous month on the 1st of every month from 7:00, the year report of the previous year on 1 January from 7:00, as
+  PDF attachment. Recipients in a textarea, one address per line (any address, no user account needed); invalid
+  entries are rejected, at least one address is required while a report is switched on. No email for a period
+  without drawn prize draws. Every period is sent only once; a missed sending is caught up until the 7th of the month
+  (cron job or LazyCron). Checkbox "Send a test email to the recipients when saving" (subject with "[TEST]"). The
+  cron output and `runScheduledTasks()` have the new count `periodReports`.
+- Warning threshold for the drawn prizes (module configuration, new fieldset, off by default): a maximum total value of
+  the drawn prizes per calendar year (e.g. a tax-free limit; the amount is free, in the currency of the configuration)
+  and an optional early warning (default 80 %). Counted like the year report: by the day of the draw, only the really
+  drawn places. When reached, a note appears in the card "Prize values" (amber: early warning, red: reached) and below
+  the summary of the year report; optionally an email to the recipients of the reports (once per year for the early
+  warning and once for the threshold, checked hourly by the scheduled task). Neutral wording for every country
+  ("Check possible tax or legal obligations"), no legal advice. New count `prizeLimitMails` in `runScheduledTasks()`.
+- Module configuration, terms of participation: the placeholders are listed below the field as a list, each with an
+  explanation (`getTermsPlaceholderInfo()`), instead of one line in the notes.
+- PDF reports: the heading contains the domain of the site, e.g. "Year report prize draws on example.com" (without
+  "www."; in the cron job the first host of `$config->httpHosts`). A long heading gets a smaller font.
+- Module configuration, new fieldset "Date, time and currency" (for organizers outside the euro area): date format
+  (19.12.2026, 19/12/2026, 12/19/2026, 2026-12-19, 19-12-2026), time format (20:00 or 8:00 PM), optional time zone
+  after every time (e.g. "20:00 CET"), currency symbol or code, its position (250,00 € or $250.00) and the number
+  format (1.250,00 / 1,250.00 / 1'250.00 / 1 250,00). Used in the emails, on the pages of the prize draws, in the
+  page editor (date fields), on the admin pages, in the chart of the prize values and in the year report. The
+  defaults are the formats used so far (19.12.2026 20:00, 250,00 €). The field "Prize value" shows the chosen
+  currency in its label. On multi-language sites every language can have its own date and time format (empty:
+  like the default language); the emails use the language of the participant, the date fields of the page editor
+  the format of the default language.
+- Cancel prize draw: button "Send a test email to ..." (as in "Message to the participants"). It sends the email
+  of the cancellation with the reason entered so far and sample data for the placeholders, only to the test address
+  (subject with "[TEST]"). The prize draw is not changed, the reason stays in the form, the browser only asks before
+  the real cancellation.
+- Terms of participation: new fields "Country of residence of the participants" and "Applicable law" (fieldset
+  "Terms of participation", one tab per language) with the placeholders `{residencecountry}`, `{lawcountry}`,
+  `{residencerule}` ("Persons resident in … may take part.", left out without a country) and `{lawrule}` ("Recourse to
+  the courts is excluded. The law of … applies.", without a country only the first sentence).
+- Sample terms: "The prize draw runs from {start} up to and including {end}{timezone}." New field "Time zone in the
+  terms" (e.g. "Austrian local time", placeholder `{timezone}` in brackets, empty: none). In the terms the dates are
+  written as "17.12.2026, 16:27 Uhr" (`formatTermsDateTime()`, `formatTermsEnd()`), without the abbreviation of the time
+  zone.
+- Sample terms: one sentence about who may take part (`{eligibilityrule}`): natural persons, with the country of
+  residence and the minimum age at the time of participation, if set. `{residencerule}` and `{agerule}` stay for own
+  texts.
+- Data protection notice: recipients named: technical service providers (hosting, storage, sending of the emails) as
+  processors, the transport company only if prizes are sent by post (`{transportrule}`), no further passing on unless
+  there is a legal obligation.
+- Sample terms and data protection notice: consistent wording (German: "Gewinn" instead of "Preis", "versendet",
+  "Transportunternehmen", "Bestätigungs-E-Mail", "Gewinnbenachrichtigung", "zum Beispiel"; the same sentence about the
+  substitute winner when a winner declines; the consent to the publication can also be withdrawn by email; the data
+  protection notice speaks as "we" throughout).
+- Sample terms: reservation reworded (cancel, interrupt or adapt for an important reason; the participants are informed
+  about essential changes or a cancellation).
+- Sample terms: liability reworded: no liability for technical faults or other circumstances beyond the control of the
+  organizer; shipping by a transport company with the statutory provisions for transport damage (`{shippingliabilityrule}`,
+  only if prizes are sent by post); liability for intent, gross negligence and injury to life, body or health and
+  mandatory statutory provisions unaffected.
+- Sample terms: new field "Shipping country" (placeholder `{shippingcountry}`, empty: the country of residence):
+  "The shipping of the prize to an address in … is free of charge for the winner." Reworded: no cash payment, exchange
+  or transfer of the prize to other persons; further costs of the use of the prize are borne by the winner.
+- Sample terms: more precise section "Exclusion" (employees of the organizer and of the companies involved and their
+  relatives in the same household; the reasons for an exclusion as a list; what happens to excluded participants and
+  their prizes: reclaimed only if already handed over, within the limits of the law); new section "Liability and final
+  provisions" (reservation, liability, `{lawrule}`).
+- Sample terms: the section "Data protection" no longer repeats parts of the data protection notice, it only refers
+  to it (`{privacyrule}`). New optional field "Page with the privacy policy" (fieldset "Privacy policy"): the
+  reference links to it. `{deletionrule}` stays available for own texts.
+- Privacy policy: new checkbox "Processing within the EU" (on by default) with the placeholder `{eurule}`; the sample
+  text also says that the data is required for participation and that the web server processes the IP address
+  (Art. 6 (1) (f) GDPR).
+
+### Changed
+- An end of participation at exactly 0:00 is shown as 23:59 of the day before in every text (terms, form, countdown,
+  admin), e.g. "24.12.2026 23:59" instead of "25.12.2026 00:00" (`formatEnd()`, `Rules::displayEnd()`).
+- Sample terms: the two sentences about the draw are merged into one (`{drawrule}`): the winners are drawn among all
+  eligible persons who have confirmed their email address (and answered the prize question correctly, only if the draw
+  has one); the winners give their postal
+  address and a phone number for questions. The deadline to confirm the prize counts from the delivery of the
+  notification of the prize; if it is not confirmed in time, the claim
+  expires and a substitute winner is drawn; new paragraph about undeliverable notifications of a prize (substitute
+  winner at random).
+- Withdrawal: the sample terms only say how to end the participation (link in an email about the prize draw or
+  email to the organizer); the data protection notice says the same and that the data is deleted at once, unless
+  statutory retention obligations or other lawful reasons require further storage.
+- Minimum age: the form no longer asks for the date of birth. Instead a required checkbox "I am at least x years old"
+  (x = the minimum age of the draw) is shown, only if the draw has a minimum age. No date of birth is stored any more
+  (the column stays for older entries and is still emptied by the deletion). Adapted texts: `{agerule}` ("... and
+  confirm this when taking part"), the sentence about true details in the sample terms, the privacy item `{ageitem}`
+  (the old name `{birthdateitem}` still works) and the description of the field "Minimum age". The winners CSV export
+  has no column "Date of birth" any more; possible double entries only compare first and last name.
+  Removed: `Rules::age()`, `Rules::isOldEnough()` and the validation rule `fpdMinAge`.
+- German texts: "Gewinner-E-Mail" instead of "Gewinnermail", "ausgelost" instead of "gezogen".
+- Module configuration: the email address for returns and questions is now required (error message and HTML
+  attribute `required`).
+- Confirmation email (double opt-in, default text): instead of "If you did not take part, simply ignore this email"
+  it explains the link to withdraw (`{withdrawlink}`, now in the text) and the one reminder; the sentence about
+  withdrawing is no longer added at the end.
+- Terms of participation (sample text): "The organizer of the prize draw "{title}" is:" with the organizer in the next
+  line (name, address and contact data as a block).
+- Winner email: the sentence about the handover of the prize is now the placeholder `{handover}` and depends on the
+  prize: "We will send your prize to you by post." for prizes that are sent, "We will contact you soon about the
+  handover of your prize." for prizes without shipping (without confirmation of the prize: "We will contact you soon
+  to send you your prize."). Own texts in the configuration keep their wording; add `{handover}` there if wanted.
+- Email to the participants who did not win: without the text and link to withdraw the participation at the end (the
+  prize draw is over); an own text can still contain `{withdrawlink}`.
+- Message to the participants: only the message, without the text and link to withdraw the participation.
+- Test emails of the cancellation: the sample reason no longer contains "We are very sorry, {firstname}, ..." (not a
+  reason, and the placeholder stayed visible in the email to the managers).
+- Emails to the managers about the drawn and the informed winners: singular and plural ("1 winner has been drawn",
+  "3 winners have been drawn", "1 winner has been informed").
+- Email "automatic draw failed" without participants: own paragraph "If there are no participants in the prize draw,
+  nothing can be given away. The prize draw therefore ends without a draw."
+- Reminder to draw the winners: "... they are drawn automatically on {fallback} (provided that the automatic draw works
+  technically)."
+- Email with the current numbers: "This message is only for information about the progress of the registrations for
+  this prize draw." as own paragraph before the link to the management page.
+- Cancellation email (default text): after the reason "All the personal data you gave us will of course be deleted
+  within the next {deletiondays} days." (new placeholder `{deletiondays}`: days of the automatic deletion, 30 if it is off).
+- Email after the confirmation of the prize: always "If something is wrong, please contact us by email at the following
+  address: {contactemail}" (without return address: the sender address).
+- Winner email (prizes with shipping): the sentence about the form to confirm the prize says why the postal address
+  and phone number are needed (contact at short notice if anything is unclear) and that the data is only used for the
+  prize draw and deleted afterwards.
+
+### Fixed
+- Winner email to a participant who moved up: the text after the inserted paragraph starts with a capital letter
+  ("Herzlichen Glückwunsch!"); the default paragraph starts in lower case after the greeting ("Hallo Max, du hast ...").
+
 ## 1.3.0 (2026-12-17)
 
 ### Added

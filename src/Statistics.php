@@ -134,4 +134,121 @@ class Statistics
     {
         return $total > 0 ? (int)round($part * 100 / $total) : 0;
     }
+
+    /**
+     * Total value of all prizes of a draw in whole euros. A prize for several places (e.g. places 4 to 10)
+     * counts once for every place.
+     * @param array $prizes result of FrontendPrizeDraw::getPrizes(): from, to and value
+     * @return int
+     */
+    public static function totalPrizeValue(array $prizes): int
+    {
+        $total = 0;
+        foreach ($prizes as $prize) {
+            $from = (int)($prize['from'] ?? 0);
+            $to = max($from, (int)($prize['to'] ?? 0));
+            $total += max(0, (int)($prize['value'] ?? 0)) * max(1, $to - $from + 1);
+        }
+        return $total;
+    }
+
+    /** Number formats: key => [decimal separator, thousands separator, example] */
+    public const NUMBER_FORMATS = [
+        'de' => [',', '.', '1.250,00'],
+        'en' => ['.', ',', '1,250.00'],
+        'ch' => ['.', "'", "1'250.00"],
+        'fr' => [',', "\u{00A0}", '1 250,00'],
+    ];
+
+    /**
+     * Amount with two decimals and the currency, e.g. "1.250,00 €" (default) or "$1,250.00"
+     * @param int|float $amount
+     * @param array $format ['symbol' => '€', 'position' => 'after'|'before', 'number' => key of NUMBER_FORMATS]
+     * @return string
+     */
+    public static function formatMoney(int|float $amount, array $format = []): string
+    {
+        [$decimal, $thousands] = self::NUMBER_FORMATS[$format['number'] ?? 'de'] ?? self::NUMBER_FORMATS['de'];
+        $symbol = trim((string)($format['symbol'] ?? '€'));
+        $number = number_format($amount, 2, $decimal, $thousands);
+        if ($symbol === '') {
+            return $number;
+        }
+        if (($format['position'] ?? 'after') === 'before') {
+            // "$1,250.00", but "CHF 1'250.00" for a currency code
+            return $symbol . (preg_match('/^\p{L}{2,}$/u', $symbol) ? "\u{00A0}" : '') . $number;
+        }
+        return $number . "\u{00A0}" . $symbol;
+    }
+
+    /**
+     * Prize values of several draws for one year (or all years): the draws sorted by their total value, highest first
+     * @param array $rows [['title' => string, 'year' => int, 'value' => int], ...] one row per draw
+     * @param int|null $year null = all years
+     * @return array ['rows' => [...], 'count' => int, 'total' => int, 'average' => float]
+     */
+    public static function prizeValueSummary(array $rows, ?int $year = null): array
+    {
+        $rows = array_values(array_filter($rows, fn($row) => $year === null || (int)$row['year'] === $year));
+        usort($rows, fn($a, $b) => [(int)$b['value'], (string)$a['title']] <=> [(int)$a['value'], (string)$b['title']]);
+        $total = array_sum(array_map(fn($row) => (int)$row['value'], $rows));
+        return [
+            'rows' => $rows,
+            'count' => count($rows),
+            'total' => $total,
+            'average' => $rows ? $total / count($rows) : 0.0,
+        ];
+    }
+
+    /**
+     * The years with prize draws, newest first
+     * @param array $rows rows of prizeValueSummary()
+     * @return int[]
+     */
+    public static function prizeValueYears(array $rows): array
+    {
+        $years = array_values(array_unique(array_map(fn($row) => (int)$row['year'], $rows)));
+        rsort($years);
+        return $years;
+    }
+
+    /**
+     * Year shown first: the current year if it has prize draws, otherwise the last year with prize draws
+     * @param int[] $years
+     * @param int $current
+     * @return int|null null without any prize draw
+     */
+    public static function defaultPrizeValueYear(array $years, int $current): ?int
+    {
+        if (in_array($current, $years, true)) {
+            return $current;
+        }
+        $past = array_filter($years, fn($year) => $year < $current);
+        if ($past) {
+            return max($past);
+        }
+        return $years ? min($years) : null; // only future years
+    }
+
+    /**
+     * State of the total of the drawn prizes of a year against the warning threshold of the configuration
+     * @param int $total total value of the drawn prizes
+     * @param int $limit warning threshold, 0 = off
+     * @param int $warnPercent early warning from this percentage of the threshold (1 to 99), 0 = no early warning
+     * @return array ['level' => 'none'|'warning'|'reached', 'percent' => share of the threshold in percent (rounded down)]
+     */
+    public static function prizeLimitState(int $total, int $limit, int $warnPercent = 80): array
+    {
+        if ($limit <= 0) {
+            return ['level' => 'none', 'percent' => 0];
+        }
+        $percent = (int)floor($total * 100 / $limit);
+        $level = 'none';
+        if ($total >= $limit) {
+            $level = 'reached';
+        } elseif ($warnPercent > 0 && $warnPercent < 100 && $total * 100 >= $limit * $warnPercent) {
+            $level = 'warning';
+        }
+        return ['level' => $level, 'percent' => $percent];
+    }
 }

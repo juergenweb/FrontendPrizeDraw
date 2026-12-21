@@ -62,7 +62,7 @@ final class ParticipationTest extends TestCase
         $this->assertMatchesRegularExpression('/<select[^>]+name="' . $prefix . 'gender"/', $html, 'salutation is a select');
         $this->assertLessThan(strpos($html, 'name="' . $prefix . 'firstname"'), strpos($html, 'name="' . $prefix . 'gender"'), 'salutation first');
         $this->assertMatchesRegularExpression('/<input[^>]+type="email"[^>]+name="' . $prefix . 'email"|<input[^>]+name="' . $prefix . 'email"[^>]+type="email"/', $html, 'email input');
-        $this->assertStringNotContainsString($prefix . 'birthdate', $html, 'no minimum age, no date of birth');
+        $this->assertStringNotContainsString('name="' . $prefix . 'age"', $html, 'no minimum age, no checkbox');
         $this->assertStringNotContainsString($prefix . 'answer', $html, 'no question');
         $this->assertMatchesRegularExpression('/<input[^>]+name="' . $prefix . 'publish"/', $html, 'optional consent to the publication of the name');
         $this->assertDoesNotMatchRegularExpression('/<input[^>]+name="' . $prefix . 'publish"[^>]+required/', $html, 'not required');
@@ -163,8 +163,10 @@ final class ParticipationTest extends TestCase
         ]);
         $html = $this->module()->render($draw);
         $prefix = 'fpd-' . $draw->id . '-';
-        $this->assertStringContainsString('name="' . $prefix . 'birthdate"', $html);
-        $this->assertStringContainsString('type="date"', $html);
+        $this->assertStringContainsString('name="' . $prefix . 'age"', $html, 'checkbox for the minimum age');
+        $this->assertMatchesRegularExpression('#<input[^>]*name="' . $prefix . 'age"[^>]*type="checkbox"[^>]*required#', $html, 'a required checkbox');
+        $this->assertStringNotContainsString('type="date"', $html, 'no date of birth');
+        $this->assertStringContainsString(sprintf($this->t('I am at least %d years old', [], 'src/ParticipationForm.php'), 18), html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
         $this->assertStringContainsString('Capital of Austria?', $html);
         $this->assertSame(2, substr_count($html, 'name="' . $prefix . 'answer"'), 'one radio button per option');
         $this->assertStringContainsString('name="' . $prefix . 'terms"', $html);
@@ -226,9 +228,12 @@ final class ParticipationTest extends TestCase
         $this->assertStringContainsString(\ProcessWire\FrontendPrizeDraw::TERMS_PARAM . '=1', $html, 'fallback without JavaScript');
         $text = html_entity_decode(substr($html, (int)strpos($html, 'id="' . $id . '"')), ENT_QUOTES, 'UTF-8');
         $this->assertStringContainsString('class="fpd-terms"', $text, 'the terms in the modal window');
-        $this->assertStringContainsString(sprintf($this->t('Participants must be at least %d years old.'), 16), $text);
+        // the sentence depends on the country of residence of the configuration: compare with the placeholder of the draw
+        $eligibility = html_entity_decode($module->getTermsPlaceholders($draw)['eligibilityrule'], ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString('16', $eligibility, 'the minimum age of the draw');
+        $this->assertStringContainsString($eligibility, $text);
         $this->assertMatchesRegularExpression('#class="fpd-terms".*</div><div class="fpd-privacy"><h2>' . preg_quote($this->t('Data protection notice'), '#') . '</h2>#s', $text, 'the data protection notice after the terms');
-        $this->assertStringContainsString($this->t('Date of birth, if the prize draw has a minimum age'), $text, 'the data of this draw');
+        $this->assertStringContainsString($this->t('Confirmation that you have reached the minimum age, if the prize draw has one (the date of birth is not asked)'), $text, 'the data of this draw');
         $this->assertSame($framework === 'none' || basename($template) === 'none.php' ? 1 : 0, substr_count($html, '::backdrop'), 'own styles only without framework');
         $this->assertSame(1, substr_count($html, "closest('a[data-fpd-terms]')"), 'script once');
 
@@ -262,10 +267,12 @@ final class ParticipationTest extends TestCase
             $this->assertStringContainsString('class="fpd-terms"', $html);
             $this->assertStringNotContainsString('<form', $html, 'only the terms');
             $this->assertStringContainsString((string)$draw->title, $html);
-            $this->assertStringContainsString(sprintf($this->t('Participants must be at least %d years old.'), 16), $html, 'the minimum age of the draw');
+            $eligibility = html_entity_decode($module->getTermsPlaceholders($draw)['eligibilityrule'], ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString('16', $eligibility, 'the minimum age of the draw');
+            $this->assertStringContainsString($eligibility, $html, 'the sentence about who may take part (depends on the country of residence of the configuration)');
             $this->assertStringContainsString('1st prize', $html, 'the prizes of the draw');
             $this->assertStringContainsString($this->t('The prizes are sent by post to the postal address that the winners give to the organizer.'), $html, 'the way the prizes are handed over');
-            $this->assertStringContainsString($this->t('After the end of participation the winners are drawn at random among all confirmed participants and informed by email.'), $html, 'how the winners are drawn');
+            $this->assertStringContainsString(explode('%s', $this->t('After the end of participation, at the latest on %s, the winners are drawn at random among all eligible persons who have confirmed their email address, and informed by email.'))[1], $html, 'how the winners are drawn');
             $this->assertDoesNotMatchRegularExpression('/\{[a-z]+\}/', $html, 'every placeholder is replaced');
             $this->assertStringContainsString('class="fpd-terms"', $module->renderTerms($draw->id));
             $this->assertStringContainsString('class="fpd-privacy"', $html, 'the data protection notice also on the page with the terms');
@@ -283,26 +290,47 @@ final class ParticipationTest extends TestCase
         $html = html_entity_decode($module->renderDataPrivacy(), ENT_QUOTES, 'UTF-8');
         $this->assertStringStartsWith('<div class="fpd-privacy">', $html);
         $this->assertStringContainsString($this->t('Data protection notice'), $html);
-        $this->assertStringContainsString($this->t('Date of birth, if the prize draw has a minimum age'), $html, 'one draw of the site has a minimum age');
+        $this->assertStringContainsString($this->t('Confirmation that you have reached the minimum age, if the prize draw has one (the date of birth is not asked)'), $html, 'one draw of the site has a minimum age');
         $this->assertStringContainsString($this->t('Your answer to the prize question, if the prize draw has one'), $html);
         $this->assertDoesNotMatchRegularExpression('/\{[a-z]+\}/', $html, 'every placeholder is replaced');
 
         $other = $this->createDraw();
         $only = html_entity_decode($module->renderDataPrivacy($other->id), ENT_QUOTES, 'UTF-8');
-        $this->assertStringNotContainsString($this->t('Date of birth, if the prize draw has a minimum age'), $only, 'only this draw: no minimum age');
+        $this->assertStringNotContainsString($this->t('Confirmation that you have reached the minimum age, if the prize draw has one (the date of birth is not asked)'), $only, 'only this draw: no minimum age');
         $this->assertStringNotContainsString($this->t('Your answer to the prize question, if the prize draw has one'), $only);
 
         $before = $module->get('privacyTemplate');
+        $authority = $module->get('authority');
         try {
+            $module->set('authority', ''); // only at runtime
             $module->set('privacyTemplate', '<p>Gewinnspiele: Löschung nach {deletiondays} Tagen</p>'); // only at runtime
-            $this->assertSame('<div class="fpd-privacy"><p>Gewinnspiele: Löschung nach ' . $module->getDeleteAfterDays() . ' Tagen</p></div>', $module->renderDataPrivacy());
+            $this->assertSame('<div class="fpd-privacy"><p>Gewinnspiele: Löschung nach ' . $module->getDeleteAfterDays() . ' Tagen</p></div>', $module->renderDataPrivacy(), 'without an authority: no section');
+
+            // the data protection authority at the end, also below an own text
+            $module->set('authority', "Datenschutzbehörde\nBarichgasse 40–42, 1030 Wien");
+            $html = html_entity_decode($module->renderDataPrivacy(), ENT_QUOTES, 'UTF-8');
+            $this->assertStringEndsWith('<h3>' . $this->t('Competent data protection authority:') . '</h3><p>Datenschutzbehörde<br>' . "\n" . 'Barichgasse 40–42, 1030 Wien</p></div>', $html);
+            $module->set('privacyTemplate', '');
+            $this->assertStringContainsString($this->t('Competent data protection authority:'), html_entity_decode($module->renderDataPrivacy(), ENT_QUOTES, 'UTF-8'), 'also in the sample text');
         } finally {
             $module->set('privacyTemplate', $before);
+            $module->set('authority', $authority);
         }
 
         $inputfields = new \ProcessWire\InputfieldWrapper();
         $module->getModuleConfigInputfields($inputfields);
         $this->assertNotNull($inputfields->getChildByName('privacyTemplate'), 'field in the module configuration');
+        $this->assertSame('InputfieldTextarea', $inputfields->getChildByName('authority')?->className(), 'field for the data protection authority');
+        $this->assertFalse((bool)$inputfields->getChildByName('authority')->required, 'not required');
+        $returnEmail = $inputfields->getChildByName('returnEmail');
+        $this->assertTrue((bool)$returnEmail->required, 'the address for returns and questions is required');
+        $this->assertTrue((bool)$returnEmail->requiredAttr, 'also in the browser');
+        $returnEmail->attr('value', '');
+        $data = ['returnEmail' => ''];
+        $form = new \ProcessWire\InputfieldWrapper();
+        $form->add($returnEmail);
+        $form->processInput(new \ProcessWire\WireInputData($data)); // the required check of ProcessWire
+        $this->assertNotEmpty($returnEmail->getErrors(true), 'error without an address');
         $this->assertStringContainsString('fpd-privacy', (string)$inputfields->getChildByName('privacySample')->value, 'the sample text below the field');
         $this->assertNotNull($draw);
     }
@@ -351,7 +379,7 @@ final class ParticipationTest extends TestCase
             $module->set('termsTemplate', '<p>Eigene Bedingungen für {title} bis {end}</p>');
             $draw = $this->createDraw();
             $html = $module->renderTerms($draw);
-            $this->assertStringContainsString('Eigene Bedingungen für ' . (string)$draw->title . ' bis ' . date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end')), $html);
+            $this->assertStringContainsString('Eigene Bedingungen für ' . (string)$draw->title . ' bis ' . $this->api('sanitizer')->entities($module->formatTermsEnd((int)$draw->getUnformatted('fpd_end'))), $html);
             $this->assertStringNotContainsString('<h3>', $html, 'not the sample text');
         } finally {
             $module->set('termsTemplate', $before);
@@ -435,7 +463,7 @@ final class ParticipationTest extends TestCase
         }
         $this->assertStringStartsWith('Other Not won', $this->mails[0]->subject);
         $this->assertStringStartsWith('Standard Not won', $this->mails[1]->subject);
-        $this->assertStringContainsString($this->module()->inLanguage((int)$other->id, fn() => $module->getWithdrawUrl($draw, $ola)), $this->mails[0]->body, 'the link in the language of the participant');
+        $this->assertStringContainsString($this->module()->inLanguage((int)$other->id, fn() => (string)$module->getDrawPage($draw)?->httpUrl), $this->mails[0]->body, 'the link to the winners in the language of the participant');
     }
 
     /** Multi-language sites: question, answers and prizes per language; the answer is stored in the default language */
@@ -546,6 +574,9 @@ final class ParticipationTest extends TestCase
             $this->assertTrue($module->sendClaimConfirmationMail($draw, $person + ['phone' => '0664 1', 'street' => 'Weg 1', 'zip' => '4020', 'city' => 'Linz', 'country' => '']));
             $this->assertSame('Config claimed ' . (string)$draw->title, end($this->mails)->subject);
             $this->assertStringContainsString('Config claimed Eva: 0664 1', end($this->mails)->body);
+            // the phone number is voluntary: a dash without one
+            $this->assertTrue($module->sendClaimConfirmationMail($draw, $person + ['phone' => '', 'street' => 'Weg 1', 'zip' => '4020', 'city' => 'Linz', 'country' => '']));
+            $this->assertStringContainsString('Config claimed Eva: –', end($this->mails)->body);
 
             $winner = $person + ['id' => 0, 'place' => 1, 'claim_deadline' => date('Y-m-d H:i:s', time() + 86400)];
             $this->assertTrue($module->sendClaimReminderMail($draw, $winner, 1));
@@ -559,6 +590,18 @@ final class ParticipationTest extends TestCase
             $this->assertSame('Config moved up ' . (string)$draw->title, end($this->mails)->subject);
             $this->assertStringContainsString('Config: you moved up.', end($this->mails)->body);
         });
+    }
+
+    /** The confirmation email has the link to withdraw in its text, without the added sentence about withdrawing */
+    public function testConfirmationEmailWithTheLinkToWithdrawInItsText(): void
+    {
+        $module = $this->module();
+        $draw = $this->createDraw();
+        $this->assertTrue($module->registerParticipant($draw, ['firstname' => 'Wanda', 'lastname' => 'Weg', 'email' => 'wanda@example.com']));
+        $body = html_entity_decode((string)$this->mails[0]->body, ENT_QUOTES, 'UTF-8');
+        $this->assertSame(1, substr_count($body, \ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM . '='), 'the link to withdraw once');
+        $this->assertStringNotContainsString($this->tFirstFixedLine($module->getWithdrawMailText()), $body, 'no added sentence');
+        $this->assertStringNotContainsString('{withdrawlink}', $body);
     }
 
     /** Own texts of the module configuration for every email to participants; the texts of a draw come first */

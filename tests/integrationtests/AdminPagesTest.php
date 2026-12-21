@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FrontendPrizeDraw\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
+use ProcessWire\FrontendPrizeDraw;
 
 /**
  * The admin pages render in the SwiperSlider look: cards, pill buttons, badges and the admin CSS.
@@ -131,7 +132,7 @@ final class AdminPagesTest extends TestCase
         $this->api('input')->get->id = $draw->id;
         $html = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
         $this->assertSame(2, substr_count($html, $this->tAdmin('Possible double entry')), 'both entries are marked');
-        $this->assertStringContainsString(sprintf($this->tAdmin('%d entries could be the same person with different email addresses: same first and last name (and the same date of birth, if it is asked). This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), 2), $html);
+        $this->assertStringContainsString(sprintf($this->tAdmin('%d entries could be the same person with different email addresses: same first and last name. This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), 2), $html);
     }
 
     /** A draft: note on the management page and a badge in the list of draws */
@@ -199,7 +200,7 @@ final class AdminPagesTest extends TestCase
         $html = $this->process()->executeDraw();
         $this->assertSame(5, substr_count($html, 'name="fpd_action" value="removeparticipant"'), 'a button for every participant');
         $this->assertStringContainsString('data-fpd-confirm="', $html, 'with a confirmation in the browser');
-        $this->assertStringContainsString($this->tAdmin('Remove a single participant, e.g. if somebody no longer wants to take part. Every email to the participants contains a link to withdraw the participation, which deletes the data at once. But many people ask by phone or email instead, or cannot find the email any more; under the GDPR you have to carry out such a deletion request anyway. Removing a winner whose prize has not been sent yet draws the place again at once; the new winner gets the winner email if the winner emails have already been sent. The log records the removal without the email address.'),
+        $this->assertStringContainsString($this->tAdmin('Remove a single participant, e.g. if somebody no longer wants to take part. The confirmation email and the reminder contain a link to withdraw the participation, which deletes the data at once. But many people ask by phone or email instead, or cannot find the email any more; under the GDPR you have to carry out such a deletion request anyway. Removing a winner whose prize has not been sent yet draws the place again at once; the new winner gets the winner email if the winner emails have already been sent. The log records the removal without the email address.'),
             html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'the explanation why');
         $this->assertStringContainsString('confirm.js', implode(' ', iterator_to_array($this->api('config')->scripts)));
         $this->assertStringNotContainsString($this->tAdmin('Possible double entry'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'different names: no double entries');
@@ -239,6 +240,17 @@ final class AdminPagesTest extends TestCase
             $repository->setPublishConsent($draw->id, (int)$consenting['id'], true);
             $page = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
             $this->assertSame(1, substr_count($page, 'value="hidename"'), 'only for the winner with consent');
+
+            // a participant who has not won (yet): the button in the list of all participants
+            $loser = array_values(array_filter($repository->listByDraw($draw->id), fn($p) => !(int)$p['is_winner']))[0];
+            $repository->setPublishConsent($draw->id, (int)$loser['id'], true);
+            $page = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+            $this->assertSame(2, substr_count($page, 'value="hidename"'), 'also in the list of all participants');
+            $post((int)$loser['id'], 'hidename');
+            $this->process()->executeDraw();
+            $this->assertSame(0, (int)$repository->get($draw->id, (int)$loser['id'])['publish_consent'], 'withdrawn before the participant wins');
+            $page = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+            $this->assertSame(1, substr_count($page, 'value="hidename"'));
             $this->assertSame($winners - 1, substr_count($page, $this->tAdmin('No consent to the publication: the page shows "Winner (anonymous)".')), 'the others without consent');
             $post((int)$consenting['id'], 'hidename');
             $this->process()->executeDraw();
@@ -256,6 +268,205 @@ final class AdminPagesTest extends TestCase
             foreach (['fpd_action', 'participant', $csrf->getTokenName()] as $name) {
                 $input->post->offsetUnset($name);
             }
+        }
+    }
+
+    /** After the deletion of the personal data: the winners on the page, "Hide name" removes a kept short name */
+    public function testPublishedWinnersAfterTheDeletion(): void
+    {
+        $draw = $this->createDraw(['fpd_start' => time() - 7200, 'fpd_end' => time() - 60]);
+        $module = $this->module();
+        $repository = $module->participants();
+        foreach (['a', 'b', 'c', 'd'] as $name) {
+            $token = bin2hex(random_bytes(8));
+            $repository->add($draw->id, ['email' => "fpd-published-$name@example.com", 'firstname' => ucfirst($name) . 'name', 'lastname' => 'Published', 'token' => $token, 'publish_consent' => true]);
+            $repository->confirm($draw->id, $token);
+        }
+        $module->drawWinners($draw);
+        $module->deletePersonalData($draw);
+        $draw = $this->api('pages')->getFresh($draw->id);
+        $input = $this->api('input');
+        $input->get->id = $draw->id;
+        $html = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($this->tAdmin('Winners on the page'), $html);
+        $this->assertSame(3, substr_count($html, 'value="hidepublished"'), 'a button for every published name');
+        $this->assertStringContainsString('name P.', $html);
+
+        $hooks = [$this->api()->addHookBefore('Session::redirect', function (\ProcessWire\HookEvent $event) {
+            $event->replace = true; // no redirect (and no exit) in the test
+        })];
+        $csrf = $this->api('session')->CSRF;
+        try {
+            $input->post->fpd_action = 'hidepublished';
+            $input->post->place = 1;
+            $input->post->{$csrf->getTokenName()} = $csrf->getTokenValue();
+            $this->process()->executeDraw();
+            foreach (['fpd_action', 'place', $csrf->getTokenName()] as $name) {
+                $input->post->offsetUnset($name);
+            }
+            $html = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+            $this->assertSame(2, substr_count($html, 'value="hidepublished"'), 'the name of place 1 is hidden');
+            $this->assertTrue($module->getPublicWinners($draw)[0]['anonymous']);
+        } finally {
+            foreach ($hooks as $hook) {
+                $this->api()->removeHook($hook);
+            }
+            foreach (['fpd_action', 'place', $csrf->getTokenName()] as $name) {
+                $input->post->offsetUnset($name);
+            }
+        }
+    }
+
+    /** Total value of all prizes in the statistics: calculated on every call, also without participants */
+    public function testTotalValueOfAllPrizes(): void
+    {
+        $draw = $this->createDraw([], [[1, null, 'Gutschein'], [2, null, 'Sachpreis'], [3, null, 'Dienstleistung']]);
+        foreach ($draw->fpd_prizes as $i => $item) {
+            $item->of(false);
+            $item->fpd_prize_value = [50, 120, 80][$i];
+            $item->save('fpd_prize_value');
+        }
+        $this->api('input')->get->id = $draw->id;
+        $html = $this->process()->executeDraw();
+        $this->assertStringContainsString($this->tAdmin('Total value of all prizes'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'in the language of the test run');
+        $this->assertStringContainsString('250,00&nbsp;&euro;', $html);
+
+        // a prize removed: the total changes at once
+        $draw = $this->api('pages')->getFresh($draw->id);
+        $draw->of(false);
+        $draw->fpd_prizes->remove($draw->fpd_prizes->last());
+        $draw->save('fpd_prizes');
+        $this->api('pages')->uncacheAll();
+        $this->assertStringContainsString('170,00&nbsp;&euro;', $this->process()->executeDraw());
+        $this->api('pages')->delete($this->api('pages')->getFresh($draw->id), true);
+    }
+
+    /** Overview: bar chart of the prize values of all draws with a year filter; the real draws are only read */
+    public function testPrizeValuesOnTheOverview(): void
+    {
+        $draw = $this->createDraw(['title' => 'FPD prize value test', 'fpd_start' => mktime(12, 0, 0, 6, 1, 2019), 'fpd_end' => mktime(12, 0, 0, 6, 30, 2019)], [[1, null, 'Gutschein'], [2, 4, 'Buch']]);
+        $html = $this->process()->renderPrizeValues($this->api('pages')->find('id=' . $draw->id . ', include=all'));
+        $this->assertStringContainsString('<option value="2019" selected>2019</option>', $html, 'the only year with prize draws is chosen');
+        $this->assertStringContainsString($this->tAdmin('All years'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'in the language of the test run');
+        $this->assertStringContainsString('400,00&nbsp;&euro;', $html, '100 € for place 1 and 3 x 100 € for places 2 to 4');
+        $this->assertStringContainsString('FPD prize value test – 400,00', $html, 'the value next to the bar');
+        $this->assertStringContainsString('&quot;indexAxis&quot;:&quot;y&quot;', $html, 'horizontal bars');
+        $this->assertStringContainsString('data-fpd-prizevalues=', $html, 'the data for the year filter');
+        $this->assertSame('', $this->process()->renderPrizeValues(new \ProcessWire\PageArray()), 'no prize draws');
+        $this->api('pages')->delete($this->api('pages')->getFresh($draw->id), true);
+    }
+
+    /** Year report as PDF: only the draws drawn in the year and only the drawn places */
+    public function testYearReportAsPdf(): void
+    {
+        $pages = $this->api('pages');
+        $draw = $this->createDraw(['title' => 'FPD year report test', 'fpd_start' => mktime(10, 0, 0, 5, 1, 2018), 'fpd_end' => mktime(10, 0, 0, 5, 20, 2018)],
+            [[1, null, 'Gutschein'], [2, 5, 'Buch']]);
+        $draw->of(false);
+        $draw->set('fpd_drawn_at', mktime(12, 0, 0, 5, 21, 2018));
+        $draw->set('fpd_participants_total', 3); // 5 places, 3 participants: places 1 to 3 drawn
+        $pages->save($draw, ['quiet' => true]);
+        $other = $this->createDraw(['title' => 'FPD year report not drawn', 'fpd_start' => mktime(10, 0, 0, 6, 1, 2018), 'fpd_end' => mktime(10, 0, 0, 6, 20, 2018)]);
+        try {
+            $html = $this->process()->renderPrizeValues($pages->find('id=' . $draw->id . '|' . $other->id . ', include=all'));
+            $this->assertStringContainsString('action="./report/"', $html, 'export button on the overview');
+            $this->assertStringContainsString('<option value="2018" selected>2018</option>', $html, 'only years with a draw');
+
+            $this->assertStringContainsString('/FontFile2', $this->process()->buildYearReport(2018), 'the Unicode font is embedded');
+            $pdf = $this->process()->buildYearReport(2018, false, false); // readable text with the standard font
+            $this->assertStringStartsWith('%PDF', $pdf);
+            $this->assertStringContainsString('FPD year report test', $pdf);
+            $this->assertStringNotContainsString('FPD year report not drawn', $pdf, 'not drawn: not in the report');
+            $this->assertStringContainsString('300,00 ' . "\x80", $pdf, '100 € for place 1 and 2 x 100 € for places 2 and 3');
+            $this->assertStringNotContainsString('500,00', $pdf, 'places 4 and 5 were not drawn');
+            $this->assertStringContainsString('21.05.2018', $pdf, 'date of the draw');
+            $this->assertStringNotContainsString('FPD year report test', $this->process()->buildYearReport(2019, false, false), 'another year');
+            // month report: the day of the draw decides (21 May 2018)
+            $this->assertStringContainsString('name="month"', $html, 'month selection');
+            $may = $this->process()->buildYearReport(2018, false, false, 5);
+            $this->assertStringContainsString('FPD year report test', $may);
+            $domain = $this->process()->reportDomain();
+            $this->assertStringNotContainsString('www.', $domain);
+            if ($domain !== '') {
+                $this->assertStringContainsString(sprintf($this->tAdmin('Month report prize draws on %s'), $domain), $may, 'heading with the domain');
+            }
+            $this->assertStringContainsString('2018', $may);
+            $this->assertStringNotContainsString('FPD year report test', $this->process()->buildYearReport(2018, false, false, 6), 'another month');
+        } finally {
+            $pages->delete($pages->getFresh($draw->id), true);
+            $pages->delete($pages->getFresh($other->id), true);
+        }
+    }
+
+    /** Month and year report by email: PDF attached, only with drawn prize draws, every period only once */
+    public function testReportsByEmail(): void
+    {
+        $pages = $this->api('pages');
+        $cache = $this->api('cache');
+        $module = $this->module();
+        $draw = $this->createDraw(['title' => 'FPD report email test', 'fpd_start' => mktime(10, 0, 0, 3, 1, 2017), 'fpd_end' => mktime(10, 0, 0, 3, 9, 2017)],
+            [[1, null, 'Gutschein']]);
+        $draw->of(false);
+        $draw->set('fpd_drawn_at', mktime(12, 0, 0, 3, 10, 2017));
+        $draw->set('fpd_participants_total', 2);
+        $pages->save($draw, ['quiet' => true]);
+
+        $before = [];
+        foreach (['reportMonthly', 'reportYearly', 'reportRecipients'] as $key) {
+            $before[$key] = $module->get($key);
+        }
+        $cached = [FrontendPrizeDraw::CACHE_MONTH_REPORT => $cache->get(FrontendPrizeDraw::CACHE_MONTH_REPORT), FrontendPrizeDraw::CACHE_YEAR_REPORT => $cache->get(FrontendPrizeDraw::CACHE_YEAR_REPORT)];
+        $mails = [];
+        $hook = $this->api()->addHookBefore('WireMail::send', function (\ProcessWire\HookEvent $event) use (&$mails) {
+            $event->replace = true;
+            $event->return = 1;
+            $mails[] = $event->object;
+        }, ['priority' => 200]);
+        try {
+            $module->set('reportMonthly', 1);
+            $module->set('reportYearly', 0);
+            $module->set('reportRecipients', "buchhaltung@example.com\nchef@example.com");
+            $cache->save(FrontendPrizeDraw::CACHE_MONTH_REPORT, '2017-02');
+
+            $this->assertSame(0, $module->runPeriodReports(mktime(6, 30, 0, 4, 1, 2017)), 'before 7:00');
+            $this->assertSame(2, $module->runPeriodReports(mktime(7, 5, 0, 4, 1, 2017)), 'report of March 2017 to both recipients');
+            $this->assertSame(['buchhaltung@example.com', 'chef@example.com'], [array_keys($mails[0]->to)[0], array_keys($mails[1]->to)[0]], 'one email per recipient');
+            $this->assertStringContainsString('2017', $mails[0]->subject);
+            $this->assertStringNotContainsString('[', $mails[0]->subject, 'no test');
+            $attachments = $mails[0]->attachments;
+            $this->assertCount(1, $attachments, 'the PDF');
+            $this->assertStringEndsWith('-2017-03.pdf', (string)array_keys($attachments)[0]);
+            $this->assertStringContainsString('100,00', $mails[0]->body, 'total value in the text');
+            $this->assertSame('2017-03', $cache->get(FrontendPrizeDraw::CACHE_MONTH_REPORT));
+            $this->assertSame(0, $module->runPeriodReports(mktime(9, 0, 0, 4, 2, 2017)), 'only once');
+
+            $mails = [];
+            $this->assertSame(0, $module->sendPeriodReport(2017, 2), 'nothing drawn in February: no email');
+            $this->assertSame(2, $module->sendPeriodReport(2017, 2, true), 'test: also without drawn prize draws');
+            $this->assertStringContainsString('[' . $this->t('TEST') . ']', $mails[0]->subject);
+            $this->assertSame(2, $module->sendPeriodReport(2017), 'year report');
+        } finally {
+            $this->api()->removeHook($hook);
+            foreach ($before as $key => $value) {
+                $module->set($key, $value);
+            }
+            foreach ($cached as $name => $value) {
+                $value === null ? $cache->delete($name) : $cache->save($name, $value);
+            }
+            $pages->delete($pages->getFresh($draw->id), true);
+        }
+    }
+
+    /** Only whole euros in the page editor: "12,50" would otherwise be saved as 1250 */
+    public function testPrizeValueOnlyInWholeEuros(): void
+    {
+        foreach (['12,50' => true, '12.5' => true, '250 €' => true, '250' => false, ' 80 ' => false] as $raw => $error) {
+            $inputfield = $this->api('modules')->get('InputfieldInteger');
+            $inputfield->attr('name', 'fpd_prize_value_repeater9999');
+            $data = ['fpd_prize_value_repeater9999' => $raw];
+            $input = new \ProcessWire\WireInputData($data);
+            $inputfield->processInput($input);
+            $this->assertSame($error, (bool)$inputfield->getErrors(true), "input '$raw'");
         }
     }
 

@@ -5,11 +5,11 @@
         "72f769ee2c0705695cbbf08614f9f221": {
             "text": "Die E-Mail-Adresse deines Benutzerkontos wird verwendet."
         },
-        "4965e9e891c3381d1ec7379f036131de": {
-            "text": "Geburtsdatum"
+        "a2526326d6509130c8b72f1f4108e105": {
+            "text": "Ich bin mindestens %d Jahre alt"
         },
-        "d334e84c274ba459547ab452a1f14779": {
-            "text": "Die Teilnahme ist erst ab %d Jahren erlaubt."
+        "6bef621d349ebcd92a9f024c8a75698a": {
+            "text": "Bitte bestätige, dass du mindestens %d Jahre alt bist."
         },
         "dd037cafd7ea6b996985f42b3598e6d6": {
             "text": "Bitte beantworte die Frage."
@@ -40,9 +40,6 @@
         },
         "a48a2785beaf067683827542e60f7459": {
             "text": "Danke für deine Teilnahme! Wir haben dir eine E-Mail geschickt: Bitte bestätige deine E-Mail-Adresse mit dem Link darin. Nur bestätigte Teilnahmen kommen in die Auslosung."
-        },
-        "319c91607321ce9bf6abf9944b96b1fd": {
-            "text": "erfüllt das Mindestalter von %d Jahren nicht."
         },
         "00be44ce08059333398c20c387396dbf": {
             "text": "oder eine Variante davon (z. B. mit +) wurde für dieses Gewinnspiel bereits verwendet."

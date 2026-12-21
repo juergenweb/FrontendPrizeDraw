@@ -15,7 +15,6 @@ use FrontendForms\Email;
 use FrontendForms\Form;
 use FrontendForms\Gender;
 use FrontendForms\InputCheckbox;
-use FrontendForms\InputDate;
 use FrontendForms\InputRadioMultiple;
 use FrontendForms\InputText;
 use FrontendForms\Link;
@@ -85,13 +84,11 @@ class ParticipationForm extends Form
 
         $minAge = (int)$draw->getUnformatted('fpd_min_age');
         if ($minAge > 0) {
-            $birthdate = new InputDate('birthdate');
-            $birthdate->setLabel($this->_('Date of birth'));
-            $birthdate->setRule('required');
-            $birthdate->setRule('date');
-            $birthdate->setRule('fpdMinAge', $minAge);
-            $birthdate->setNotes(sprintf($this->_('Participation is only allowed from the age of %d.'), $minAge));
-            $this->add($birthdate);
+            // confirmation of the minimum age (no date of birth is asked or stored)
+            $age = new InputCheckbox('age');
+            $age->setLabel(sprintf($this->_('I am at least %d years old'), $minAge));
+            $age->setRule('required')->setCustomMessage(sprintf($this->_('Please confirm that you are at least %d years old.'), $minAge));
+            $this->add($age);
         }
 
         $question = trim((string)$draw->getUnformatted('fpd_question'));
@@ -193,11 +190,6 @@ class ParticipationForm extends Form
     {
         $module = $this->module;
         Validator::addRule(
-            'fpdMinAge',
-            fn($field, $value, array $params) => Rules::isOldEnough((string)$value, (int)($params[0] ?? 0)),
-            $this->_('does not meet the minimum age of %d years.')
-        );
-        Validator::addRule(
             'fpdNotParticipated',
             fn($field, $value, array $params) => !$module->participants()->emailExists((int)($params[0] ?? 0), (string)$value),
             $this->_('or a variant of it (e.g. with +) has already been used for this prize draw.')
@@ -227,7 +219,6 @@ class ParticipationForm extends Form
                 'lastname' => (string)$this->getValue('lastname'),
                 // logged in: always the address of the account, even if the readonly field was manipulated
                 'email' => $this->module->getUserEmail() ?: (string)$this->getValue('email'),
-                'birthdate' => (string)($this->getValue('birthdate') ?? ''),
                 'answer' => (string)($this->getValue('answer') ?? ''),
                 'publish' => !empty($this->getValue('publish')),
             ]);

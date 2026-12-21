@@ -8,47 +8,10 @@ use FrontendPrizeDraw\Rules;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Helper functions: age check, state of a draw, prize question, tokens, placeholders.
+ * Helper functions: state of a draw, prize question, tokens, placeholders.
  */
 final class RulesTest extends TestCase
 {
-    private function day(string $date): int
-    {
-        return (new \DateTimeImmutable($date . ' 12:00:00'))->getTimestamp();
-    }
-
-    // ------------------------------------------------------------------ age
-
-    public function testAge(): void
-    {
-        $this->assertSame(18, Rules::age('2008-12-14', $this->day('2026-12-14')), '18th birthday today');
-        $this->assertSame(17, Rules::age('2008-12-15', $this->day('2026-12-14')), 'birthday tomorrow');
-        $this->assertSame(0, Rules::age('2026-12-14', $this->day('2026-12-14')));
-    }
-
-    public function testBornOnTheTwentyNinthOfFebruary(): void
-    {
-        $this->assertSame(17, Rules::age('2008-02-29', $this->day('2026-02-28')));
-        $this->assertSame(18, Rules::age('2008-02-29', $this->day('2026-03-01')));
-    }
-
-    public function testInvalidOrFutureDates(): void
-    {
-        $this->assertNull(Rules::age('2030-01-01', $this->day('2026-12-14')), 'in the future');
-        $this->assertNull(Rules::age('14.12.2008'), 'wrong format');
-        $this->assertNull(Rules::age('2008-02-30'), 'does not exist');
-        $this->assertNull(Rules::age(''));
-    }
-
-    public function testMinimumAge(): void
-    {
-        $now = $this->day('2026-12-14');
-        $this->assertTrue(Rules::isOldEnough('2008-12-14', 18, $now));
-        $this->assertFalse(Rules::isOldEnough('2008-12-15', 18, $now));
-        $this->assertFalse(Rules::isOldEnough('nonsense', 18, $now));
-        $this->assertTrue(Rules::isOldEnough('', 0, $now), 'no age check');
-    }
-
     // ------------------------------------------------------------------ state of a draw
 
     public function testDrawState(): void
@@ -204,6 +167,15 @@ final class RulesTest extends TestCase
         $module = new \ProcessWire\FrontendPrizeDraw();
         $this->assertSame('"quoted"', $module->_('&quot;quoted&quot;'));
         $this->assertSame('2 "winners"', sprintf($module->_n('%d &quot;winner&quot;', '%d &quot;winners&quot;', 2), 2));
+    }
+
+    /** An end at exactly 0:00 is shown as 23:59 of the day before, every other time unchanged */
+    public function testDisplayEnd(): void
+    {
+        $this->assertSame(strtotime('2026-12-24 23:59'), Rules::displayEnd(strtotime('2026-12-25 00:00')));
+        $this->assertSame(strtotime('2026-12-25 00:01'), Rules::displayEnd(strtotime('2026-12-25 00:01')));
+        $this->assertSame(strtotime('2026-06-30 18:00'), Rules::displayEnd(strtotime('2026-06-30 18:00')));
+        $this->assertSame(0, Rules::displayEnd(0), 'no end');
     }
 
     /** The real cron job counts as active for three intervals (at least 3 minutes), then LazyCron takes over */

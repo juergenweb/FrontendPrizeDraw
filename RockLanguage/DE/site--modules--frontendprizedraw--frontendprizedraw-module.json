@@ -5,6 +5,36 @@
         "44e03241bac79e0ff556a90acad611aa": {
             "text": "Gewinnspiele mit FrontendForms erstellen, Gewinner auslosen und benachrichtigen."
         },
+        "c211199c1b705ff591ae826e7f6e86c7": {
+            "text": "Die %1$d verlosten Preise (%2$s) haben die Warnschwelle von %3$s erreicht. Prüfe mögliche steuerliche oder rechtliche Pflichten."
+        },
+        "b32cf0d12315070995e829b74bd3f194": {
+            "text": "Die %1$d verlosten Preise (%2$s) haben %3$d %% der Warnschwelle von %4$s erreicht."
+        },
+        "54adc2eb0f1cec3935698b4ce3c68bc0": {
+            "text": "Warnschwelle für die verlosten Preise erreicht"
+        },
+        "160bc8807b86de09de494a20ddff620d": {
+            "text": "Vorwarnung: %d %% der Warnschwelle für die verlosten Preise erreicht"
+        },
+        "6daa2faf50654358a3c0dd5f494b9a96": {
+            "text": "Hallo,\n\n{message}\n\nDie Warnschwelle ist nur eine Erinnerung und keine rechtliche oder steuerliche Beratung. Die Regeln sind von Land zu Land verschieden."
+        },
+        "bba81acb5229e943ab5b1863aa8d010b": {
+            "text": "Diese E-Mail wird automatisch verschickt. Die Warnschwelle wird in der Modulkonfiguration von FrontendPrizeDraw festgelegt (Warnschwelle für verloste Preise)."
+        },
+        "d606d1e9faed0065b9e80a40693e3457": {
+            "text": "Hallo,\n\nim Anhang findest du den Bericht über die Gewinnspiele, die im {period} ausgelost wurden, als PDF."
+        },
+        "331bf0ee51d7ff5e35ad742f1ab9efa9": {
+            "text": "Hallo,\n\nim Anhang findest du den Bericht über die Gewinnspiele, die im Jahr {period} ausgelost wurden, als PDF."
+        },
+        "c9d207a154f854a7721fdbd3150c24f4": {
+            "text": "Ausgeloste Gewinnspiele: {count}\nVerloste Preise: {items}\nGesamtwert der verlosten Preise: {total}"
+        },
+        "9080ed37f1f271fcc33c316c4ca9aafb": {
+            "text": "Diese E-Mail wird automatisch verschickt. Die Berichte und ihre Empfänger werden in der Modulkonfiguration von FrontendPrizeDraw festgelegt (Berichte per E-Mail)."
+        },
         "23a4eb254ff05f954d8acc50e8d50f56": {
             "text": "Das Gewinnspiel wurde bereits abgebrochen."
         },
@@ -38,8 +68,8 @@
         "334c4a4c42fdb79d7ebc3e73b517e6f8": {
             "text": "keine/r"
         },
-        "7705d1d851caef46bf21a46f3d9d233c": {
-            "text": "Wenn niemand die Gewinner auslost, werden sie am {fallback} automatisch ausgelost."
+        "a41e4c87dc80efdeb8b793b923e569a0": {
+            "text": "Wenn niemand die Gewinner auslost, werden sie am {fallback} automatisch ausgelost (sofern die automatische Auslosung technisch funktioniert)."
         },
         "7aa0ace75b26520c8a03a6cc9f39156d": {
             "text": "Die Gewinner wurden nicht ausgelost"
@@ -60,7 +90,7 @@
             "text": "Die Gewinner wurden noch nicht ausgelost."
         },
         "51b88e33d5744f888f997db47183f31c": {
-            "text": "Es werden noch Gewinnermails verschickt."
+            "text": "Es werden noch Gewinner-E-Mails verschickt."
         },
         "67566113d13ebcb902fa4dce1aef9a2f": {
             "text": "Noch nicht alle Gewinner haben ihren Gewinn bestätigt."
@@ -88,6 +118,15 @@
         },
         "9d1a0949c39e66a0cd65240bc0ac9177": {
             "text": "Sonntag"
+        },
+        "20f5b887f5d6e457a850acd44ce99448": {
+            "text": "Die Test-E-Mail der Berichte wurde nicht verschickt: Es ist kein Empfänger eingetragen."
+        },
+        "a3456a0ee25ed403cc74de767ded61cb": {
+            "text": "Die Test-E-Mail der Berichte wurde an %s verschickt."
+        },
+        "892cce6c649dfacbed086eb6447cb8e4": {
+            "text": "Die Test-E-Mail der Berichte konnte nicht verschickt werden."
         },
         "401f7ca34b23e89f19aafd2a2c644ce9": {
             "text": "Gewinnspiel"
@@ -146,6 +185,21 @@
         "f72af3ccbf6e55a98b8b30b05b075af1": {
             "text": "Platz %d hat mehr als einen Preis."
         },
+        "b024db677e7a3544f4024465dd1b5081": {
+            "text": "%1$s, %2$s Uhr"
+        },
+        "64816da5636955e35b82a4181e88f775": {
+            "text": "Platz %s: Bitte gib den Wert des Preises als ganzen Betrag an."
+        },
+        "22bcd1a128012206ef8ae91ce0a07b31": {
+            "text": "Diese Einträge sind keine gültigen E-Mail-Adressen: %s"
+        },
+        "9a54304b4a96d467e19a163b19433f6e": {
+            "text": "Gib mindestens eine E-Mail-Adresse für die Berichte ein."
+        },
+        "30c6e31414816f0a4ec8ed49fddc6f4f": {
+            "text": "Bitte gib den Preiswert als ganzen Betrag an, ohne Cent oder andere Zeichen."
+        },
         "8b839906befa48404d87276432667f03": {
             "text": "Bitte mindestens eine richtige Antwort eingeben."
         },
@@ -171,7 +225,7 @@
             "text": "Gewinner auslosen"
         },
         "4d8609fe2ae085030d0b65c229e8759f": {
-            "text": "Gewinner und Gewinnermails"
+            "text": "Gewinner und Gewinner-E-Mails"
         },
         "c7da22d9b01dc4981e77e86daa0e5c1a": {
             "text": "Alle Teilnehmer (%d)"
@@ -338,11 +392,20 @@
         "08ba566c51ce79f9e754de8f840c15cc": {
             "text": "Gewinn bestätigen"
         },
-        "9b1891e0162cdb8a006e9a3aee27bbf5": {
-            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem kurzen Formular weitergeleitet, bei dem du eine Telefonnummer für Rückfragen zur Übergabe deines Gewinns angibst:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
+        "36cbfd627c94b04b1d8a8be6189daf11": {
+            "text": "Wir melden uns in Kürze wegen der Übergabe deines Preises."
         },
-        "5b782220b2a44f09cb5688098d528dcf": {
-            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und Telefonnummer angibst, damit wir dich kontaktieren bzw. dir den Preis zukommen lassen können:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
+        "0d52d3545982e9a66904e3f1d7b96ad2": {
+            "text": "Wir schicken dir deinen Preis per Post zu."
+        },
+        "ce988bed0f4c845b6828bbeaffdc83e6": {
+            "text": "Wir melden uns in Kürze, um dir deinen Preis zuzuschicken."
+        },
+        "7043363a559c6d55131fb0d6835c065c": {
+            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem kurzen Formular weitergeleitet, bei dem du freiwillig eine Telefonnummer für Rückfragen zur Übergabe deines Gewinns angeben kannst:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
+        },
+        "69cbb56d421153aae460cd37b3428948": {
+            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und freiwillig eine Telefonnummer angibst, damit wir dir den Preis zukommen lassen und dich im Bedarfsfall bei Unklarheiten kurzfristig kontaktieren können. Die Daten werden nur zur Abwicklung des Gewinnspiels verwendet und danach gelöscht.\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
         },
         "e4791e83c5ee1ac4593489e274c298ae": {
             "text": "Dieser Link ist ungültig."
@@ -353,11 +416,11 @@
         "832a8cfcf809e09cd1e03c996f02887d": {
             "text": "%s, du hast deinen Gewinn bereits bestätigt. Du musst nichts weiter tun."
         },
-        "56ad4b71ab1e4a9c80d0c43be55323a4": {
-            "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte gib bis %3$s deine Postanschrift und Telefonnummer an, damit wir dir deinen Gewinn zusenden können."
+        "ee7d9b29b4c1ed9a858dd75947a3042d": {
+            "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte gib bis %3$s deine Postanschrift an, damit wir dir deinen Gewinn zusenden können. Eine Telefonnummer für Rückfragen ist freiwillig."
         },
-        "1c78c76eed2efd7e31b73c719103058e": {
-            "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte bestätige ihn bis %3$s und gib eine Telefonnummer für Rückfragen zur Übergabe an."
+        "65a3bc88e704dff8254188c1b5720cc9": {
+            "text": "Herzlichen Glückwunsch, %1$s! Du hast den %2$s Preis gewonnen. Bitte bestätige ihn bis %3$s; freiwillig kannst du eine Telefonnummer für Rückfragen zur Übergabe angeben."
         },
         "5c8880d47c2b25d30226e9121bf8ff25": {
             "text": "Du möchtest den Gewinn nicht? Dann verzichte hier darauf."
@@ -422,50 +485,89 @@
         "dcd46de9a3b3accf80e479e41811bc9d": {
             "text": "Veranstalter"
         },
-        "0cff4ab14bc01ed60c4ef7540a84de4a": {
-            "text": "Veranstalter des Gewinnspiels „{title}“ ist {organizer}."
+        "e9c1d6330dcde4bb0248458fd6075aae": {
+            "text": "Veranstalter des Gewinnspiels „{title}“ ist:"
         },
-        "40daa24c49cc302700ed94b05d6add34": {
-            "text": "Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Teilnehmen kann man von {start} bis {end}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungsmail bestätigt wurde."
+        "f18123b38bfd91a7690d8e2cf46a78e4": {
+            "text": "Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Das Gewinnspiel läuft vom {start} bis einschließlich {end}{timezone}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt wurde."
         },
-        "421fd57234ef5b10c2f9133a5fa61883": {
-            "text": "Die bei der Teilnahme gemachten Angaben (zum Beispiel Name, E-Mail-Adresse und Geburtsdatum) müssen der Wahrheit entsprechen. Der Veranstalter kann von Gewinnern einen Nachweis verlangen, zum Beispiel des Alters durch einen amtlichen Lichtbildausweis. Bei falschen Angaben ist die Teilnahme ungültig und ein Gewinn kann auch nachträglich aberkannt werden."
+        "a35a24ecfb6cea4f9e60df142752b3d5": {
+            "text": "Die bei der Teilnahme gemachten Angaben (zum Beispiel Name, E-Mail-Adresse und die Bestätigung des Mindestalters) müssen der Wahrheit entsprechen. Der Veranstalter kann von Gewinnern einen Nachweis verlangen, zum Beispiel des Alters durch einen amtlichen Lichtbildausweis. Bei falschen Angaben ist die Teilnahme ungültig und ein Gewinn kann auch nachträglich aberkannt werden."
+        },
+        "a59ead0da6efb7d63b9b166d7786ffd2": {
+            "text": "Gewinne"
         },
         "57cf9e5a66b44478ab2e769e2c6cd5b9": {
-            "text": "Folgende Preise werden verlost:"
+            "text": "Folgende Gewinne werden verlost:"
         },
-        "4e75d2d6e0463468c4723f5b65a852dc": {
-            "text": "Eine Barauszahlung oder ein Umtausch der Preise ist nicht möglich."
+        "9959589609bc0f470cbba729cf1c85f9": {
+            "text": "Eine Barauszahlung, ein Umtausch oder eine Übertragung des Gewinns auf andere Personen ist ausgeschlossen."
         },
         "67d3a3b0c5281483d966f7ee3ac5ef55": {
             "text": "Auslosung und Benachrichtigung"
         },
-        "0a9f9eb5f4b0bbe163866d0af7f3a1a1": {
-            "text": "Nach dem Teilnahmeschluss werden die Gewinner unter allen bestätigten Teilnehmern zufällig ausgelost und per E-Mail benachrichtigt."
+        "c06fed0d5071b9a00413d312a73f25f8": {
+            "text": "Die Auslosung erfolgt automatisiert mithilfe eines Zufallsgenerators; jede teilnahmeberechtigte Person hat dabei die gleiche Gewinnchance."
         },
-        "c516a5a42ce92e4d1d15b008beaaaa00": {
-            "text": "Gewinner können ihren Gewinn mit dem Link in der Gewinner-E-Mail ablehnen; er geht dann an einen anderen, zufällig gezogenen Teilnehmer."
+        "971414576b5a7069d72b775f5131192a": {
+            "text": "Kann eine Gewinnbenachrichtigung aufgrund einer fehlerhaften oder nicht erreichbaren E-Mail-Adresse oder aufgrund einer vom E-Mail-System gemeldeten Unzustellbarkeit nicht zugestellt werden, kann der Veranstalter nach eigenem Ermessen einen weiteren Zustellversuch unternehmen; eine Verpflichtung dazu besteht nicht. Bleibt die Gewinnbenachrichtigung unzustellbar, ist der Veranstalter berechtigt, den betreffenden Teilnehmer vom Gewinnspiel auszuschließen und einen Ersatzgewinner nach dem Zufallsprinzip zu ermitteln. Der Teilnehmer ist selbst dafür verantwortlich, eine gültige und erreichbare E-Mail-Adresse anzugeben."
         },
-        "657c5d5edc4e2566063074801958b283": {
-            "text": "Der Vorname und der Anfangsbuchstabe des Nachnamens eines Gewinners (z. B. „Max M.“) werden nur dann auf der Seite des Gewinnspiels veröffentlicht, wenn der Teilnehmer dem mit der freiwilligen Checkbox im Formular zugestimmt hat; andernfalls wird der Gewinner als „Gewinner/in (anonym)“ angeführt. Die Einwilligung ist freiwillig, hat keinen Einfluss auf die Gewinnchance und kann jederzeit mit dem Link in den E-Mails des Gewinnspiels widerrufen werden."
+        "a35584d9906b52e8f5a08d4dce9fc05a": {
+            "text": "Gewinner können ihren Gewinn mit dem Link in der Gewinnbenachrichtigung ablehnen. In diesem Fall wird unter den übrigen teilnahmeberechtigten Personen ein Ersatzgewinner nach dem Zufallsprinzip ermittelt."
+        },
+        "8f22b422316ab24d96f7873b543c3299": {
+            "text": "Sofern der Teilnehmer der Veröffentlichung freiwillig zugestimmt hat, werden im Gewinnfall ausschließlich sein Vorname und der erste Buchstabe seines Nachnamens (zum Beispiel „Max M.“) auf der Gewinnspielseite veröffentlicht. Die Veröffentlichung bleibt grundsätzlich so lange sichtbar, wie die Gewinnspielseite online betrieben wird. Eine bereits veröffentlichte Gewinnerbekanntgabe wird jedoch auf Wunsch des Gewinners oder nach Widerruf der Einwilligung entfernt. Die Einwilligung kann jederzeit mit dem Link in den E-Mails des Gewinnspiels oder per E-Mail an den Veranstalter widerrufen werden. Ohne Einwilligung wird der Gewinner anonym als „Gewinner/in (anonym)“ bekannt gegeben."
         },
         "ab85d9edc966536822a98a25f7d8640a": {
             "text": "Rücktritt"
         },
-        "079339aa384071b65bc785c4170ba184": {
-            "text": "Teilnehmer können ihre Teilnahme jederzeit mit dem Link in den E-Mails des Gewinnspiels zurückziehen. Ihre Daten werden dann sofort gelöscht."
+        "1186a208986298050b98a9bc25c5cb8a": {
+            "text": "Teilnehmer können ihre Teilnahme am Gewinnspiel jederzeit beenden, indem sie entweder auf den entsprechenden Link zur Beendigung der Teilnahme in einer E-Mail zum Gewinnspiel klicken oder ihren Rücktritt per E-Mail an den Veranstalter mitteilen."
         },
         "25218e43e67f1b1c1c833bc48c7ca7bb": {
             "text": "Ausschluss"
         },
-        "f3dff1c3296a24fe502e296068b4d497": {
-            "text": "Der Veranstalter kann Teilnehmer ausschließen, die gegen diese Bedingungen verstoßen oder unlautere Mittel einsetzen, zum Beispiel mit mehreren E-Mail-Adressen teilnehmen. In diesem Fall kann ein Gewinn auch nachträglich aberkannt werden."
+        "e89eca0f45159c634f04a14535a5d731": {
+            "text": "Von der Teilnahme ausgeschlossen sind Mitarbeiter des Veranstalters und der an der Durchführung des Gewinnspiels beteiligten Unternehmen sowie deren im selben Haushalt lebende Angehörige."
+        },
+        "e16a23a0d4c31decbb7c91a3187f2210": {
+            "text": "Der Veranstalter kann Teilnehmer ausschließen, die"
+        },
+        "a762d68bfb57f36df0e54508ab644917": {
+            "text": "mehrfach teilnehmen, zum Beispiel mit mehreren E-Mail-Adressen oder unter falschem Namen,"
+        },
+        "ad340616c00ebd100d0b299ecf7ebe41": {
+            "text": "falsche Angaben machen,"
+        },
+        "f4bc7a52ad038ab0b34490472c71b39b": {
+            "text": "automatisierte Verfahren oder andere technische Hilfsmittel zur Teilnahme einsetzen oder"
+        },
+        "cf851b563bb7c05eaf11003d2fd8e77e": {
+            "text": "das Gewinnspiel auf andere Weise manipulieren oder zu manipulieren versuchen."
+        },
+        "9f9a93c375de412df3a25f59319a30d6": {
+            "text": "Ausgeschlossene Teilnehmer nehmen nicht an der Auslosung teil. Wird ein Ausschlussgrund erst nach der Auslosung bekannt, kann der Gewinn nachträglich aberkannt und, sofern er bereits übergeben wurde, im Rahmen der gesetzlichen Bestimmungen zurückgefordert werden. In diesem Fall wird unter den übrigen teilnahmeberechtigten Personen ein Ersatzgewinner nach dem Zufallsprinzip ermittelt."
         },
         "7e7397a7b79323762c61941fc0e6b5f9": {
             "text": "Datenschutz"
         },
-        "ddc02c1fc1fe699d7028da0a5c15f278": {
-            "text": "Die personenbezogenen Daten werden nur zur Durchführung des Gewinnspiels verwendet und nicht an Dritte weitergegeben, außer zur Zustellung eines Gewinns."
+        "256fba5c3fb83063e8c74e8398454363": {
+            "text": "Haftung und Schlussbestimmungen"
+        },
+        "59412959066cab0d73be358a137e0fa7": {
+            "text": "Der Veranstalter behält sich vor, das Gewinnspiel aus wichtigem sachlichem Grund, insbesondere bei technischen Problemen, Manipulationsversuchen oder anderen Umständen, die eine ordnungsgemäße und faire Durchführung gefährden, abzubrechen, zu unterbrechen oder anzupassen."
+        },
+        "9cb8be74ce147005a31871d40b904ec4": {
+            "text": "Änderungen, Unterbrechungen oder ein Abbruch erfolgen ausschließlich, soweit hierfür ein sachlicher Grund besteht und sie unter Berücksichtigung der Interessen der Teilnehmer angemessen und erforderlich sind. Soweit möglich, wird der Veranstalter eine für die Teilnehmer möglichst schonende Lösung wählen."
+        },
+        "9caf72f6d7cbd736930aab7a13b2562d": {
+            "text": "Die Teilnehmer werden über wesentliche Änderungen, Unterbrechungen oder einen Abbruch des Gewinnspiels rechtzeitig und in geeigneter Weise informiert."
+        },
+        "46626cc7a36ea138d75e5e2baea438a8": {
+            "text": "Der Veranstalter haftet nicht für technische Störungen, Ausfälle oder sonstige Umstände außerhalb seines Einflussbereichs, die eine Teilnahme am Gewinnspiel beeinträchtigen oder verhindern."
+        },
+        "720aabf2f861d8874979ec04359757c8": {
+            "text": "Die Haftung für Schäden aus Vorsatz oder grober Fahrlässigkeit sowie für Schäden an Leben, Körper oder Gesundheit bleibt unberührt. Zwingende gesetzliche Haftungsbestimmungen bleiben ebenfalls unberührt."
         },
         "bbaff12800505b22a853e8b7f4eb6a22": {
             "text": "Kontakt"
@@ -473,26 +575,164 @@
         "b3c8da44059c7e12fb0923b047bfe94d": {
             "text": "Fragen zum Gewinnspiel: {contactemail}"
         },
+        "80c71a2f988ac6c8288c9265df639478": {
+            "text": "Titel des Gewinnspiels"
+        },
+        "65e1adf721207409d95b625215852ae6": {
+            "text": "Veranstalter: Name, Adresse und Kontaktdaten (Feld „Veranstalter“ des Gewinnspiels, sonst aus der Modulkonfiguration)"
+        },
+        "57803b61372cf61e8f20b7b9e32d45e1": {
+            "text": "Beginn der Teilnahme (Datum und Uhrzeit)"
+        },
+        "cda12d9b08c9a5f0edb74bcaf8cd0805": {
+            "text": "Teilnahmeschluss (Datum und Uhrzeit)"
+        },
+        "7e24898f7c962e8ca3af876dea99782f": {
+            "text": "Zeitangabe aus dem Feld „Zeitangabe in den Teilnahmebedingungen“ in Klammern mit einem Leerzeichen davor, z. B. „ (österreichische Ortszeit)“; leer ohne Zeitangabe"
+        },
+        "160ee7569b799a5a5eb642d471403d6c": {
+            "text": "Datum der Auslosung: bei automatischer Auslosung der Teilnahmeschluss, sonst der späteste Termin der Auslosung; leer, wenn es keinen gibt"
+        },
+        "0b02368ce2e666b0cbc332a6149f3369": {
+            "text": "Mindestalter der Teilnehmer"
+        },
+        "35b19ec3997410f56fad95ebb5b52840": {
+            "text": "Anzahl der Tage, in denen die Gewinner ihren Gewinn bestätigen müssen"
+        },
+        "af4c6506ce9f289c669b64330604cefa": {
+            "text": "Anzahl der Gewinner (Plätze mit Preis)"
+        },
+        "e2d4dc9b098a9da3f866ad8c5322d079": {
+            "text": "E-Mail-Adresse für Rückläufer und Fragen aus der Modulkonfiguration"
+        },
+        "96e84cfec2d6306b61e3257fdbaf35a4": {
+            "text": "Liste der Gewinne mit ihren Plätzen; Gewinne ohne Versand werden gekennzeichnet, wenn das Gewinnspiel beide Arten hat, Gewinne eines Partnerunternehmens mit „(Versand durch …)“"
+        },
+        "f6bf666e8fb7ca1f44a41f5f9ca79736": {
+            "text": "Wohnsitzland der Teilnahmeberechtigten (Modulkonfiguration)"
+        },
+        "bb1391b01d5763c319ccd105ba8475c2": {
+            "text": "Land des kostenlosen Versands (Modulkonfiguration; leer: das Wohnsitzland)"
+        },
+        "b5d8fde9dbb32c0d0c7d0ac11fce60b3": {
+            "text": "Land, dessen Recht gilt (Modulkonfiguration)"
+        },
+        "256aafb24725c6370938c5a40386c1ec": {
+            "text": "Satz, wer teilnehmen darf: natürliche Personen, mit Wohnsitzland und Mindestalter, falls eingestellt"
+        },
+        "785846417f4eeb3ab5b265163c124219": {
+            "text": "Satz, dass nur Personen mit Wohnsitz in diesem Land teilnehmen dürfen; entfällt ohne Land"
+        },
+        "56301e4858c0c70f9ff319079e684087": {
+            "text": "Satz zum Mindestalter; entfällt ohne Mindestalter"
+        },
+        "6f748ec1a7b544ea2cb69ae72a23f92c": {
+            "text": "Satz, dass nur richtige Antworten auf die Gewinnfrage an der Auslosung teilnehmen; entfällt ohne Gewinnfrage"
+        },
+        "c63ae73befb0cf766ba6b08abcf40fd5": {
+            "text": "Satz dazu, wann und wie die Gewinner ausgelost werden"
+        },
+        "0fdbb4acfb637da76abdcbc155894fb7": {
+            "text": "Satz zur Bestätigung des Gewinns durch die Gewinner und was passiert, wenn sie nicht rechtzeitig bestätigen; entfällt ohne Frist"
+        },
+        "d61dff47a5a2967c5467f0413d0507e4": {
+            "text": "Satz zur Übergabe der Preise (per Post oder per E-Mail/Telefon)"
+        },
+        "7173a74778418ceee40b3df57aa65b53": {
+            "text": "Satz zu den Kosten für die Gewinner (Versand und andere Kosten)"
+        },
+        "c91a834790a3f53b3131d33b96171572": {
+            "text": "Satz dazu, wann die personenbezogenen Daten gelöscht werden"
+        },
+        "5ef356233237fd530f29bee1c9be3ba0": {
+            "text": "Satz, dass Gewinne mit dem Vermerk „Versand durch …“ vom Partnerunternehmen versendet werden, das Name und Postanschrift des Gewinners erhält; entfällt ohne Partnerunternehmen"
+        },
+        "00702b0953128d3faad1b1f734b42df9": {
+            "text": "Sätze zum Versand durch ein Transportunternehmen und zur Haftung beim Transport; entfällt, wenn der Veranstalter keinen Gewinn selbst per Post versendet"
+        },
+        "3a717adbc2d09d7d5837e361a18324e3": {
+            "text": "Satz, dass der Rechtsweg ausgeschlossen ist und welches Recht gilt; ohne Land nur der erste Teil"
+        },
+        "3e9a12fb5c11ea2d1cff5e3e2635b4a4": {
+            "text": "Satz mit dem Verweis auf den Datenschutzhinweis; mit Link zur Seite mit der Datenschutzerklärung, wenn eine gewählt ist"
+        },
+        "54ed5146ee89f5ec7601b9a192e034ca": {
+            "text": "Datenschutzhinweis zum Gewinnspiel"
+        },
+        "4f6d03f8fd38905c3fcf16807516439f": {
+            "text": "Wie die personenbezogenen Daten der Teilnehmer verarbeitet werden, wie lange sie gespeichert werden und welche Rechte die Teilnehmer haben, steht im %s."
+        },
+        "10b1229e0cfe366ee409e4db23758d99": {
+            "text": "Mit dem Teilnahmeschluss am %s werden die Gewinner unter allen teilnahmeberechtigten Personen, die ihre E-Mail-Adresse bestätigt und die Gewinnfrage richtig beantwortet haben, automatisch und zufällig ausgelost und per E-Mail benachrichtigt."
+        },
+        "5ea8b3e23e8ed7915e92d593ea4cb76a": {
+            "text": "Mit dem Teilnahmeschluss am %s werden die Gewinner unter allen teilnahmeberechtigten Personen, die ihre E-Mail-Adresse bestätigt haben, automatisch und zufällig ausgelost und per E-Mail benachrichtigt."
+        },
+        "771014af4e8712ffb52664ad3d895209": {
+            "text": "Nach dem Teilnahmeschluss, spätestens am %s, werden die Gewinner unter allen teilnahmeberechtigten Personen, die ihre E-Mail-Adresse bestätigt und die Gewinnfrage richtig beantwortet haben, zufällig ausgelost und per E-Mail benachrichtigt."
+        },
+        "d5e35fabde42534c96b08daff8977a38": {
+            "text": "Nach dem Teilnahmeschluss, spätestens am %s, werden die Gewinner unter allen teilnahmeberechtigten Personen, die ihre E-Mail-Adresse bestätigt haben, zufällig ausgelost und per E-Mail benachrichtigt."
+        },
+        "22608e74ee366741b43edc39b93b95a8": {
+            "text": "Kurz nach dem Teilnahmeschluss werden die Gewinner unter allen teilnahmeberechtigten Personen, die ihre E-Mail-Adresse bestätigt und die Gewinnfrage richtig beantwortet haben, zufällig ausgelost und per E-Mail benachrichtigt."
+        },
+        "6614029bd58640a7c150ae59e87fcc70": {
+            "text": "Kurz nach dem Teilnahmeschluss werden die Gewinner unter allen teilnahmeberechtigten Personen, die ihre E-Mail-Adresse bestätigt haben, zufällig ausgelost und per E-Mail benachrichtigt."
+        },
         "406e0a2114808fae125674579e4c2968": {
             "text": "(ohne Versand)"
         },
-        "4e00459afc8c5d8fddaa9697e77d2b0b": {
-            "text": "Teilnehmer müssen mindestens %d Jahre alt sein."
+        "f6ea76aee31e579afa28b8935f59967a": {
+            "text": "(Versand durch %s)"
+        },
+        "3492921f68e10735e7bfbed588ab0509": {
+            "text": "Teilnahmeberechtigt sind natürliche Personen mit Wohnsitz in %1$s, die zum Zeitpunkt der Teilnahme das %2$d. Lebensjahr vollendet haben und dies bei der Teilnahme bestätigen."
+        },
+        "f4991d7c5f3765c1fdfbd58714dbc71c": {
+            "text": "Teilnahmeberechtigt sind natürliche Personen mit Wohnsitz in %s."
+        },
+        "2bffe4622fc0c7b33cb8e6136e125df6": {
+            "text": "Teilnahmeberechtigt sind natürliche Personen, die zum Zeitpunkt der Teilnahme das %d. Lebensjahr vollendet haben und dies bei der Teilnahme bestätigen."
+        },
+        "f71e03484158ad8590f2aeac901f168e": {
+            "text": "Teilnahmeberechtigt sind natürliche Personen."
+        },
+        "b3c16306653583050bb4f2e936cb85e0": {
+            "text": "Teilnahmeberechtigt sind Personen mit Wohnsitz in %s."
+        },
+        "166aeb28252f9f06448d8b727d189a9f": {
+            "text": "Gewinne mit dem Vermerk „Versand durch …“ werden direkt vom genannten Partnerunternehmen an den Gewinner versendet. Dazu gibt der Veranstalter Name und Postanschrift des Gewinners an dieses Unternehmen weiter."
+        },
+        "c67e1d525a37020c5aed733f792bfff5": {
+            "text": "Der Versand des Gewinns erfolgt durch ein vom Veranstalter beauftragtes Transportunternehmen. Für Schäden oder Verluste, die während des Transports entstehen, gelten die gesetzlichen Bestimmungen. Etwaige Ansprüche gegenüber dem Transportunternehmen bleiben unberührt."
+        },
+        "bb7548542233075f0c2672b2aad8abf3": {
+            "text": "Der Rechtsweg ist ausgeschlossen. Es gilt das Recht von %s."
+        },
+        "831a5f663cc88ff0c16e7aa26f771fff": {
+            "text": "Der Rechtsweg ist ausgeschlossen."
+        },
+        "217309746701500bb6157f64a41f399a": {
+            "text": "Teilnehmer müssen mindestens %d Jahre alt sein und dies bei der Teilnahme bestätigen."
         },
         "e2419bdfd88fa37f5cc84a4f64ebb485": {
             "text": "An der Auslosung nehmen nur Teilnehmer teil, die die Gewinnfrage richtig beantworten."
         },
-        "1a7d90b8b6aa3f6b256c2e0bc3b50ea7": {
-            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und ihre Postanschrift angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
+        "6e0ed24946b972d282155853815c0fe2": {
+            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen ab Zustellung der Gewinnbenachrichtigung über den darin enthaltenen Link bestätigen. Dabei müssen sie ihre Postanschrift angeben; eine Telefonnummer für eventuelle Rückfragen kann freiwillig angegeben werden."
         },
-        "519d8091bdabae402b40bd12c8b58b5e": {
-            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und eine Telefonnummer für Rückfragen angeben. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
+        "1a98ea368d94bfc9810fbddf9c42737c": {
+            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen ab Zustellung der Gewinnbenachrichtigung über den darin enthaltenen Link bestätigen. Dabei können sie freiwillig eine Telefonnummer für eventuelle Rückfragen angeben."
         },
-        "158a9280f4d0414a9298582110d61a28": {
-            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen mit dem Link in der Gewinnermail bestätigen und eine Telefonnummer für Rückfragen angeben, bei Preisen, die per Post verschickt werden, auch ihre Postanschrift. Bestätigt ein Gewinner nicht rechtzeitig, geht der Gewinn an eine andere, zufällig ausgeloste Person."
+        "4a2e66bfe0690c7d65e15efa2c554341": {
+            "text": "Die Gewinner müssen ihren Gewinn innerhalb von %d Tagen ab Zustellung der Gewinnbenachrichtigung über den darin enthaltenen Link bestätigen. Bei Gewinnen, die per Post versendet werden, müssen sie dabei ihre Postanschrift angeben; eine Telefonnummer für eventuelle Rückfragen kann freiwillig angegeben werden."
+        },
+        "6a10175feeedc5a520e2de6f3535b3a2": {
+            "text": "Wird der Gewinn nicht innerhalb der genannten Frist bestätigt, verfällt der Gewinnanspruch. In diesem Fall wird unter den übrigen teilnahmeberechtigten Personen ein Ersatzgewinner nach dem Zufallsprinzip ermittelt."
         },
         "b8613261a166a81fb9430cbf7ae2bcb6": {
-            "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht. Die Daten der Gewinner bleiben gespeichert, bis ihr Preis versendet wurde."
+            "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht. Die Daten der Gewinner bleiben gespeichert, bis ihr Gewinn versendet wurde."
         },
         "d67d6bdc4a0aed610ae921e61ec0f7cf": {
             "text": "Die personenbezogenen Daten werden %d Tage nach dem Teilnahmeschluss automatisch gelöscht."
@@ -500,20 +740,14 @@
         "4b3655539e4c4fb1e4c5c2c49e194c51": {
             "text": "Die personenbezogenen Daten werden nach Abschluss des Gewinnspiels gelöscht."
         },
-        "302a6e97173ed71cc37616f87903316e": {
-            "text": "Die Gewinner werden mit dem Teilnahmeschluss am %s automatisch ausgelost."
+        "d13abae946ee2330cad90b51644a29bb": {
+            "text": "Der Versand des Gewinns an eine Adresse in %s ist für den Gewinner kostenlos."
         },
-        "3eadd20f985fd91fe2a6c7b0d302c9b9": {
-            "text": "Die Gewinner werden nach dem Teilnahmeschluss ausgelost, spätestens am %s."
+        "bde0b275b09b66a5cae0190d11d046cf": {
+            "text": "Der Versand des Gewinns ist für den Gewinner kostenlos."
         },
-        "3398a940c549c5a72b693c07d971c2a3": {
-            "text": "Die Gewinner werden kurz nach dem Teilnahmeschluss ausgelost."
-        },
-        "d8c9a0200c998dbcf6ce2b708acc6a6b": {
-            "text": "Kosten, die mit einem Gewinn verbunden sind (zum Beispiel Reisekosten), tragen die Gewinner, sofern die Beschreibung des Gewinns nichts anderes sagt."
-        },
-        "188962aa44354a1659e22780e8f4ab59": {
-            "text": "Der Versand der Gewinne ist für die Gewinner kostenlos. Andere Kosten, die mit einem Gewinn verbunden sind (zum Beispiel Reisekosten), tragen die Gewinner, sofern die Beschreibung des Gewinns nichts anderes sagt."
+        "563150d09496c9c405eec001b8794d71": {
+            "text": "Weitere Kosten, die gegebenenfalls im Zusammenhang mit der Nutzung des Gewinns entstehen (zum Beispiel Reisekosten), trägt der Gewinner selbst, sofern die Beschreibung des Gewinns nichts anderes vorsieht."
         },
         "d1c378dc6d468f7b4cfcc1cc3a34b0a4": {
             "text": "Die Gewinne werden per Post an die Postanschrift versendet, die die Gewinner dem Veranstalter angeben."
@@ -527,8 +761,11 @@
         "1f3c2b22fe8a8874ed5013125ff360a3": {
             "text": "Datenschutzhinweis"
         },
-        "71d73592d8404550312cc285cca0c23c": {
-            "text": "Verantwortlich für Datenverarbeitungen im Zusammenhang mit den Gewinnspielen ist:"
+        "e0b17cb351cee914a2b3c869b29da2f5": {
+            "text": "Kontakt für Datenschutzanfragen"
+        },
+        "10ec77c18f611a53cd65b3ec24432188": {
+            "text": "Bei Fragen zur Verarbeitung Ihrer personenbezogenen Daten, zur Ausübung Ihrer Betroffenenrechte oder zum Widerruf einer erteilten Einwilligung können Sie sich jederzeit an den Verantwortlichen wenden:"
         },
         "bdcac85e5113428ab89368291e2d57a5": {
             "text": "1. Verarbeitung Ihrer personenbezogenen Daten im Rahmen des Gewinnspiels"
@@ -542,29 +779,65 @@
         "7934360ae568d4f8f850174bffbf602b": {
             "text": "Sprache der Seite, Zeitpunkt der Anmeldung und der Bestätigung der E-Mail-Adresse"
         },
+        "ebca14e4b14529f1ef2fc183c2286c1e": {
+            "text": "Die Angabe der als erforderlich gekennzeichneten Daten ist für die Teilnahme am Gewinnspiel notwendig. Ohne diese Angaben ist eine Teilnahme nicht möglich."
+        },
+        "ae1dea65b4174e3507b835df3ff35f2e": {
+            "text": "Die Zustimmung zur Veröffentlichung des Vornamens und des Anfangsbuchstabens des Nachnamens im Gewinnfall ist hingegen freiwillig. Sie ist keine Voraussetzung für die Teilnahme am Gewinnspiel und hat keinen Einfluss auf die Gewinnchance. Wenn Sie nicht zustimmen, entstehen Ihnen keinerlei Nachteile. In diesem Fall wird der Gewinner auf der Gewinnspielseite anonym als „Gewinner/in (anonym)“ angeführt."
+        },
         "115fdf160773e5983c52e98f5f0b1c9a": {
             "text": "Die Teilnahme ist erst gültig, wenn Sie Ihre E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt haben (Double-Opt-in-Verfahren)."
         },
-        "38755156ed4b4dddcaca99c6aae18006": {
-            "text": "Eine darüber hinausgehende Weitergabe Ihrer Daten an Dritte erfolgt nicht. Die E-Mails werden über unseren E-Mail-Anbieter versendet."
+        "577f6b9d6834be17e287da6ec1d4213d": {
+            "text": "Die Verarbeitung Ihrer personenbezogenen Daten zur Durchführung und Abwicklung des Gewinnspiels erfolgt auf Grundlage von Art. 6 Abs. 1 lit. b DSGVO (Erfüllung eines Vertrags bzw. Durchführung vorvertraglicher Maßnahmen). Wir verwenden die Daten ausschließlich für das Gewinnspiel und informieren Sie nur darüber, etwa über ein technisches Problem oder einen geänderten Termin; für Werbung oder Newsletter verwenden wir sie nicht."
         },
-        "80f39dd94fec935e144f5124102197ea": {
-            "text": "Rechtsgrundlage für diese Verarbeitungen Ihrer personenbezogenen Daten ist Art. 6 Abs. 1 lit. b DSGVO (Durchführung vorvertraglicher Maßnahmen und Erfüllung eines Vertrages). Wir verwenden die Daten ausschließlich für das Gewinnspiel und informieren Sie nur darüber, etwa über ein technisches Problem oder einen geänderten Termin; für Werbung oder Newsletter verwenden wir sie nicht."
+        "e8b85d961ff0a3bce90f961c04b8041a": {
+            "text": "Beim Aufruf der Gewinnspielseite verarbeitet der Webserver technisch erforderliche Zugriffsdaten, insbesondere die IP-Adresse sowie Datum und Uhrzeit des Zugriffs. Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse besteht darin, den sicheren und störungsfreien Betrieb der Gewinnspielseite zu gewährleisten sowie technische Angriffe und Missbrauch erkennen und verhindern zu können."
         },
-        "c1185e3e1474877464016cf573281722": {
-            "text": "Sofern Sie dem mit der freiwilligen Checkbox im Formular zugestimmt haben, werden Ihr Vorname und der Anfangsbuchstabe Ihres Nachnamens (z. B. „Max M.“) im Fall eines Gewinns mit Ihrem Gewinn auf der Seite des Gewinnspiels veröffentlicht; Rechtsgrundlage ist Ihre Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO. Die Einwilligung ist freiwillig und hat keinen Einfluss auf die Teilnahme oder die Gewinnchance. Sie können sie jederzeit mit dem Link in den E-Mails des Gewinnspiels oder durch eine Nachricht an uns widerrufen; ohne Einwilligung werden Sie als „Gewinner/in (anonym)“ angeführt. Vollständige Namen und E-Mail-Adressen werden nie veröffentlicht."
+        "bf46f2b2705616a4da17019024b56fb6": {
+            "text": "Rechtsgrundlage ist die Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO."
         },
-        "1206dae3db0144c4283a18879813f405": {
-            "text": "2. Speicherdauer"
+        "f5a0d03a6338510b9c0cf2da1a51f90b": {
+            "text": "2. Empfänger und technische Dienstleister"
         },
-        "e87894f22ef2d40609e95b38ba42ed44": {
-            "text": "Die Daten von Anmeldungen, die nie bestätigt wurden, werden bei der Auslosung der Gewinner gelöscht."
+        "6854eb5e88185357525745f794207391": {
+            "text": "Zur Durchführung und Abwicklung des Gewinnspiels setzen wir technische Dienstleister ein. Dazu gehören insbesondere:"
         },
-        "f9f3d35cdab7510962ed1885b56cd041": {
-            "text": "Sie können Ihre Teilnahme jederzeit mit dem Link in den E-Mails des Gewinnspiels widerrufen; Ihre Daten werden dann sofort gelöscht."
+        "345253ceee91896e500af12beca0559d": {
+            "text": "Hosting-Anbieter: Für den Betrieb und die Bereitstellung der Gewinnspielseite."
         },
-        "a108bd9c0ef5f820be59172e39ede0e3": {
-            "text": "3. Ihre Betroffenenrechte"
+        "e8f92bfd4f5123c5ec6c1fcf6d1ea105": {
+            "text": "Speicher- und Datenbankdienstleister: Für die Speicherung und Verwaltung der Teilnehmerdaten."
+        },
+        "9322eefe22cbd51a5d7c0e8652a5a4b1": {
+            "text": "E-Mail-Dienstleister: Für den Versand von Teilnahmebestätigungen, Gewinnbenachrichtigungen und sonstigen gewinnspielbezogenen Mitteilungen."
+        },
+        "3321a32ddf87a34af3d8a2b0df81a821": {
+            "text": "Diese Dienstleister erhalten nur insoweit Zugriff auf personenbezogene Daten, wie dies zur Erbringung ihrer jeweiligen Leistungen erforderlich ist. Soweit sie als Auftragsverarbeiter tätig sind, verarbeiten sie die Daten ausschließlich in unserem Auftrag und nach unseren Weisungen gemäß Art. 28 DSGVO."
+        },
+        "848113c0f7341a9c8719da257924ee09": {
+            "text": "Eine Weitergabe an sonstige Empfänger erfolgt nur, wenn hierfür eine gesetzliche Verpflichtung besteht oder eine andere datenschutzrechtliche Grundlage vorliegt."
+        },
+        "2ffa77650b0b9b76ec944ae3675c7cda": {
+            "text": "3. Speicherdauer"
+        },
+        "6d88c181c69d722f16bf47895aa9f33f": {
+            "text": "Die Daten der Gewinner werden für die Dauer der Gewinnbestätigung und der vollständigen Abwicklung der Gewinnübergabe gespeichert. Nach erfolgreicher Zustellung des Gewinns werden die personenbezogenen Daten, die für die Gewinnabwicklung nicht mehr benötigt werden, unverzüglich gelöscht. Davon ausgenommen sind Daten, die aufgrund gesetzlicher Aufbewahrungspflichten oder zur Geltendmachung, Ausübung oder Verteidigung von Rechtsansprüchen weiterhin erforderlich sind. Diese werden nur im dafür notwendigen Umfang und für die jeweils maßgebliche Dauer gespeichert."
+        },
+        "88e5aace7d9de229508f13730d4bebae": {
+            "text": "Haben Gewinner der Veröffentlichung ihres Vornamens und des ersten Buchstabens ihres Nachnamens zugestimmt, bleibt diese Gewinnerbekanntgabe grundsätzlich so lange auf der Gewinnspielseite sichtbar, wie die Seite online betrieben wird. Die Veröffentlichung erfolgt ausschließlich auf Grundlage der erteilten Einwilligung und unabhängig von der Speicherung der übrigen personenbezogenen Daten. Die Einwilligung kann jederzeit widerrufen werden. Nach einem Widerruf wird die Gewinnerbekanntgabe entfernt."
+        },
+        "33dee042767e825267c1a59ebfc236af": {
+            "text": "Daten von Anmeldungen, bei denen die E-Mail-Adresse nicht bestätigt wurde, werden spätestens bei der Auslosung der Gewinner gelöscht."
+        },
+        "075d3009f62d47e3233d27011bdde4e1": {
+            "text": "Sie können Ihre Teilnahme jederzeit beenden, indem Sie auf den Link zur Beendigung der Teilnahme in einer E-Mail zum Gewinnspiel klicken oder Ihren Rücktritt per E-Mail an uns mitteilen. Ihre Teilnahme wird dadurch beendet. Die personenbezogenen Daten werden gelöscht, sofern keine gesetzlichen Aufbewahrungspflichten oder sonstigen rechtmäßigen Gründe für eine weitere Speicherung bestehen."
+        },
+        "d631744ce84cee6ab42a15780caa82fe": {
+            "text": "Nachweise über erteilte oder widerrufene Einwilligungen werden nur so lange aufbewahrt, wie dies zur Dokumentation der Einwilligung, zur Wahrung berechtigter Interessen oder zur Erfüllung gesetzlicher Nachweispflichten erforderlich ist."
+        },
+        "2581c4ae55c0cd6e0154f03c810c7278": {
+            "text": "4. Ihre Betroffenenrechte"
         },
         "f58367a25397a89355cfba3e684e1e43": {
             "text": "Das geltende Datenschutzrecht räumt Ihnen bei Vorliegen der jeweiligen gesetzlichen Voraussetzungen die nachstehend aufgeführten Betroffenenrechte ein:"
@@ -587,29 +860,62 @@
         "ea892b818bae9306d78af3b0bf23c5ec": {
             "text": "Recht auf Datenübertragbarkeit gemäß Art. 20 DSGVO"
         },
+        "682b2ff593ab9d50510358d14f4af0dd": {
+            "text": "Recht auf Widerspruch gegen die Verarbeitung personenbezogener Daten gemäß Art. 21 DSGVO, sofern die Verarbeitung auf Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen) beruht"
+        },
         "37df5155e98d11168058ca7dca45cf5d": {
             "text": "Recht auf Widerruf erteilter Einwilligungen gemäß Art. 7 Abs. 3 DSGVO"
         },
         "bb3bd7c7c9ca03c7db81ffa7e9531fe6": {
             "text": "Recht auf Beschwerde bei der zuständigen Aufsichtsbehörde gemäß Art. 77 DSGVO"
         },
+        "aad5de2adc5b1bc1d330ef689b4aa91d": {
+            "text": "Technische Zugriffsdaten und Serverprotokolle, insbesondere IP-Adressen sowie Datum und Uhrzeit der Zugriffe, werden grundsätzlich spätestens %d Tage nach ihrer Erhebung gelöscht."
+        },
+        "186432a628b5586696859b2c92e0af7c": {
+            "text": "Technische Zugriffsdaten und Serverprotokolle, insbesondere IP-Adressen sowie Datum und Uhrzeit der Zugriffe, werden nur so lange gespeichert, wie dies für die genannten technischen und sicherheitsbezogenen Zwecke erforderlich ist."
+        },
+        "57954a1bfb89c664594bb3d4d6e8c84e": {
+            "text": "Eine längere Speicherung erfolgt nur, wenn dies im Einzelfall zur Aufklärung oder Dokumentation eines konkreten Sicherheitsvorfalls oder Missbrauchs erforderlich ist oder gesetzliche Aufbewahrungspflichten bestehen."
+        },
+        "510d2f8b8d59a7df22eb2c5f6db34181": {
+            "text": "Eine Verarbeitung personenbezogener Daten außerhalb der Europäischen Union kann nicht für sämtliche eingesetzten technischen Dienste ausgeschlossen werden. Sollte eine solche Verarbeitung stattfinden, erfolgt sie unter Einhaltung der Voraussetzungen der Art. 44 ff. DSGVO."
+        },
         "d42ae25c6dfcfb7e9872bda737f47b9e": {
             "text": "Anrede, um Sie in den E-Mails anzusprechen"
         },
-        "f7b5490b6d137300947d32815ba3eaf7": {
-            "text": "Geburtsdatum, wenn das Gewinnspiel ein Mindestalter hat"
+        "3bc71b1002940d2cb0a052f05cc11708": {
+            "text": "Bestätigung, dass Sie das Mindestalter erreicht haben, wenn das Gewinnspiel eines hat (das Geburtsdatum wird nicht abgefragt)"
         },
         "0c47353009b35c1dfc2a26c0a183f9bf": {
             "text": "Ihre Antwort auf die Gewinnfrage, wenn das Gewinnspiel eine hat"
         },
-        "6a69840944e34644070d25f6962e172a": {
-            "text": "Zur Übergabe des Gewinns erheben wir von den Gewinnern zusätzlich eine Telefonnummer für Rückfragen und bei Gewinnen, die per Post versendet werden, die Anschrift. Zur Versendung des Gewinns geben wir Namen und Anschrift an ein von uns beauftragtes Versandunternehmen weiter."
+        "4efba4661483f3a955b1c3235ca8f944": {
+            "text": "Wird der Gewinn per Post versendet, wird die Postanschrift ausschließlich zur Zustellung des Gewinns verarbeitet. Die Angabe einer Telefonnummer durch den Gewinner ist freiwillig. Sofern eine Telefonnummer angegeben wird, erfolgt deren Verarbeitung auf Grundlage der Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO. Sie wird ausschließlich für Rückfragen zur Gewinnübergabe, zur Klärung allfälliger Versandprobleme und zur Abstimmung der Zustellung verwendet. Die Einwilligung kann jederzeit mit Wirkung für die Zukunft widerrufen werden. Die Nichtangabe oder der Widerruf hat keinen Einfluss auf den Gewinnanspruch."
         },
-        "32c8d6da1fdb8e490562e7beb7d69807": {
-            "text": "Zur Übergabe des Gewinns erheben wir von den Gewinnern zusätzlich eine Telefonnummer für Rückfragen."
+        "5d952cc4dc5e6ccbeee969b1d4daa045": {
+            "text": "Die Angabe einer Telefonnummer durch den Gewinner ist freiwillig. Sofern eine Telefonnummer angegeben wird, erfolgt deren Verarbeitung auf Grundlage der Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO. Sie wird ausschließlich für Rückfragen zur Gewinnübergabe und zur Abstimmung der Übergabe verwendet. Die Einwilligung kann jederzeit mit Wirkung für die Zukunft widerrufen werden. Die Nichtangabe oder der Widerruf hat keinen Einfluss auf den Gewinnanspruch."
+        },
+        "cece7340207dc8a6b8a93d3b6c843725": {
+            "text": "Darüber hinaus übermitteln wir im Gewinnfall den Namen und die Postanschrift des Gewinners an das beauftragte Transportunternehmen, soweit dies für die Zustellung des Gewinns erforderlich ist."
+        },
+        "dc9ac2191da4116704ab1ee22d551e8c": {
+            "text": "Für Gewinne, die direkt von einem Partnerunternehmen versendet werden, geben wir Namen und Postanschrift des Gewinners an dieses Unternehmen weiter: %s."
+        },
+        "5ba42da453499189e7e7c3bd30c3b66d": {
+            "text": "Für Gewinne, die direkt von einem Partnerunternehmen versendet werden, geben wir Namen und Postanschrift des Gewinners an das jeweilige Unternehmen weiter: %s."
         },
         "a701834209a99df1d5fb0fc27fa1f2f5": {
             "text": "Wenn Sie Ihre E-Mail-Adresse nicht bestätigen, erhalten Sie eine Erinnerung; danach erhalten Sie zu dieser Anmeldung keine E-Mails mehr."
+        },
+        "36669f2ac5448ba181d28bc8aaf5a9c2": {
+            "text": "Die personenbezogenen Daten der Teilnehmer, die nicht als Gewinner ermittelt wurden, werden grundsätzlich spätestens %d Tage nach dem Teilnahmeschluss gelöscht."
+        },
+        "591e684247e0f3106e17e567a1016227": {
+            "text": "Die personenbezogenen Daten der Teilnehmer, die nicht als Gewinner ermittelt wurden, werden nach Abschluss des Gewinnspiels gelöscht."
+        },
+        "1b2d82db02998da717193eba17ae6f18": {
+            "text": "Zuständige Datenschutzbehörde:"
         },
         "de0a466f38a9615a5e77bd3c4ab95d13": {
             "text": "Teilnahme zurückziehen"
@@ -632,11 +938,8 @@
         "8527db885997a877628e72d6549eb520": {
             "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Bitte überprüfe noch einmal deine Daten:\n\n{address}\n\nTelefon: {phone}"
         },
-        "7a995a10986bb19a3f5bff6a92b856d6": {
-            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail: {contactemail}"
-        },
-        "1a1f52bee1b07a1096b9368040b659c3": {
-            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail."
+        "119aa9809dcf895b9dc79296ae13799b": {
+            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail unter folgender Adresse: {contactemail}"
         },
         "588b2c1d41345b82d063b60cf3a449c0": {
             "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Wir melden uns bald wegen der Übergabe deines Gewinns. Deine Telefonnummer für Rückfragen: {phone}"
@@ -653,8 +956,8 @@
         "ba5075589dd31d1ed4e7037e2d5bec98": {
             "text": "Bitte bestätige deine Teilnahme an „{title}“"
         },
-        "edb53893b3359ba20f186f54225c35d0": {
-            "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“.\n\nBitte bestätige deine E-Mail-Adresse mit einem Klick auf den folgenden Link. Nur bestätigte Teilnahmen kommen in die Auslosung:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast, ignoriere diese E-Mail einfach."
+        "e2187e91fc828d630a527e7901f02311": {
+            "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“.\n\nBitte bestätige deine E-Mail-Adresse mit einem Klick auf den folgenden Link. Nur bestätigte Teilnahmen kommen in die Auslosung:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast oder nicht mehr am Gewinnspiel teilnehmen möchtest, kannst du einfach auf den nachfolgenden Link klicken. Deine Daten werden daraufhin umgehend gelöscht und du erhältst keine weiteren E-Mails zu diesem Gewinnspiel.\n\n{withdrawlink}\n\nWenn du nichts unternimmst und diese E-Mail ignorierst, erhältst du noch eine Erinnerung, dass deine E-Mail-Adresse noch nicht bestätigt wurde."
         },
         "35c101c2c8ae312c23777a0f09f49b63": {
             "text": "Erinnerung an die Bestätigung"
@@ -666,13 +969,13 @@
             "text": "Hallo {firstname},\n\ndu hast bei „{title}“ mitgemacht, deine E-Mail-Adresse aber noch nicht bestätigt. Nur bestätigte Teilnahmen kommen in die Verlosung.\n\nBitte bestätige deine Teilnahme mit folgendem Link:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast, ignoriere diese E-Mail einfach. Du bekommst keine weitere Erinnerung."
         },
         "f0b4199fc5d39d7da5d03bd0b14ade8f": {
-            "text": "Gewinnermail"
+            "text": "Gewinner-E-Mail"
         },
         "74a71e064ccf0cf2df92bcc227044b39": {
             "text": "Herzlichen Glückwunsch! Du hast bei „{title}“ gewonnen"
         },
-        "a737db44a1c6ab46338755efaacd514a": {
-            "text": "Hallo {firstname},\n\nherzlichen Glückwunsch! Du hast bei „{title}“ den Preis für den {place} Platz gewonnen:\n\n{image}{prize}\n\nWir melden uns in Kürze wegen der Übergabe deines Preises."
+        "2dcccd06cf08d46c9920d566471aad4d": {
+            "text": "Hallo {firstname},\n\nherzlichen Glückwunsch! Du hast bei „{title}“ den Preis für den {place} Platz gewonnen:\n\n{image}{prize}\n\n{handover}"
         },
         "b3101fde7cce83a0c3062e7c918b3db5": {
             "text": "Gewinner-E-Mail an Nachrücker"
@@ -684,7 +987,7 @@
             "text": "Absatz nach der Anrede der Gewinner-E-Mail"
         },
         "92aace981abda62c43929003f7b5b321": {
-            "text": "Du hast vor Kurzem eine E-Mail bekommen, dass du leider nicht gewonnen hast. Ein Gewinner hat seinen Preis nicht angenommen, deshalb rückst du nach."
+            "text": "du hast vor Kurzem eine E-Mail bekommen, dass du leider nicht gewonnen hast. Ein Gewinner hat seinen Preis nicht angenommen, deshalb rückst du nach."
         },
         "fd8d00882f84160fd5c2f8102490a31d": {
             "text": "E-Mail an die Teilnehmer, die nicht gewonnen haben"
@@ -722,8 +1025,8 @@
         "31dfa3ef2f1d2ad30adc46c9a9676d29": {
             "text": "Das Gewinnspiel „{title}“ wurde abgebrochen"
         },
-        "aeca6d2315e2815485be5e4ae80a4e24": {
-            "text": "Hallo {firstname},\n\nleider mussten wir das Gewinnspiel „{title}“ abbrechen. Der Grund:\n\n{reason}\n\nDanke für dein Verständnis."
+        "2189d527b0ac31cd9f6abb2bd65caa53": {
+            "text": "Hallo {firstname},\n\nleider mussten wir das Gewinnspiel „{title}“ abbrechen. Der Grund:\n\n{reason}\n\nAlle deine persönlich übermittelten Daten werden natürlich innerhalb der nächsten {deletiondays} Tage gelöscht.\n\nDanke für dein Verständnis."
         },
         "664cde9c7488818b750eb0e39001cae2": {
             "text": "Dieser Link ist ungültig, oder die Teilnahme wurde bereits zurückgezogen."
@@ -741,7 +1044,7 @@
             "text": "Hallo {name},\n\n{winner} hat auf den {place} Preis von „{title}“ verzichtet. Die Daten dieser Person wurden gelöscht."
         },
         "bf07b2102be9802f15cd5395fb778b90": {
-            "text": "Der Preis wurde neu ausgelost: Neuer Gewinner ist {newwinner}. Die Gewinnermail wurde noch nicht verschickt."
+            "text": "Der Preis wurde neu ausgelost: Neuer Gewinner ist {newwinner}. Die Gewinner-E-Mail wurde noch nicht verschickt."
         },
         "a165eb52b1ac440f8ea248c4442f22da": {
             "text": "Ein Gewinner hat auf den Preis verzichtet"
@@ -752,16 +1055,25 @@
         "26ddd46f3868b93e9a8665848fee6c8f": {
             "text": "Bisher sind zu wenig Anmeldungen eingegangen: {eligible} Teilnehmer in der Verlosung für {places} Preis(e), es fehlen noch {missing}. Es wird empfohlen, Werbung für das Gewinnspiel zu machen, zum Beispiel in einem Newsletter oder in den sozialen Medien."
         },
+        "a50602c85c3f807a5f9cbe9881e07159": {
+            "text": "Diese Nachricht dient nur zu Informationszwecken über den Verlauf der Anmeldungen zu diesem Gewinnspiel."
+        },
         "5d9980741c6f37ec32b3a75486a95150": {
             "text": "Aktueller Stand"
         },
         "9338ecc1a0cb3b522758a65c54f24b45": {
             "text": "Die Gewinner wurden ausgelost"
         },
-        "bd3893965edbd954e0d9db3bf6b75a5c": {
+        "2fcc5921dc8d5a1dca5d6c8d296202c9": {
+            "text": "Hallo {name},\n\nbei „{title}“ wurde {count} Gewinner aus {participants} Teilnehmern ausgelost:\n\n{winners}"
+        },
+        "a7ecda19e0e1c5ef8769c3bd2ff7f269": {
             "text": "Hallo {name},\n\nbei „{title}“ wurden {count} Gewinner aus {participants} Teilnehmern ausgelost:\n\n{winners}"
         },
-        "f32ed13916fd53641720655279f6a1b4": {
+        "2ae61aabb330aa8af8c035d40e324d92": {
+            "text": "Hallo {name},\n\n{sent} Gewinner von „{title}“ wurde per E-Mail informiert:\n\n{winners}"
+        },
+        "090365b176e2f136149401a98435380a": {
             "text": "Hallo {name},\n\n{sent} Gewinner von „{title}“ wurden per E-Mail informiert:\n\n{winners}"
         },
         "62458738f85547502a8f52f82988524e": {
@@ -769,6 +1081,9 @@
         },
         "8a13b188875bc05ff2ef63f1f3cfb20b": {
             "text": "Die Gewinner wurden informiert"
+        },
+        "8c831d4ecd605336d3c29598401b5700": {
+            "text": "Wenn keine Teilnehmer beim Gewinnspiel vorhanden sind, dann kann auch nichts verlost werden. Somit geht das Gewinnspiel ohne Auslosung zu Ende."
         },
         "931eec31deebe693d9b83af61e74da71": {
             "text": "Die Gewinner konnten nicht automatisch ausgelost werden"
@@ -812,9 +1127,6 @@
         "43b64909848cbff93b0d4a53423169cb": {
             "text": "Leider hat sich unser Sponsor kurzfristig zurückgezogen, daher stehen die Preise nicht mehr zur Verfügung."
         },
-        "71653daaa99c116fe68575d7b9bf50da": {
-            "text": "Das tut uns sehr leid, {firstname}, und wir hoffen, dass du beim nächsten Mal wieder mitmachst!"
-        },
         "caa24c489234a05339cf20d58c306676": {
             "text": "An Teilnehmer und Gewinner"
         },
@@ -828,7 +1140,7 @@
             "text": "Bestätigung der E-Mail-Adresse"
         },
         "1dbf6f9c76f6b85f6c775eebf6c50df3": {
-            "text": "Gewinnermail an einen Nachrücker"
+            "text": "Gewinner-E-Mail an einen Nachrücker"
         },
         "36c3e92eb094495cef730fc64bf3188d": {
             "text": "Erinnerung zur Bestätigung des Gewinns"
@@ -896,9 +1208,6 @@
         "ce8ae9da5b7cd6c3df2929543a9af92d": {
             "text": "E-Mail"
         },
-        "4965e9e891c3381d1ec7379f036131de": {
-            "text": "Geburtsdatum"
-        },
         "3751695c17afed4055a7a5ad5d46f6f5": {
             "text": "Antwort"
         },
@@ -956,14 +1265,134 @@
         "5813facd9e2f521cd7a6d094ac0e7bde": {
             "text": "E-Mail-Adresse für Rückläufer und Fragen"
         },
-        "cdbaf505d1a9ae1dcb01eaf77cdd5cc5": {
-            "text": "Optional. Unzustellbare E-Mails kommen an diese Adresse zurück, und Antworten der Teilnehmer gehen an sie. In den E-Mail-Texten kann sie mit dem Platzhalter {contactemail} angezeigt werden."
+        "2c058b9ce980d9b4c8c18b503c987558": {
+            "text": "Unzustellbare E-Mails kommen an diese Adresse zurück, und Antworten der Teilnehmer gehen an sie. In den E-Mail-Texten kann sie mit dem Platzhalter {contactemail} angezeigt werden."
         },
         "0763431ff945b35bce05a58644c2c690": {
             "text": "Rückläufer: Unzustellbare E-Mails kommen beim normalen PHP-Mailversand an diese Adresse zurück; ein SMTP-Modul oder der Mailserver setzt die Rücklaufadresse eventuell selbst (Antworten gehen trotzdem an diese Adresse).\nVerwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im Spam."
         },
-        "7820b60e98fdf229bbae3c9d6665092e": {
-            "text": "Hat ein Gewinnspiel keine Seite mit Teilnahmebedingungen, verlinkt die Checkbox im Formular auf diese Bedingungen, ausgefüllt mit den Werten des Gewinnspiels. Im Code: $prizeDraw->renderTerms($draw)."
+        "20e5f062a08d7c639b0f938f96f17746": {
+            "text": "Veranstalter der Gewinnspiele"
+        },
+        "4c66e5eeba79eeccc8d79d1481ee533e": {
+            "text": "Name, Anschrift, E-Mail-Adresse und Telefonnummer des Veranstalters. Gilt für jedes Gewinnspiel (Platzhalter {organizer} in den Teilnahmebedingungen und im Datenschutzhinweis, dort ist der Veranstalter auch der Verantwortliche); ein Gewinnspiel kann ihn in seinem Feld „Veranstalter“ überschreiben. Leer: der Absendername."
+        },
+        "7a4150a8a6729e9beffea2a63f44f5a4": {
+            "text": "Datum, Uhrzeit und Währung"
+        },
+        "4786b0de56cf0dfd68704c65a0c8353d": {
+            "text": "Formate in den E-Mails, auf den Seiten der Gewinnspiele, im Seiteneditor, auf den Admin-Seiten und im Jahresbericht. Jede Sprache kann ein eigenes Datums- und Zeitformat haben: die E-Mails verwenden die Sprache des Teilnehmers."
+        },
+        "534fd46732986cba0efeda8701592427": {
+            "text": "Datumsformat"
+        },
+        "08d069d5db8652e62598ac3a655f95d8": {
+            "text": "Zeitformat"
+        },
+        "335543677d9cc915489ef4a246ca1d1b": {
+            "text": "Standardsprache"
+        },
+        "b7f9a05c581f7cb4e4334703c95d164e": {
+            "text": "Wie die Standardsprache"
+        },
+        "240d44ff2694aefa4347932fbc091e63": {
+            "text": "Gilt auch für die Datumsfelder im Seiteneditor."
+        },
+        "1c96489b890acf7ccbb4bd0dc306870b": {
+            "text": "Zeitzone"
+        },
+        "fee5fbae83fdcfbd4eff773ad9bf0769": {
+            "text": "Zeitzone nach jeder Uhrzeit anzeigen (z. B. „%s“)"
+        },
+        "9d7a0ec027b881ca33b3cb8c9cb23f4e": {
+            "text": "Alle Zeiten gelten in der Zeitzone der Website: %s (Einstellung $config->timezone)."
+        },
+        "386c339d37e737a436499d423a77df0c": {
+            "text": "Währung"
+        },
+        "21b20620d9577e1985b9c39629a156d9": {
+            "text": "Symbol oder Kürzel der Währung der Preiswerte, z. B. €, $, £, CHF."
+        },
+        "d94bd1c94a50a43140e0cb553249bcd6": {
+            "text": "Position der Währung"
+        },
+        "16a3fea94c688f3a6b4e213d6c34fff0": {
+            "text": "Nach dem Betrag (250,00 €)"
+        },
+        "5add56affb7329af475e1618d5a823dd": {
+            "text": "Vor dem Betrag ($250.00)"
+        },
+        "33c40c7b6dc8bd93d4b04cdfa4bd50d0": {
+            "text": "Zahlenformat"
+        },
+        "fea75fcc079e976210949ff3be17625a": {
+            "text": "Berichte per E-Mail"
+        },
+        "4e6031364db2ce7550ff77fd50fe977b": {
+            "text": "**Was steht im Bericht?** Die PDF-Berichte listen alle ausgelosten Gewinnspiele des Zeitraums mit den verlosten Preisen und deren Werten auf. Dazu kommen die Summen pro Gewinnspiel und für den gesamten Zeitraum. Entscheidend ist immer der Tag der Auslosung. Die Berichte enthalten keine personenbezogenen Daten der Teilnehmer oder Gewinner.\n\n**Wofür?** Die Berichte eignen sich als Unterlage für die Buchhaltung oder den Steuerberater, zum Beispiel zum Nachweis der jährlich verlosten Preiswerte. Du kannst sie deshalb auch an externe Adressen schicken lassen.\n\n**Wann?** Am 1. jedes Monats um 7:00 Uhr kommt der Bericht des Vormonats, am 1. Jänner um 7:00 Uhr der Bericht des Vorjahres. Wurde im Zeitraum nichts ausgelost, wird keine E-Mail verschickt."
+        },
+        "a5714f5cb5ca37d75ae47511cf409ba1": {
+            "text": "Benötigt den Cron-Job (oder LazyCron). Konnte die E-Mail am 1. nicht verschickt werden, wird sie beim nächsten Lauf bis zum 7. des Monats nachgeholt."
+        },
+        "0c54576350fa98db22052fc43750c73d": {
+            "text": "Monatsbericht"
+        },
+        "51200d1ce0301bf41a87624060f195cf": {
+            "text": "Jeden Monat den Bericht des Vormonats senden"
+        },
+        "c8a82b72e4a3ea4ba7a7181b7ebf815d": {
+            "text": "Jahresbericht"
+        },
+        "4d69be418ced4ad2e2f7b5fa78dea68b": {
+            "text": "Jedes Jahr den Bericht des Vorjahres senden"
+        },
+        "f4e7115c64fa2ed36aee77a7c0f7ec33": {
+            "text": "Empfänger der Berichte"
+        },
+        "bf8cd5397363b4e68cef4089b2feaf5f": {
+            "text": "Eine E-Mail-Adresse pro Zeile. Es kann jede Adresse eingetragen werden, auch von Personen ohne Benutzerkonto."
+        },
+        "d0bcd38c77602b5db10697502d93c9ec": {
+            "text": "Test-E-Mail"
+        },
+        "3c4ea63e3dfa87a2ac1bf73cbb6fbeb0": {
+            "text": "Beim Speichern eine Test-E-Mail an die Empfänger senden"
+        },
+        "3a90fac428e9e0efe163f50291c829ba": {
+            "text": "Sendet sofort den Bericht des letzten Monats (und des letzten Jahres, falls eingeschaltet) mit „[TEST]“ im Betreff, auch wenn nichts ausgelost wurde."
+        },
+        "bf0227773dec2eaf9fcd7ffc94162099": {
+            "text": "Warnschwelle für verloste Preise"
+        },
+        "16616261bd7a1c1070055d303a7975d5": {
+            "text": "In manchen Ländern fällt eine Steuer an oder eine Genehmigung ist nötig, wenn die verlosten Preise eines Jahres einen bestimmten Betrag übersteigen. Trage diesen Betrag hier ein, dann erscheint eine Warnung auf der Übersicht der Gewinnspiele (Karte „Preiswerte“), im Jahresbericht und auf Wunsch per E-Mail. Es zählen der Tag der Auslosung und die tatsächlich verlosten Preise, wie im Jahresbericht."
+        },
+        "2eef6b13fb62a3754b226a6ed0309f38": {
+            "text": "Die Regeln sind von Land zu Land verschieden. Die Warnung ist nur eine Erinnerung und ersetzt nicht die Beratung durch einen Steuerberater."
+        },
+        "0fd752ca85ae03978194a8542ccd7a43": {
+            "text": "Warnschwelle pro Kalenderjahr"
+        },
+        "d931c00785cc9af1e9ab3db7f052ff93": {
+            "text": "Betrag in der eingestellten Währung (aktuell: %s). Leer lassen, um die Warnung auszuschalten."
+        },
+        "c46fbc0b90d3eecedd2d7d776f0998cc": {
+            "text": "Nur ganze Beträge, z. B. 10000."
+        },
+        "03b9cfa0162cbcf31594af8ed880b174": {
+            "text": "Vorwarnung ab (Prozent)"
+        },
+        "cef783ffc77f8985791a510d32c7f6ac": {
+            "text": "Warnt, bevor die Schwelle erreicht ist, z. B. bei 80 %. 0: keine Vorwarnung."
+        },
+        "b96ab916df2b2de71f842d232ce214c4": {
+            "text": "Eine E-Mail an die Empfänger der Berichte senden"
+        },
+        "e9202bcfa7fd9c9642c8a605e9c2a74d": {
+            "text": "Einmal pro Kalenderjahr bei der Vorwarnung und einmal, wenn die Schwelle erreicht ist. Die Empfänger werden unter „Berichte per E-Mail“ festgelegt."
+        },
+        "1946b18f53e62610abfd29afa144e661": {
+            "text": "Hat ein Gewinnspiel keine Seite mit Teilnahmebedingungen, verlinkt die Checkbox im Formular auf diese Bedingungen, ausgefüllt mit den Werten des Gewinnspiels. Die Teilnahmebedingungen werden dann in einem Modalfenster direkt beim Formular angezeigt. Im Code: $prizeDraw->renderTerms($draw)."
         },
         "0ab984d91ab0a037bdf692bf0e73c349": {
             "text": "Wichtig"
@@ -971,8 +1400,29 @@
         "3de97cd160f58b85348794264114abdf": {
             "text": "Mustertext ohne Gewähr: Lass ihn rechtlich prüfen und passe ihn an, bevor du ihn verwendest."
         },
-        "b48147a0e0bb06573022a5dd66190824": {
-            "text": "Name, Anschrift und Telefonnummer des Veranstalters (Platzhalter {organizer}, auch Verantwortlicher in der Datenschutzerklärung). Leer: der Absendername."
+        "d0c549fdf3bb36331535996545c5afcf": {
+            "text": "Wohnsitzland der Teilnahmeberechtigten"
+        },
+        "5bd63e620073991ebfdef02be453c228": {
+            "text": "Z. B. „Österreich“. In den Bedingungen steht dann: „Teilnahmeberechtigt sind natürliche Personen mit Wohnsitz in Österreich …“ Leer: ohne Einschränkung auf ein Land (Platzhalter {eligibilityrule})."
+        },
+        "b4e5ad56a90c4a4c6936da3aa74f4e6f": {
+            "text": "Versandland"
+        },
+        "4b923db79304a7c510c89137f155277b": {
+            "text": "Z. B. „Österreich“. In den Bedingungen steht dann: „Der Versand des Gewinns an eine Adresse in Österreich ist für den Gewinner kostenlos.“ Leer: das Wohnsitzland der Teilnehmer; beide leer: ohne Land (Platzhalter {costrule})."
+        },
+        "1304657f29edf73db4266fe9d5343a57": {
+            "text": "Zeitangabe in den Teilnahmebedingungen"
+        },
+        "e90b4cafae1fa5b3ab187b3df0fed87f": {
+            "text": "Z. B. „österreichische Ortszeit“. In den Bedingungen steht dann: „Das Gewinnspiel läuft vom … bis einschließlich … (österreichische Ortszeit).“ Leer: ohne Klammer (Platzhalter {timezone}). Zeitzone der Seite: %s"
+        },
+        "b3ec627c16be7a68e98505ff44f63a67": {
+            "text": "Anwendbares Recht"
+        },
+        "96fa99e8716d49bb2345a2f8d8b28c7e": {
+            "text": "Land, dessen Recht gilt, z. B. „Österreich“. In den Bedingungen steht dann: „Der Rechtsweg ist ausgeschlossen. Es gilt das Recht von Österreich.“ Leer: nur der erste Satz (Platzhalter {lawrule})."
         },
         "02c747274e2a3eb012d848a3ec39db11": {
             "text": "Eigene Teilnahmebedingungen"
@@ -980,8 +1430,8 @@
         "0c8c560b002dbfa42129ac3cdccfb3a4": {
             "text": "Leer lassen, um den Mustertext unten zu verwenden (in der Sprache des Besuchers). Auf mehrsprachigen Websites gibt es einen Reiter pro Sprache; ist eine Sprache leer, gilt der Text der Standardsprache."
         },
-        "7a5d4a0e7ce7a12f769a9958acb83206": {
-            "text": "Platzhalter: {title}, {organizer}, {start}, {end}, {drawdate}, {minage}, {claimdays}, {winners}, {contactemail}, {prizes} (Liste der Preise), {agerule}, {questionrule}, {drawrule}, {claimrule}, {deliveryrule}, {costrule}, {deletionrule} (Sätze, die weggelassen werden, wenn sie für das Gewinnspiel nicht zutreffen)."
+        "d45d8cba4c7ac0d2d4b32b97b362ac3c": {
+            "text": "Platzhalter"
         },
         "1ba249ca5931f3c85fe44d354c2f274d": {
             "text": "Mustertext"
@@ -998,8 +1448,35 @@
         "1acd252bd657e6049aa688279e9d428f": {
             "text": "Eigener Text für die Datenschutzerklärung"
         },
-        "983c7605ad9b9ae6b7850c9ec19f1a6c": {
-            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays} sowie die Sätze {genderitem}, {birthdateitem}, {answeritem}, {winnerrule}, {reminderrule}, {deletionrule}, die weggelassen werden, wenn kein Gewinnspiel sie braucht."
+        "2c9893ca86044876d40e6a1be964561e": {
+            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {winnerrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt."
+        },
+        "ae4709331af5f20cefebd3d1e658c73c": {
+            "text": "Zuständige Datenschutzbehörde"
+        },
+        "8fbd3a50824413edaa6f1f53471a6ceb": {
+            "text": "Adresse und Kontaktdaten der zuständigen Datenschutzbehörde eintragen."
+        },
+        "11a4c35afd66a98346851b5541071e23": {
+            "text": "Wird am Ende des Datenschutzhinweises unter „Zuständige Datenschutzbehörde:“ ausgegeben. Leer: Der Abschnitt entfällt."
+        },
+        "386bc3d6ad8adb315ba3d8675d1ac7e5": {
+            "text": "Seite mit der Datenschutzerklärung"
+        },
+        "559dc3875b21908e751bb156fa2537eb": {
+            "text": "Optional: die Seite, die den Datenschutzhinweis zu den Gewinnspielen anzeigt (mit renderDataPrivacy())."
+        },
+        "0e7592fcfa15223bb1e9f561f6b4129f": {
+            "text": "Die Teilnahmebedingungen verlinken dann darauf (Platzhalter {privacyrule}). Leer: der Satz ohne Link."
+        },
+        "ec271913b3c0c62858ea7a6c76bb8477": {
+            "text": "Speicherdauer der Serverprotokolle"
+        },
+        "0812ae9de9ee949cb20a950be0bbe2ba": {
+            "text": "Anzahl der Tage, nach denen dein Hoster die Zugriffsprotokolle des Webservers (mit den IP-Adressen) löscht. Das Modul hat keinen Zugriff auf diese Protokolle: Frag deinen Hoster oder sieh im Kundenbereich nach."
+        },
+        "eaec895ced09fb7d51c54e7fd0ff7425": {
+            "text": "Leer oder 0: Der Datenschutzhinweis sagt nur, dass die Protokolle gelöscht werden, sobald sie nicht mehr benötigt werden (Platzhalter {logrule})."
         },
         "13a44cb3c08c1c40a3c5b62152538ee8": {
             "text": "E-Mail-Template"
@@ -1076,11 +1553,11 @@
         "e28bc47fc68a49d622dd61f97fab6f60": {
             "text": "Anzahl der Tage nach dem Teilnahmeschluss, nach denen alle personenbezogenen Daten eines Gewinnspiels automatisch gelöscht werden (DSGVO). 0 = aus, die Daten werden nur über den Button gelöscht."
         },
-        "10e4eb9a717a705bd398e06a630bdac9": {
-            "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinnermails verschickt, alle Gewinne bestätigt und alle bestätigten Preise als versendet markiert sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
+        "9e332fe13c9cac790249efddfa9304b9": {
+            "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinner-E-Mails verschickt und alle Gewinne bestätigt sind (Ersatzgewinner werden aus den übrigen Teilnehmern ausgelost). Fehlt nur noch der Versand, werden die Daten der Teilnehmer, die nicht gewonnen haben, pünktlich gelöscht, und nur die Daten der Gewinner warten, bis alle bestätigten Gewinne als versendet markiert sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
         },
         "e55f926b0ec79b3dacad17fbaa5ac06a": {
-            "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinnermails verschickt und alle Gewinne bestätigt sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
+            "text": "Die Löschung wartet, bis die Gewinner ausgelost, alle Gewinner-E-Mails verschickt und alle Gewinne bestätigt sind. Der/die Gewinnspiel-Verantwortliche bekommt eine E-Mail. Nur die anonyme Statistik bleibt erhalten."
         },
         "941834efbae9720f4afce71f2d22bf3d": {
             "text": "Trotzdem löschen nach"
@@ -1116,7 +1593,7 @@
             "text": "Die Verantwortlichen und die Superuser bekommen eine E-Mail. Bei Gewinnspielen, die schon vor dieser Einstellung beendet waren, zählt die Frist ab ihrer Installation."
         },
         "4ee35fed5e2bdfcf9f06df5b40cf045e": {
-            "text": "Gewinnermails in Batches und Cronjob"
+            "text": "Gewinner-E-Mails in Batches und Cronjob"
         },
         "31df341439ef52658abadeac3e476f3a": {
             "text": "Sofort versenden bis"
@@ -1229,11 +1706,17 @@
         "cf64c08eba74dcf03b8d6e5f8f264056": {
             "text": "Mindestalter"
         },
-        "152735e56c1aa55fdf18bdec4aea40fe": {
-            "text": "Teilnehmer müssen ihr Geburtsdatum angeben. Leer lassen oder 0 für keine Altersprüfung."
+        "cb7cacfd52af48fc1364684ea1442c48": {
+            "text": "Teilnehmer müssen mit einer Checkbox bestätigen, dass sie mindestens so alt sind. Leer lassen oder 0 für keine Altersprüfung."
         },
         "324aadce6ecff66feffe101cc861fbdf": {
             "text": "Empfohlen: leer lassen. Die Teilnehmer sehen dann die Teilnahmebedingungen aus der Modulkonfiguration (Mustertext, ausgefüllt mit den Werten dieses Gewinnspiels) direkt in einem Modalfenster, ohne das Formular zu verlassen. Wähle nur dann eine Seite, wenn du die Teilnahmebedingungen unbedingt auf einer eigenen Seite brauchst: Der Link im Formular führt dann auf diese Seite."
+        },
+        "15c45a82a8fc9878587b1f10e97884c8": {
+            "text": "Nur wenn dieses Gewinnspiel einen anderen Veranstalter hat: Name, Anschrift, E-Mail-Adresse und Telefonnummer. Leer lassen, um den Veranstalter der Modulkonfiguration zu verwenden."
+        },
+        "98eed8165e30089b942d00aa7221192b": {
+            "text": "Platzhalter {organizer} in den Teilnahmebedingungen und im Datenschutzhinweis dieses Gewinnspiels."
         },
         "ee2b7056df28703e76b3b7e974495a4f": {
             "text": "Gewinnfrage"
@@ -1263,25 +1746,25 @@
             "text": "Mehrere richtige Antworten mit | trennen, z. B. „Wien|Vienna“. Groß-/Kleinschreibung und Leerzeichen spielen keine Rolle."
         },
         "b8d3c1060e05709f9586de599b921a7f": {
-            "text": "Gewinnermail: Betreff"
+            "text": "Gewinner-E-Mail: Betreff"
         },
         "b49199a58dc14e90dd53955924d6e45e": {
             "text": "Leer lassen, um den Text aus der Modulkonfiguration zu verwenden (Texte der E-Mails an Teilnehmer)."
         },
         "d805b9e76ceda16f7e0858bde4c8a920": {
-            "text": "Gewinnermail: Text"
+            "text": "Gewinner-E-Mail: Text"
         },
-        "201b94353af8e3d46136b8a0de711513": {
-            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (Bild des Preises, nur in der HTML-Version), {claimlink} (Link zur Bestätigung des Gewinns), {claimdeadline}, {declinelink} (Link zum Verzichten), {contactemail}. Ohne {claimlink} und {declinelink} werden deren Texte am Ende angefügt."
+        "8e68d95bfedc8e711a5e05bcc62264f7": {
+            "text": "Platzhalter: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (Bild des Preises, nur in der HTML-Version), {handover} (Satz zur Übergabe: per Post oder Kontaktaufnahme), {claimlink} (Link zur Bestätigung des Gewinns), {claimdeadline}, {declinelink} (Link zum Verzichten), {contactemail}. Ohne {claimlink} und {declinelink} werden deren Texte am Ende angefügt."
         },
         "4dec005204b45dd9d4571f90c1dfaef7": {
             "text": "Tage zur Bestätigung des Gewinns"
         },
-        "f18a53a649133973343538de4df7afad": {
-            "text": "Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinnermail und geben ihre Telefonnummer und, bei Preisen, die per Post verschickt werden, ihre Postanschrift an. Du bekommst sie per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung."
+        "ca6eb931063114ba4d02881b99b1d06e": {
+            "text": "Die Gewinner bestätigen ihren Gewinn mit einem Link in der Gewinner-E-Mail und geben bei Preisen, die per Post verschickt werden, ihre Postanschrift und freiwillig eine Telefonnummer an. Du bekommst sie per E-Mail. Ohne rechtzeitige Bestätigung wird der Preis neu ausgelost. 0 = keine Bestätigung."
         },
         "37fdba0a441f1e8af9e5794dee891de5": {
-            "text": "Erinnerungen: 7 Tage nach der Gewinnermail und 2 Tage vor Ablauf der Frist. Nenne die Frist in den Teilnahmebedingungen."
+            "text": "Erinnerungen: 7 Tage nach der Gewinner-E-Mail und 2 Tage vor Ablauf der Frist. Nenne die Frist in den Teilnahmebedingungen."
         },
         "a545dd0d01b61d662c0874d8a42d8580": {
             "text": "Die anderen Teilnehmer informieren"
@@ -1290,7 +1773,7 @@
             "text": "Alle bestätigten Teilnehmer, die nicht gewonnen haben, bekommen eine E-Mail, wenn die Gewinner informiert werden."
         },
         "1e3fef8aee863b1c8f7d6f49f12024d5": {
-            "text": "Die E-Mails werden vom Cron-Job in Batches verschickt, nach den Gewinnermails."
+            "text": "Die E-Mails werden vom Cron-Job in Batches verschickt, nach den Gewinner-E-Mails."
         },
         "23791457cb6f2881cbbd8eac9ef71b42": {
             "text": "E-Mail an die anderen Teilnehmer: Betreff"
@@ -1334,11 +1817,32 @@
         "1aa3f6b7e649e36cba8e9e0c33762909": {
             "text": "Beschreibung des Preises. Links und Formatierungen sind erlaubt."
         },
+        "4ed6318f4d9b72e8c88c800ab1e69130": {
+            "text": "Preiswert (%s)"
+        },
+        "f1d5420616cb41f047fe1db5a3b4b3e3": {
+            "text": "Preiswert"
+        },
+        "f3669b1682607e030b19f53fd16be6b0": {
+            "text": "Wert des jeweiligen Preises angeben."
+        },
+        "fc0ff3a50104118561db7b8520fce5cd": {
+            "text": "Nur ganze Beträge ohne Cent, z. B. 250. Die Währung wird in der Modulkonfiguration festgelegt."
+        },
         "744ef0d110f736c9a91592a89e57a6fc": {
             "text": "Kein Versand"
         },
-        "fb68a3e3b5dd0dd5625a9a78da68fb20": {
-            "text": "Für einen Preis, der nicht per Post verschickt wird, z. B. ein Kurs, ein Gutscheincode oder ein Download. Der Gewinner bestätigt dann nur den Gewinn und gibt eine Telefonnummer für Rückfragen an, aber keine Postanschrift."
+        "a9255433edf0433a777ebf1194f399a5": {
+            "text": "Für einen Preis, der nicht per Post verschickt wird, z. B. ein Kurs, ein Gutscheincode oder ein Download. Der Gewinner bestätigt dann nur den Gewinn und kann freiwillig eine Telefonnummer für Rückfragen angeben, aber keine Postanschrift."
+        },
+        "b5b8d60713305ee95f6c75b2c077a299": {
+            "text": "Versand durch Partnerunternehmen"
+        },
+        "d9475f444b3e53e24a2509b336de1920": {
+            "text": "Nur wenn ein Partnerunternehmen diesen Gewinn direkt an den Gewinner versendet: Name und Anschrift des Unternehmens, z. B. „Muster GmbH, Hauptstraße 1, 4020 Linz“. Leer lassen, wenn der Veranstalter den Gewinn selbst versendet."
+        },
+        "f9b622e868c4c7173ed15b68eac0b512": {
+            "text": "In den Teilnahmebedingungen wird der Gewinn mit der ersten Zeile gekennzeichnet, im Datenschutzhinweis wird das Unternehmen als Empfänger von Name und Postanschrift des Gewinners genannt."
         }
     }
 }

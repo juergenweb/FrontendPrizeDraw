@@ -24,6 +24,61 @@ final class StatisticsTest extends TestCase
         ];
     }
 
+    private function prizeValueRows(): array
+    {
+        return [
+            ['title' => 'Gewinnspiel 1', 'year' => 2026, 'value' => 500],
+            ['title' => 'Gewinnspiel 2', 'year' => 2026, 'value' => 700],
+            ['title' => 'Gewinnspiel 3', 'year' => 2026, 'value' => 300],
+            ['title' => 'Ohne Preise', 'year' => 2024, 'value' => 0],
+            ['title' => 'Sehr teuer', 'year' => 2024, 'value' => 25000],
+        ];
+    }
+
+    /** Prize values per year: each draw separately, highest first, with count, total and average */
+    public function testPrizeValuesOfOneYear(): void
+    {
+        $summary = Statistics::prizeValueSummary($this->prizeValueRows(), 2026);
+        $this->assertSame(['Gewinnspiel 2', 'Gewinnspiel 1', 'Gewinnspiel 3'], array_column($summary['rows'], 'title'));
+        $this->assertSame(3, $summary['count']);
+        $this->assertSame(1500, $summary['total']);
+        $this->assertEquals(500, $summary['average']);
+
+        $all = Statistics::prizeValueSummary($this->prizeValueRows());
+        $this->assertSame(5, $all['count'], 'all years');
+        $this->assertSame(26500, $all['total']);
+        $this->assertSame('Ohne Preise', $all['rows'][4]['title'], 'a draw without prizes: 0 €');
+
+        $none = Statistics::prizeValueSummary($this->prizeValueRows(), 2025);
+        $this->assertSame([0, 0, []], [$none['count'], $none['total'], $none['rows']], 'a year without prize draws');
+        $this->assertEquals(0, $none['average'], 'no division by zero');
+        $this->assertSame(0, Statistics::prizeValueSummary([])['count'], 'no prize draws at all');
+        $this->assertSame('333,33' . "\u{00A0}€", Statistics::formatMoney(1000 / 3));
+    }
+
+    /** Currency and number format of the module configuration */
+    public function testMoneyFormats(): void
+    {
+        $this->assertSame('1.250,00' . "\u{00A0}€", Statistics::formatMoney(1250), 'default: euro');
+        $this->assertSame('$1,250.00', Statistics::formatMoney(1250, ['symbol' => '$', 'position' => 'before', 'number' => 'en']));
+        $this->assertSame('£99.50', Statistics::formatMoney(99.5, ['symbol' => '£', 'position' => 'before', 'number' => 'en']));
+        $this->assertSame("CHF\u{00A0}1'250.00", Statistics::formatMoney(1250, ['symbol' => 'CHF', 'position' => 'before', 'number' => 'ch']), 'space after a code');
+        $this->assertSame("1\u{00A0}250,00\u{00A0}€", Statistics::formatMoney(1250, ['symbol' => '€', 'position' => 'after', 'number' => 'fr']));
+        $this->assertSame('1.250,00', Statistics::formatMoney(1250, ['symbol' => '']), 'without a currency');
+        $this->assertSame('1.250,00' . "\u{00A0}€", Statistics::formatMoney(1250, ['number' => 'xx']), 'unknown number format: default');
+    }
+
+    public function testYearsOfThePrizeValues(): void
+    {
+        $years = Statistics::prizeValueYears($this->prizeValueRows());
+        $this->assertSame([2026, 2024], $years);
+        $this->assertSame(2026, Statistics::defaultPrizeValueYear($years, 2026), 'the current year');
+        $this->assertSame(2024, Statistics::defaultPrizeValueYear([2024, 2022], 2026), 'otherwise the last year with prize draws');
+        $this->assertSame(2026, Statistics::defaultPrizeValueYear([2027, 2026], 2026));
+        $this->assertSame(2027, Statistics::defaultPrizeValueYear([2028, 2027], 2026), 'only prize draws in the future');
+        $this->assertNull(Statistics::defaultPrizeValueYear([], 2026));
+    }
+
     public function testAggregate(): void
     {
         $stats = Statistics::aggregate($this->rows());
@@ -78,5 +133,19 @@ final class StatisticsTest extends TestCase
     {
         $this->assertSame(67, Statistics::percent(2, 3));
         $this->assertSame(0, Statistics::percent(1, 0));
+    }
+
+    /** Warning threshold for the drawn prizes per year: early warning and reached */
+    public function testPrizeLimitState(): void
+    {
+        $this->assertSame(['level' => 'none', 'percent' => 0], Statistics::prizeLimitState(50000, 0), 'no threshold: off');
+        $this->assertSame(['level' => 'none', 'percent' => 79], Statistics::prizeLimitState(7999, 10000, 80));
+        $this->assertSame(['level' => 'warning', 'percent' => 80], Statistics::prizeLimitState(8000, 10000, 80), 'early warning from 80 %');
+        $this->assertSame(['level' => 'warning', 'percent' => 99], Statistics::prizeLimitState(9999, 10000, 80));
+        $this->assertSame(['level' => 'reached', 'percent' => 100], Statistics::prizeLimitState(10000, 10000, 80), 'reached at exactly the threshold');
+        $this->assertSame(['level' => 'reached', 'percent' => 125], Statistics::prizeLimitState(12500, 10000, 80));
+        $this->assertSame(['level' => 'none', 'percent' => 95], Statistics::prizeLimitState(9500, 10000, 0), 'no early warning');
+        $this->assertSame(['level' => 'reached', 'percent' => 100], Statistics::prizeLimitState(10000, 10000, 0));
+        $this->assertSame(['level' => 'none', 'percent' => 0], Statistics::prizeLimitState(0, 10000, 80));
     }
 }

@@ -444,3 +444,23 @@
 .FpdMailPicker__group legend { padding: 0 .35em; font-weight: 600; color: var(--fpd, #4f46e5); }
 .FpdMailPicker__item { display: flex; align-items: center; gap: .45em; padding: .15em 0; }
 .FpdMailPicker__groupAll { display: inline-flex; align-items: center; gap: .45em; cursor: pointer; }
+
+/* prize values of all prize draws (overview page): year filter above the key figures */
+.FpdPrizeValues [hidden] {
+	display: none !important;
+}
+.FpdPrizeValues__filter {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	margin: 0 0 1em;
+}
+.FpdPrizeValues__filter select {
+	width: auto;
+	min-width: 10em;
+}
+.FpdPrizeValues__report {
+	margin: 1.6em 0 0.4em;
+	padding-top: 1.2em;
+	border-top: 1px solid #e2e8f0;
+}

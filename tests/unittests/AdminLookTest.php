@@ -230,7 +230,10 @@ final class AdminLookTest extends TestCase
     public function testCancelButtonNeedsAReasonAndAConfirmation(): void
     {
         $js = file_get_contents(__DIR__ . '/../../assets/admin/cancel.js');
-        $this->assertStringContainsString('button.disabled = plainText(editorValue(textarea)) === \'\'', $js, 'enabled only with a reason');
+        $this->assertStringContainsString('var empty = plainText(editorValue(textarea)) === \'\';', $js);
+        $this->assertStringContainsString('button.disabled = empty;', $js, 'enabled only with a reason');
+        $this->assertStringContainsString('test.disabled = empty;', $js, 'the test email too');
+        $this->assertStringContainsString('if (test && by === test) {', $js, 'no question before the test email');
         $this->assertStringContainsString('CKEDITOR.instances', $js);
         $this->assertStringContainsString('window.confirm(button.getAttribute(\'data-confirm\'))', $js);
         $this->assertStringContainsString('.FpdCancelReason', file_get_contents(__DIR__ . '/../../assets/admin/FrontendPrizeDraw.css'));

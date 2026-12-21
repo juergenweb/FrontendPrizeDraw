@@ -48,7 +48,7 @@ class ClaimForm extends Form
         }
 
         $phone = new Phone('phone'); // predefined field of FrontendForms: type tel, rule noLetters
-        $phone->setRule('required');
+        // voluntary (data minimisation): only for questions about the handover
         $phone->setRule('lengthMax', 64);
         $phone->setNotes($shipping ? $this->_('Only for questions about the delivery of your prize.') : $this->_('Only for questions about your prize.'));
         $this->add($phone);

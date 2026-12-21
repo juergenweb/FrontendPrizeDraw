@@ -1,7 +1,7 @@
 /**
  * FrontendPrizeDraw: cancel a prize draw on its management page.
- * The button is enabled as soon as a reason has been entered (CKEditor, TinyMCE or plain textarea),
- * and the browser asks once more before the form is sent.
+ * The buttons are enabled as soon as a reason has been entered (CKEditor, TinyMCE or plain textarea).
+ * The browser asks once more before the prize draw is cancelled, not before a test email.
  */
 (function () {
 	'use strict';
@@ -29,17 +29,39 @@
 		}
 		var textarea = form.querySelector('textarea[name="fpd_cancel_reason"]');
 		var button = form.querySelector('button[name="fpd_action"][value="cancel"]');
+		var test = form.querySelector('button[name="fpd_action"][value="canceltest"]');
 		if (!textarea || !button) {
 			return;
 		}
+		var submitter = null;
 		var check = function () {
-			button.disabled = plainText(editorValue(textarea)) === '';
+			var empty = plainText(editorValue(textarea)) === '';
+			button.disabled = empty;
+			if (test) {
+				test.disabled = empty;
+			}
 		};
+		// which button sent the form (older browsers have no event.submitter)
+		[button, test].forEach(function (b) {
+			if (b) {
+				b.addEventListener('click', function () {
+					submitter = b;
+				});
+			}
+		});
 		// the editors change the content in their own frame: check it regularly
 		check();
 		window.setInterval(check, 400);
 		form.addEventListener('submit', function (event) {
 			check();
+			var by = event.submitter || submitter;
+			if (test && by === test) {
+				// only a test email: no question, the prize draw is not cancelled
+				if (test.disabled) {
+					event.preventDefault();
+				}
+				return;
+			}
 			if (button.disabled || !window.confirm(button.getAttribute('data-confirm'))) {
 				event.preventDefault();
 			}

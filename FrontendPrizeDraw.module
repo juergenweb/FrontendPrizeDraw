@@ -27,6 +27,9 @@ use FrontendPrizeDraw\Statistics;
 require_once __DIR__ . '/src/ParticipantRepository.php';
 require_once __DIR__ . '/src/Rules.php';
 require_once __DIR__ . '/src/Statistics.php';
+require_once __DIR__ . '/src/TrueTypeFont.php';
+require_once __DIR__ . '/src/PdfDocument.php';
+require_once __DIR__ . '/src/YearReport.php';
 
 class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
 {
@@ -47,6 +50,13 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public const CACHE_HEARTBEAT = 'FrontendPrizeDraw_cronHeartbeat'; // time of the last run of the real cron job
     public const CACHE_LAST_BATCH = 'FrontendPrizeDraw_lastBatch'; // time of the last batch of winner emails
     public const CACHE_DAILY_REPORT = 'FrontendPrizeDraw_dailyReport'; // day of the last daily reports
+    public const CACHE_MONTH_REPORT = 'FrontendPrizeDraw_monthReport'; // last month (Y-m) whose report email was handled
+    public const CACHE_YEAR_REPORT = 'FrontendPrizeDraw_yearReport'; // last year whose report email was handled
+    public const REPORT_HOUR = 7; // report emails are sent on the 1st of the month from this hour on
+    public const REPORT_CATCHUP_DAYS = 7; // a report that could not be sent on the 1st is sent up to this day of the month
+    public const CACHE_PRIZE_LIMIT_CHECK = 'FrontendPrizeDraw_prizeLimitCheck'; // time of the last check of the warning threshold
+    public const CACHE_PRIZE_LIMIT_SENT = 'FrontendPrizeDraw_prizeLimitSent'; // last warning email: "year:level"
+    public const PRIZE_LIMIT_CHECK_MINUTES = 60; // the warning threshold is checked once an hour
     public const SELECT_FIELD = 'fpd_select_draw'; // page field to choose a draw on a frontend page
 
     /** Icon and group color of every field in the page editor (same look as SwiperSlider) */
@@ -64,9 +74,12 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_prize_to' => ['sort-numeric-desc', 'orange'],
         'fpd_prize_image' => ['picture-o', 'orange'],
         'fpd_prize_description' => ['align-left', 'orange'],
+        'fpd_prize_value' => ['eur', 'orange'],
         'fpd_prize_noshipping' => ['truck', 'orange'],
+        'fpd_prize_partner' => ['handshake-o', 'orange'],
         'fpd_min_age' => ['birthday-cake', 'pink'],
         'fpd_terms_page' => ['gavel', 'pink'],
+        'fpd_organizer' => ['building-o', 'pink'],
         'fpd_question' => ['question-circle', 'violet'],
         'fpd_answer_free' => ['keyboard-o', 'violet'],
         'fpd_answer_options' => ['list-ul', 'violet'],
@@ -84,7 +97,13 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_cancel_reason' => ['comment-o', 'red'],
         'fpd_select_draw' => ['gift', 'cyan'],
     ];
-    public const SCHEMA_VERSION = 41; // raise when fields or table columns change: ready() then runs the update steps once
+    public const SCHEMA_VERSION = 44;
+
+    /** Date formats that can be chosen (also for the date picker of the page editor) */
+    public const DATE_FORMATS = ['d.m.Y', 'd/m/Y', 'm/d/Y', 'Y-m-d', 'd-m-Y'];
+
+    /** Time formats that can be chosen */
+    public const TIME_FORMATS = ['H:i', 'g:i A']; // raise when fields or table columns change: ready() then runs the update steps once
 
     protected ParticipantRepository|null $participants = null;
 
@@ -121,10 +140,17 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         return [
             'senderEmail' => '', // empty: $config->adminEmail or noreply@host
             'senderName' => '',
-            'returnEmail' => '', // optional: bounces (Return-Path), replies (Reply-To) and {contactemail}
+            'returnEmail' => '', // required in the configuration: bounces (Return-Path), replies (Reply-To) and {contactemail}
             'organizer' => '', // name and address of the organizer for the terms of participation
             'termsTemplate' => '', // own terms of participation (HTML with placeholders), empty: the sample text
+            'authority' => '', // competent data protection authority, shown at the end of the data protection notice (empty: no section)
             'privacyTemplate' => '', // own text about the prize draws for the privacy policy (HTML with placeholders), empty: the sample text
+            'residenceCountry' => '', // country of residence of the participants ({residencerule} in the terms), empty: no restriction
+            'shippingCountry' => '', // country of the free shipping ({costrule} in the terms), empty: the country of residence
+            'termsTimezone' => '', // time zone in brackets after the end of participation in the terms ({timezone}), empty: none
+            'lawCountry' => '', // country whose law applies ({lawrule} in the terms), empty: only the exclusion of legal recourse
+            'privacyPage' => 0, // page with the privacy policy ({privacyrule} in the terms links to it), 0 = no link
+            'serverLogDays' => 0, // days after which the hoster deletes the server logs (0 = no number in the data protection notice)
             'emailTemplate' => 'inherit', // email template of FrontendForms
             'adminRoles' => [], // roles a prize draw manager can have, empty: every role except guest
             'batchSize' => 20, // winner emails per batch
@@ -144,6 +170,18 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'userLastnameField' => '', // field of the user template with the last name
             'cronKey' => '', // secret key of the webcron URL, created on install
             'schemaVersion' => 0, // version of fields and table that the update steps last created
+            'dateFormat' => 'd.m.Y', // date in emails, texts and admin pages (one of DATE_FORMATS)
+            'timeFormat' => 'H:i', // time (one of TIME_FORMATS)
+            'showTimezone' => 0, // add the time zone to every time, e.g. "20:00 CET"
+            'currencySymbol' => '€', // currency of the prize values
+            'currencyPosition' => 'after', // after: "250,00 €", before: "$250.00"
+            'numberFormat' => 'de', // separators of amounts (key of Statistics::NUMBER_FORMATS)
+            'reportMonthly' => 0, // send the report of the previous month as PDF on the 1st of every month
+            'reportYearly' => 0, // send the report of the previous year as PDF on 1 January
+            'reportRecipients' => '', // email addresses of the reports, one per line
+            'prizeLimit' => 0, // warning threshold for the total value of the drawn prizes per calendar year (0 = off)
+            'prizeLimitWarnPercent' => 80, // early warning from this percentage of the threshold (0 = no early warning)
+            'prizeLimitMail' => 0, // email to the recipients of the reports when the early warning or the threshold is reached
         ];
     }
 
@@ -162,7 +200,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.3.0',
+            'version' => '1.4.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -183,6 +221,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $this->addHookBefore('Pages::saveReady', $this, 'hookKeepPublished');
         // check in the page editor that the places of the prizes are complete and the prize question is set up correctly
         $this->addHookAfter('ProcessPageEdit::processInput', $this, 'hookValidateDraw');
+        $this->addHookAfter('InputfieldInteger::processInput', $this, 'hookPrizeValueInput');
+        // recipients of the report emails: only valid addresses, at least one if a report is switched on
+        $this->addHookAfter('InputfieldTextarea::processInput', $this, 'hookReportRecipientsInput');
         // field texts in the language of the user, own label for the title field of a draw
         $this->addHookAfter('Field::getInputfield', $this, 'hookTitleLabel');
         // icons with colored badges and toggle switches in the page editor (same look as SwiperSlider)
@@ -227,7 +268,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /**
      * Automatic draws, the next batch of winner emails and the daily reports
      * @param int|null $now
-     * @return array ['draws' => int, 'fallbackDraws' => int, 'mails' => int, 'reports' => int, 'deletions' => int, 'reminders' => int, 'drawReminders' => int, 'escalations' => int, 'claimReminders' => int, 'claimRedraws' => int]
+     * @return array ['draws' => int, 'fallbackDraws' => int, 'mails' => int, 'reports' => int, 'deletions' => int, 'reminders' => int, 'drawReminders' => int, 'escalations' => int, 'claimReminders' => int, 'claimRedraws' => int, 'periodReports' => int, 'prizeLimitMails' => int]
      */
     public function runScheduledTasks(?int $now = null): array
     {
@@ -244,7 +285,280 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'escalations' => $this->sendEscalations($now),
             'claimReminders' => $claims['reminders'],
             'claimRedraws' => $claims['redraws'],
+            'periodReports' => $this->runPeriodReports($now),
+            'prizeLimitMails' => $this->runPrizeLimitCheck($now),
         ];
+    }
+
+    // ------------------------------------------------------------------ warning threshold for the drawn prizes
+
+    /**
+     * The admin module that builds the reports, also in the cron job (guest: no permission check)
+     * @return ProcessFrontendPrizeDraw|null
+     */
+    protected function reportProcess(): ?ProcessFrontendPrizeDraw
+    {
+        $process = $this->wire('modules')->getModule('ProcessFrontendPrizeDraw', ['noPermissionCheck' => true]);
+        return $process instanceof ProcessFrontendPrizeDraw ? $process : null;
+    }
+
+    /**
+     * Total value of the prizes drawn in a calendar year (day of the draw, only the drawn places, as in the year report)
+     * @param int $year
+     * @return int
+     */
+    public function drawnPrizeTotal(int $year): int
+    {
+        $process = $this->reportProcess();
+        return $process ? (int)$process->reportData($year)['total'] : 0;
+    }
+
+    /** Warning threshold for the drawn prizes per calendar year, 0 = off */
+    public function getPrizeLimit(): int
+    {
+        return max(0, (int)$this->get('prizeLimit'));
+    }
+
+    /**
+     * The drawn prizes of a year against the warning threshold, with a neutral text (no legal advice)
+     * @param int $year
+     * @param int|null $total total of the drawn prizes, null: calculated
+     * @return array ['level' => 'none'|'warning'|'reached', 'percent' => int, 'total' => int, 'limit' => int, 'text' => string]
+     */
+    public function prizeLimitStatus(int $year, ?int $total = null): array
+    {
+        $limit = $this->getPrizeLimit();
+        if (!$limit) {
+            return ['level' => 'none', 'percent' => 0, 'total' => (int)$total, 'limit' => 0, 'text' => ''];
+        }
+        $total ??= $this->drawnPrizeTotal($year);
+        $state = Statistics::prizeLimitState($total, $limit, (int)$this->get('prizeLimitWarnPercent'));
+        $text = match ($state['level']) {
+            'reached' => sprintf($this->_('The prizes drawn in %1$d (%2$s) have reached the warning threshold of %3$s. Check possible tax or legal obligations.'),
+                $year, $this->formatMoney($total), $this->formatMoney($limit)),
+            'warning' => sprintf($this->_('The prizes drawn in %1$d (%2$s) have reached %3$d %% of the warning threshold of %4$s.'),
+                $year, $this->formatMoney($total), $state['percent'], $this->formatMoney($limit)),
+            default => '',
+        };
+        return $state + ['total' => $total, 'limit' => $limit, 'text' => $text];
+    }
+
+    /**
+     * Email to the recipients of the reports when the drawn prizes of the current year reach the early warning or the
+     * threshold: once per level and year, checked once an hour (scheduled task)
+     * @param int|null $now
+     * @return int number of emails sent
+     */
+    public function runPrizeLimitCheck(?int $now = null): int
+    {
+        $now ??= time();
+        if (!$this->getPrizeLimit() || !$this->get('prizeLimitMail') || !$this->getReportRecipients()) {
+            return 0;
+        }
+        $cache = $this->wire('cache');
+        if ($now - (int)$cache->get(self::CACHE_PRIZE_LIMIT_CHECK) < self::PRIZE_LIMIT_CHECK_MINUTES * 60 - 5) {
+            return 0;
+        }
+        $cache->save(self::CACHE_PRIZE_LIMIT_CHECK, $now, WireCache::expireNever);
+        $year = (int)date('Y', $now);
+        $status = $this->prizeLimitStatus($year);
+        $rank = ['none' => 0, 'warning' => 1, 'reached' => 2];
+        [$sentYear, $sentLevel] = array_pad(explode(':', (string)$cache->get(self::CACHE_PRIZE_LIMIT_SENT)), 2, 'none');
+        $sentRank = (int)$sentYear === $year ? ($rank[$sentLevel] ?? 0) : 0;
+        if ($rank[$status['level']] <= $sentRank) {
+            return 0; // nothing new in this year
+        }
+        $cache->save(self::CACHE_PRIZE_LIMIT_SENT, $year . ':' . $status['level'], WireCache::expireNever);
+        return $this->sendPrizeLimitMail($status);
+    }
+
+    /**
+     * The warning email to the recipients of the reports (default language)
+     * @param array $status result of prizeLimitStatus()
+     * @param bool $test subject with "[TEST]"
+     * @return int number of emails sent
+     */
+    public function ___sendPrizeLimitMail(array $status, bool $test = false): int
+    {
+        $recipients = $this->getReportRecipients();
+        if (!$recipients || $status['level'] === 'none') {
+            return 0;
+        }
+        return (int)$this->inLanguage(0, function () use ($status, $recipients, $test): int {
+            $subject = $status['level'] === 'reached'
+                ? $this->_('Warning threshold for the drawn prizes reached')
+                : sprintf($this->_('Early warning: %d %% of the warning threshold for the drawn prizes reached'), $status['percent']);
+            $body = $this->_("Hello,\n\n{message}\n\nThe warning threshold is only a reminder and is no legal or tax advice. The rules differ from country to country.")
+                . "\n\n" . $this->_('This email is sent automatically. The warning threshold is set in the module configuration of FrontendPrizeDraw (Warning threshold for the drawn prizes).');
+            $before = $this->testRecipient;
+            $sent = 0;
+            foreach ($recipients as $to) {
+                $this->testRecipient = $test ? $to : '';
+                if ($this->sendMail($to, $subject, $body, $subject, ['message' => $status['text']])) {
+                    $sent++;
+                }
+            }
+            $this->testRecipient = $before;
+            $this->wire('log')->save(self::LOG, sprintf('Warning threshold of the drawn prizes (%s, %d %%): sent to %d of %d recipient(s).', $status['level'], $status['percent'], $sent, count($recipients)));
+            return $sent;
+        });
+    }
+
+    // ------------------------------------------------------------------ month and year reports by email
+
+    /**
+     * Email addresses of the month and year reports (configuration, one per line), only valid addresses
+     * @return array
+     */
+    public function getReportRecipients(): array
+    {
+        return self::parseEmailList((string)$this->get('reportRecipients'))['valid'];
+    }
+
+    /**
+     * Split a list of email addresses (one per line; commas and semicolons also work)
+     * @param string $value
+     * @return array ['valid' => unique valid addresses, 'invalid' => the other entries]
+     */
+    public static function parseEmailList(string $value): array
+    {
+        $valid = [];
+        $invalid = [];
+        foreach (preg_split('/[\r\n,;]+/', $value) ?: [] as $entry) {
+            $entry = trim($entry);
+            if ($entry === '') {
+                continue;
+            }
+            if (filter_var($entry, FILTER_VALIDATE_EMAIL) === false) {
+                $invalid[] = $entry;
+            } elseif (!in_array(strtolower($entry), array_map('strtolower', $valid), true)) {
+                $valid[] = $entry;
+            }
+        }
+        return ['valid' => $valid, 'invalid' => $invalid];
+    }
+
+    /**
+     * Which reports are due: on the 1st of the month from 7:00 the report of the previous month (and on 1 January the
+     * report of the previous year). A report that could not be sent then is sent up to the 7th of the month; every
+     * period is handled only once.
+     * @param int $now
+     * @param string $lastMonth last handled month (Y-m)
+     * @param string $lastYear last handled year
+     * @param bool $monthly
+     * @param bool $yearly
+     * @return array list of [year, month or null]
+     */
+    public static function dueReports(int $now, string $lastMonth, string $lastYear, bool $monthly, bool $yearly): array
+    {
+        $day = (int)date('j', $now);
+        if ($day > self::REPORT_CATCHUP_DAYS || ($day === 1 && (int)date('G', $now) < self::REPORT_HOUR)) {
+            return [];
+        }
+        $due = [];
+        $previous = strtotime('first day of last month', $now);
+        if ($monthly && date('Y-m', $previous) !== $lastMonth) {
+            $due[] = [(int)date('Y', $previous), (int)date('n', $previous)];
+        }
+        $previousYear = (int)date('Y', $now) - 1;
+        if ($yearly && (int)date('n', $now) === 1 && (string)$previousYear !== $lastYear) {
+            $due[] = [$previousYear, null];
+        }
+        return $due;
+    }
+
+    /**
+     * Send the month and year reports that are due (scheduled task)
+     * @param int|null $now
+     * @return int number of report emails sent
+     */
+    public function runPeriodReports(?int $now = null): int
+    {
+        $now ??= time();
+        $monthly = (bool)$this->get('reportMonthly');
+        $yearly = (bool)$this->get('reportYearly');
+        if ((!$monthly && !$yearly) || !$this->getReportRecipients()) {
+            return 0;
+        }
+        $cache = $this->wire('cache');
+        $sent = 0;
+        foreach (self::dueReports($now, (string)$cache->get(self::CACHE_MONTH_REPORT), (string)$cache->get(self::CACHE_YEAR_REPORT), $monthly, $yearly) as [$year, $month]) {
+            // remember the period first: a report is never sent twice, even if sending takes long or fails
+            $month
+                ? $cache->save(self::CACHE_MONTH_REPORT, sprintf('%d-%02d', $year, $month), WireCache::expireNever)
+                : $cache->save(self::CACHE_YEAR_REPORT, (string)$year, WireCache::expireNever);
+            $sent += $this->sendPeriodReport($year, $month);
+        }
+        return $sent;
+    }
+
+    /**
+     * Send the report of a month or a year as PDF to the recipients of the configuration (in the default language).
+     * Without a drawn prize draw in the period no email is sent (except for a test).
+     * @param int $year
+     * @param int|null $month 1 to 12, null: the whole year
+     * @param bool $test subject with "[TEST]", also sent without drawn prize draws
+     * @return int number of emails sent
+     */
+    public function ___sendPeriodReport(int $year, ?int $month = null, bool $test = false): int
+    {
+        $recipients = $this->getReportRecipients();
+        /** @var ProcessFrontendPrizeDraw|null $process */
+        // the cron job runs as guest: without permission check (get() would refuse the Process module)
+        $process = $this->reportProcess();
+        if (!$recipients || !$process) {
+            return 0;
+        }
+        return (int)$this->inLanguage(0, function () use ($process, $recipients, $year, $month, $test): int {
+            $built = $process->buildReport($year, $month);
+            $report = $built['report'];
+            if (!$report['count'] && !$test) {
+                return 0; // nothing drawn in this period: no email
+            }
+            $dir = $this->wire('files')->tempDir('fpd-report');
+            $file = $dir->get() . $built['filename'] . '.pdf';
+            file_put_contents($file, $built['pdf']);
+            $body = ($month
+                    ? $this->_("Hello,\n\nattached is the report of the prize draws drawn in {period} as PDF.")
+                    : $this->_("Hello,\n\nattached is the report of the prize draws drawn in the year {period} as PDF."))
+                . "\n\n" . $this->_("Drawn prize draws: {count}\nDrawn prizes: {items}\nTotal value of the drawn prizes: {total}")
+                . "\n\n" . $this->_('This email is sent automatically. The reports and their recipients are set in the module configuration of FrontendPrizeDraw (Reports by email).');
+            $values = ['period' => (string)$report['label'], 'count' => (string)$report['count'], 'items' => (string)$report['items'],
+                'total' => $this->formatMoney($report['total']), 'title' => $built['title']];
+            $before = $this->testRecipient;
+            $sent = 0;
+            foreach ($recipients as $to) {
+                // the recipient of the test is the address itself ("[TEST]" in the subject)
+                $this->testRecipient = $test ? $to : '';
+                if ($this->sendMail($to, '{title}', $body, $built['title'], $values, [], [$file => $built['filename'] . '.pdf'])) {
+                    $sent++;
+                }
+            }
+            $this->testRecipient = $before;
+            $dir->remove();
+            $this->wire('log')->save(self::LOG, sprintf('Report %s%s: sent to %d of %d recipient(s).', $month ? sprintf('%d-%02d', $year, $month) : $year, $test ? ' (test)' : '', $sent, count($recipients)));
+            return $sent;
+        });
+    }
+
+    /**
+     * Test of the report emails: the reports that are switched on (otherwise the month report) of the last period,
+     * sent at once to the recipients, also without drawn prize draws
+     * @param int|null $now
+     * @return int number of emails sent
+     */
+    public function sendTestReports(?int $now = null): int
+    {
+        $now ??= time();
+        $previous = strtotime('first day of last month', $now);
+        $sent = 0;
+        if ($this->get('reportMonthly') || !$this->get('reportYearly')) {
+            $sent += $this->sendPeriodReport((int)date('Y', $previous), (int)date('n', $previous), true);
+        }
+        if ($this->get('reportYearly')) {
+            $sent += $this->sendPeriodReport((int)date('Y', $now) - 1, null, true);
+        }
+        return $sent;
     }
 
     /**
@@ -324,7 +638,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $result = $this->runCron();
         header('Content-Type: text/plain; charset=utf-8');
-        echo sprintf("FrontendPrizeDraw: %d draw(s), %d fallback draw(s), %d email(s), %d report(s), %d deletion(s), %d reminder(s), %d draw reminder(s), %d escalation(s), %d prize reminder(s), %d prize(s) drawn again\n", $result['draws'], $result['fallbackDraws'], $result['mails'], $result['reports'], $result['deletions'], $result['reminders'], $result['drawReminders'], $result['escalations'], $result['claimReminders'], $result['claimRedraws']);
+        echo sprintf("FrontendPrizeDraw: %d draw(s), %d fallback draw(s), %d email(s), %d report(s), %d deletion(s), %d reminder(s), %d draw reminder(s), %d escalation(s), %d prize reminder(s), %d prize(s) drawn again, %d report email(s), %d warning email(s)\n", $result['draws'], $result['fallbackDraws'], $result['mails'], $result['reports'], $result['deletions'], $result['reminders'], $result['drawReminders'], $result['escalations'], $result['claimReminders'], $result['claimRedraws'], $result['periodReports'], $result['prizeLimitMails']);
         exit;
     }
 
@@ -612,7 +926,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 $this->getDrawMailText($draw, 'cancel', 'subject'),
                 $this->getDrawMailText($draw, 'cancel', 'body'),
                 $this->_('Prize draw cancelled'),
-                $names + ['title' => (string)$draw->getUnformatted('title')],
+                // the data of a cancelled draw is deleted automatically this many days after the cancellation
+                $names + ['title' => (string)$draw->getUnformatted('title'), 'deletiondays' => (string)($this->getDeleteAfterDays() ?: 30)],
                 ['reason' => ['<div>' . $reasonHtml . '</div>', $reasonText]]
             );
         });
@@ -866,14 +1181,14 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $managers = array_map(fn($manager) => $manager->name . ' <' . $manager->email . '>', $this->getManagers($draw));
         $body = $this->_("Hello {name},\n\nthe participation in \"{title}\" ended on {end}, but the winners have still not been drawn, although the prize draw managers have been reminded every day. {eligible} participant(s) are waiting for the draw.\n\nPrize draw managers: {managers}\n\nPlease take care of it or draw the winners yourself.");
         $values = [
-            'end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end')),
+            'end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end')),
             'eligible' => (string)$eligible,
             'managers' => $managers ? implode(', ', $managers) : $this->_('none'),
         ];
         $fallback = $this->getFallbackDrawTime($draw);
         if ($fallback) {
-            $body .= "\n\n" . $this->_('If nobody draws the winners, they are drawn automatically on {fallback}.');
-            $values['fallback'] = date('d.m.Y H:i', $fallback);
+            $body .= "\n\n" . $this->_('If nobody draws the winners, they are drawn automatically on {fallback} (provided that the automatic draw works technically).');
+            $values['fallback'] = $this->formatDateTime($fallback);
         }
         return $this->notifySuperusers($draw, $this->_('The winners have not been drawn'), $body, $values);
     }
@@ -918,7 +1233,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     {
         $subject = $this->_('The winners were drawn automatically');
         $body = $this->_("Hello {name},\n\nnobody had drawn the winners of \"{title}\" within {days} day(s) after the end of participation ({end}). So that the participants do not wait any longer, the winners have now been drawn automatically and informed by email.");
-        $values = ['days' => (string)$this->getFallbackDrawAfterDays(), 'end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))];
+        $values = ['days' => (string)$this->getFallbackDrawAfterDays(), 'end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end'))];
         $managers = $this->notifyManager($draw, $subject, $body, $values);
         if ($this->testRecipient !== '') {
             return $managers; // test emails: once
@@ -1203,6 +1518,11 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 // only the shipping is missing: remind the managers every few days, until the forced deletion
                 $reasons[] = $this->_('Not all confirmed prizes have been marked as sent yet.');
                 $this->remindUnsentPrizes($draw, $unsent, $forced, $now);
+                // the data of the other participants is not needed any more: deleted on time, only the winners wait
+                $anonymized = $this->participants()->anonymizeNonWinners((int)$draw->id, $now);
+                if ($anonymized) {
+                    $this->wire('log')->save(self::LOG, sprintf('Draw %d: personal data of %d participant(s) who did not win deleted, the data of the winners waits for the shipping.', $draw->id, $anonymized));
+                }
             }
             if ($reasons) {
                 $key = 'FrontendPrizeDraw_autoDeleteWaits_' . $draw->id;
@@ -1470,10 +1790,28 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $data = $event->arguments(1);
         if (is_array($data)) {
-            foreach (['adminRoles'] as $key) {
+            // values that the update of the field settings needs (formats of the date fields, label of the prize value)
+            foreach (['adminRoles', 'dateFormat', 'timeFormat', 'showTimezone', 'currencySymbol', 'currencyPosition', 'numberFormat'] as $key) {
                 if (array_key_exists($key, $data)) {
                     $this->set($key, $data[$key]);
+                } elseif ($key !== 'adminRoles') {
+                    $this->set($key, self::getDefaultConfig()[$key]); // not stored (yet): the default
                 }
+            }
+        }
+        // test of the report emails: only when the checkbox was sent with this form (never on other saves of the configuration)
+        if (is_array($data) && !empty($data['reportTest']) && $this->wire('input')->post('reportTest')) {
+            foreach (['reportMonthly', 'reportYearly', 'reportRecipients'] as $key) {
+                $this->set($key, $data[$key] ?? self::getDefaultConfig()[$key]);
+            }
+            $recipients = $this->getReportRecipients();
+            if (!$recipients) {
+                $this->error($this->_('The test email of the reports was not sent: there is no recipient.'));
+            } else {
+                $sent = $this->sendTestReports();
+                $sent
+                    ? $this->message(sprintf($this->_('The test email of the reports has been sent to %s.'), implode(', ', $recipients)))
+                    : $this->error($this->_('The test email of the reports could not be sent.'));
             }
         }
         $this->syncSelectField();
@@ -1661,7 +1999,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public const EDITOR_GROUPS = [
         'fpd_group_draw' => ['title', 'fpd_description', 'fpd_start', 'fpd_end'],
         'fpd_group_prizes' => ['fpd_prizes'],
-        'fpd_group_participation' => ['fpd_min_age', 'fpd_terms_page', 'fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers'],
+        'fpd_group_participation' => ['fpd_min_age', 'fpd_terms_page', 'fpd_organizer', 'fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers'],
         'fpd_group_winners' => ['fpd_auto_draw', 'fpd_claim_days', 'fpd_mail_losers'],
         'fpd_group_managers' => ['fpd_admin', 'fpd_report_off', 'fpd_report_days'],
         'fpd_group_mails' => ['fpd_mail_winner_subject', 'fpd_mail_winner_body', 'fpd_mail_loser_subject', 'fpd_mail_loser_body',
@@ -1928,8 +2266,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /**
      * Get the prizes of a draw, sorted by place
      * @param Page $draw
-     * @return array [['from' => 4, 'to' => 10, 'image' => Pageimage|null, 'description' => string, 'shipping' => bool, 'item' => Page], ...]
+     * @return array [['from' => 4, 'to' => 10, 'image' => Pageimage|null, 'description' => string, 'shipping' => bool, 'value' => int, 'item' => Page], ...]
      *     shipping: false for a prize without shipping (course, voucher code, ...): no postal address
+     *     value: value of the prize, whole amount in the currency of the configuration (0 = not entered yet)
      */
     public function getPrizes(Page $draw): array
     {
@@ -1953,7 +2292,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 'to' => $to,
                 'image' => $image,
                 'description' => (string)$item->getUnformatted('fpd_prize_description'),
-                'shipping' => !(int)$item->getUnformatted('fpd_prize_noshipping'),
+                'shipping' => $shipped = !(int)$item->getUnformatted('fpd_prize_noshipping'),
+                'partner' => $shipped ? trim((string)$item->getUnformatted('fpd_prize_partner')) : '',
+                'value' => (int)$item->getUnformatted('fpd_prize_value'),
                 'item' => $item,
             ];
         }
@@ -1986,6 +2327,63 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     {
         $shipping = array_unique(array_column($this->getPrizes($draw), 'shipping'));
         return count($shipping) > 1 ? 'some' : ($shipping === [false] ? 'none' : 'all');
+    }
+
+    /**
+     * Partner companies that send prizes of a draw directly to the winners
+     * @param Page $draw
+     * @return array name and address of every partner in one line, without duplicates
+     */
+    public function getPrizePartners(Page $draw): array
+    {
+        $partners = [];
+        foreach ($this->getPrizes($draw) as $prize) {
+            if ($prize['shipping'] && $prize['partner'] !== '') {
+                $partners[] = self::partnerLine($prize['partner']);
+            }
+        }
+        return array_values(array_unique($partners));
+    }
+
+    /**
+     * Does the organizer send at least one prize of a draw itself (by post, not by a partner company)?
+     * @param Page $draw
+     * @return bool
+     */
+    public function hasOwnShipping(Page $draw): bool
+    {
+        foreach ($this->getPrizes($draw) as $prize) {
+            if ($prize['shipping'] && $prize['partner'] === '') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Name and address of a partner company in one line ("Muster GmbH, Hauptstraße 1, 4020 Linz")
+     * @param string $partner text of the field "Shipping by a partner company"
+     * @return string
+     */
+    public static function partnerLine(string $partner): string
+    {
+        $lines = array_filter(array_map('trim', preg_split('/\R/u', $partner)), fn($line) => $line !== '');
+        return implode(', ', $lines);
+    }
+
+    /**
+     * Name of a partner company: the first line of the field "Shipping by a partner company"
+     * @param string $partner
+     * @return string
+     */
+    public static function partnerName(string $partner): string
+    {
+        foreach (preg_split('/\R/u', $partner) as $line) {
+            if (trim($line) !== '') {
+                return trim($line);
+            }
+        }
+        return '';
     }
 
     /**
@@ -2066,6 +2464,240 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $next = max($next, $to + 1);
         }
         return $errors;
+    }
+
+    /**
+     * A format of the configuration in the language of the user (an empty language uses the default language)
+     * @param string $name dateFormat or timeFormat
+     * @param array $allowed DATE_FORMATS or TIME_FORMATS
+     * @param bool $default true: the format of the default language (date fields of the page editor)
+     * @return string
+     */
+    protected function getFormat(string $name, array $allowed, bool $default): string
+    {
+        $base = (string)$this->get($name);
+        $base = in_array($base, $allowed, true) ? $base : $allowed[0];
+        if ($default) {
+            return $base;
+        }
+        $format = $this->getConfigLanguageValue($name);
+        return in_array($format, $allowed, true) ? $format : $base;
+    }
+
+    /**
+     * Date format of the configuration in the language of the user (PHP date())
+     * @param bool $default true: the format of the default language
+     * @return string
+     */
+    public function getDateFormat(bool $default = false): string
+    {
+        return $this->getFormat('dateFormat', self::DATE_FORMATS, $default);
+    }
+
+    /**
+     * Time format of the configuration in the language of the user (PHP date())
+     * @param bool $seconds with seconds
+     * @param bool $default true: the format of the default language
+     * @return string
+     */
+    public function getTimeFormat(bool $seconds = false, bool $default = false): string
+    {
+        $format = $this->getFormat('timeFormat', self::TIME_FORMATS, $default);
+        return $seconds ? str_replace('i', 'i:s', $format) : $format;
+    }
+
+    /**
+     * Format of a date with time, with the time zone if it is switched on (e.g. "19.12.2026 20:00 CET")
+     * @param bool $seconds
+     * @param bool $default true: the format of the default language
+     * @return string
+     */
+    public function getDateTimeFormat(bool $seconds = false, bool $default = false): string
+    {
+        return $this->getDateFormat($default) . ' ' . $this->getTimeFormat($seconds, $default) . ((int)$this->get('showTimezone') ? ' T' : '');
+    }
+
+    /**
+     * A date in the format of the configuration, e.g. "19.12.2026"
+     * @param int $timestamp
+     * @return string
+     */
+    public function formatDate(int $timestamp): string
+    {
+        return date($this->getDateFormat(), $timestamp);
+    }
+
+    /**
+     * A date with time in the format of the configuration, e.g. "19.12.2026 20:00" or "12/19/2026 8:00 PM EST"
+     * @param int $timestamp
+     * @param bool $seconds
+     * @return string
+     */
+    public function formatDateTime(int $timestamp, bool $seconds = false): string
+    {
+        return date($this->getDateTimeFormat($seconds), $timestamp);
+    }
+
+    /**
+     * The end of participation with date and time for texts: an end at exactly 0:00 is shown as 23:59 of the day
+     * before ("24.12.2026 23:59" instead of "25.12.2026 00:00")
+     * @param int $end
+     * @return string
+     */
+    public function formatEnd(int $end): string
+    {
+        return $this->formatDateTime(Rules::displayEnd($end));
+    }
+
+    /**
+     * A date with time for the terms of participation, e.g. "17.12.2026, 16:27 Uhr" (date and time format of the
+     * configuration, without the time zone: the terms name it in words, placeholder {timezone})
+     * @param int $timestamp
+     * @return string
+     */
+    public function formatTermsDateTime(int $timestamp): string
+    {
+        return sprintf($this->_('%1$s, %2$s'), date($this->getDateFormat(), $timestamp), date($this->getTimeFormat(), $timestamp));
+    }
+
+    /**
+     * The end of participation for the terms: 0:00 is shown as 23:59 of the day before
+     * @param int $end
+     * @return string
+     */
+    public function formatTermsEnd(int $end): string
+    {
+        return $this->formatTermsDateTime(Rules::displayEnd($end));
+    }
+
+    /**
+     * A date with time and seconds, e.g. for the last run of the cron job
+     * @param int $timestamp
+     * @return string
+     */
+    public function formatDateTimeSeconds(int $timestamp): string
+    {
+        return $this->formatDateTime($timestamp, true);
+    }
+
+    /**
+     * A time in the format of the configuration (with the time zone if switched on)
+     * @param int $timestamp
+     * @return string
+     */
+    public function formatTime(int $timestamp): string
+    {
+        return date($this->getTimeFormat() . ((int)$this->get('showTimezone') ? ' T' : ''), $timestamp);
+    }
+
+    /**
+     * Day and month without the year for the axis of a chart, e.g. "19.12." or "12/19"
+     * @return string
+     */
+    public function getShortDateFormat(): string
+    {
+        return match ($this->getDateFormat()) {
+            'd/m/Y' => 'd/m',
+            'm/d/Y' => 'm/d',
+            'Y-m-d' => 'm-d',
+            'd-m-Y' => 'd-m',
+            default => 'd.m.',
+        };
+    }
+
+    /**
+     * Currency and number format of the prize values
+     * @return array ['symbol' => string, 'position' => 'after'|'before', 'number' => key of Statistics::NUMBER_FORMATS]
+     */
+    public function getMoneyFormat(): array
+    {
+        $number = (string)$this->get('numberFormat');
+        return [
+            'symbol' => trim((string)$this->get('currencySymbol')),
+            'position' => $this->get('currencyPosition') === 'before' ? 'before' : 'after',
+            'number' => isset(Statistics::NUMBER_FORMATS[$number]) ? $number : 'de',
+        ];
+    }
+
+    /**
+     * An amount in the currency of the configuration, e.g. "1.250,00 €" or "$1,250.00"
+     * @param int|float $amount
+     * @return string
+     */
+    public function formatMoney(int|float $amount): string
+    {
+        return Statistics::formatMoney($amount, $this->getMoneyFormat());
+    }
+
+    /**
+     * Symbol of the currency for labels, e.g. "€"; the currency code if the symbol is empty
+     * @return string
+     */
+    public function getCurrencyLabel(): string
+    {
+        return $this->getMoneyFormat()['symbol'];
+    }
+
+    /**
+     * Check the values of the prizes: every prize needs a value of at least 1 (whole amount in the currency)
+     * @param array $prizes result of getPrizes()
+     * @return array error messages, empty if everything is fine
+     */
+    public function checkPrizeValues(array $prizes): array
+    {
+        $errors = [];
+        foreach ($prizes as $prize) {
+            if ((int)($prize['value'] ?? 0) < 1) {
+                $place = $prize['to'] > $prize['from'] ? $prize['from'] . '–' . $prize['to'] : (string)$prize['from'];
+                $errors[] = sprintf($this->_('Place %s: please enter the value of the prize as a whole amount.'), $place);
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * Recipients of the report emails (module configuration): only valid addresses are stored, at least one is
+     * required while a report is switched on
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookReportRecipientsInput(HookEvent $event): void
+    {
+        $inputfield = $event->object;
+        if ((string)$inputfield->attr('name') !== 'reportRecipients') {
+            return;
+        }
+        $input = $event->arguments(0);
+        $list = self::parseEmailList((string)$inputfield->attr('value'));
+        if ($list['invalid']) {
+            $inputfield->error(sprintf($this->_('These entries are not valid email addresses: %s'), implode(', ', $list['invalid'])));
+        }
+        $inputfield->attr('value', implode("\n", $list['valid'])); // only valid addresses are stored
+        if (!$list['valid'] && is_object($input) && ($input->get('reportMonthly') || $input->get('reportYearly') || $input->get('prizeLimitMail'))) {
+            $inputfield->error($this->_('Enter at least one email address for the reports.'));
+        }
+    }
+
+    /**
+     * Prize value in the page editor: only whole amounts. Without this check, ProcessWire would turn "12,50" into 1250
+     * and "12.5" into 13.
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookPrizeValueInput(HookEvent $event): void
+    {
+        $inputfield = $event->object;
+        $name = (string)$inputfield->attr('name');
+        if (strpos($name, 'fpd_prize_value') !== 0) {
+            return;
+        }
+        $input = $event->arguments(0);
+        $raw = is_object($input) ? $input->get($name) : null;
+        if ($raw === null || is_array($raw) || trim((string)$raw) === '' || ctype_digit(trim((string)$raw))) {
+            return;
+        }
+        $inputfield->error($this->_('Please enter the prize value as a whole amount, without cents or other characters.'));
+        $inputfield->attr('value', '');
     }
 
     /**
@@ -2370,6 +3002,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             foreach ($this->checkPlaces($ranges) as $error) {
                 $inputfield->error($error);
             }
+            foreach ($this->checkPrizeValues($this->getPrizes($page)) as $error) {
+                $inputfield->error($error);
+            }
         }
 
         foreach ($this->checkQuestionInAllLanguages($page) as $name => $messages) {
@@ -2662,7 +3297,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
 
         $state = Rules::drawState((int)$draw->getUnformatted('fpd_start'), (int)$draw->getUnformatted('fpd_end'));
         if ($state === Rules::STATE_SCHEDULED) {
-            $start = $this->wire('datetime')->date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_start'));
+            $start = $this->formatDateTime((int)$draw->getUnformatted('fpd_start'));
             return $out . $this->renderAlert(sprintf($this->_('This prize draw starts on %s.'), $start), 'warning')
                 . $this->renderStartCountdown($draw);
         }
@@ -2882,7 +3517,7 @@ JS;
             return '';
         }
         return $this->countdownMarkup($end, 'fpd-countdown', ' data-form="fpd-form-' . (int)$draw->id . '"',
-            $this->_('Participation ends in'), $this->_('Participation ends on'), $this->_('Participation has ended.'));
+            $this->_('Participation ends in'), $this->_('Participation ends on'), $this->_('Participation has ended.'), true);
     }
 
     /**
@@ -2909,9 +3544,10 @@ JS;
      * @param string $label while counting
      * @param string $labelWithoutJs before the date, without JavaScript
      * @param string $ended text at the end
+     * @param bool $isEnd the end of participation (0:00 is shown as 23:59 of the day before)
      * @return string
      */
-    protected function countdownMarkup(int $time, string $class, string $attributes, string $label, string $labelWithoutJs, string $ended): string
+    protected function countdownMarkup(int $time, string $class, string $attributes, string $label, string $labelWithoutJs, string $ended, bool $isEnd = false): string
     {
         $sanitizer = $this->wire('sanitizer');
         $attr = fn(string $text) => $sanitizer->entities($text);
@@ -2920,7 +3556,7 @@ JS;
             . ' data-ended="' . $attr($ended) . '" data-label="' . $attr($label) . '">'
             // without JavaScript: the date
             . '<span class="fpd-countdown-label">' . $attr($labelWithoutJs) . '</span> '
-            . '<span class="fpd-countdown-time">' . date('d.m.Y H:i', $time) . '</span>'
+            . '<span class="fpd-countdown-time">' . ($isEnd ? $this->formatEnd($time) : $this->formatDateTime($time)) . '</span>'
             . '</div>';
         if (!$this->countdownScript) {
             $this->countdownScript = true;
@@ -3117,10 +3753,23 @@ JS;
      */
     public function getPublicWinners(Page $draw): array
     {
-        if (!$draw->getUnformatted('fpd_drawn_at') || $draw->getUnformatted('fpd_deleted_at')) {
+        if (!$draw->getUnformatted('fpd_drawn_at')) {
             return [];
         }
         $winners = [];
+        if ($draw->getUnformatted('fpd_deleted_at')) {
+            // after the deletion of the personal data: the short names kept for the publication (consent)
+            foreach ($this->participants()->loadPublicWinners((int)$draw->id) as $winner) {
+                $prize = $this->getPrizeForPlace($draw, $winner['place']);
+                $winners[] = [
+                    'place' => $winner['place'],
+                    'name' => $winner['name'] !== '' ? $winner['name'] : $this->_('Winner (anonymous)'),
+                    'anonymous' => $winner['name'] === '',
+                    'prize' => trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string)($prize['description'] ?? '')), ENT_QUOTES, 'UTF-8'))),
+                ];
+            }
+            return $winners;
+        }
         foreach ($this->participants()->winners((int)$draw->id) as $winner) {
             $prize = $this->getPrizeForPlace($draw, (int)$winner['place']);
             $winners[] = [
@@ -3180,7 +3829,7 @@ JS;
     /**
      * Save a new participant and send the confirmation email (double opt-in)
      * @param Page $draw
-     * @param array $data firstname, lastname, email, birthdate (YYYY-MM-DD), answer (free text or index of the option),
+     * @param array $data firstname, lastname, email, answer (free text or index of the option),
      *     publish (bool: consent to publish the first name and the initial of the last name as a winner, default no)
      * @return bool
      */
@@ -3217,7 +3866,6 @@ JS;
                 'gender' => $data['gender'] ?? '',
                 'firstname' => $data['firstname'] ?? '',
                 'lastname' => $data['lastname'] ?? '',
-                'birthdate' => $data['birthdate'] ?? '',
                 'answer' => $answer,
                 'answer_correct' => $correct,
                 'token' => $hash,
@@ -3418,9 +4066,10 @@ JS;
      * @param string $title title shown in the email template
      * @param array $values name => plain text value (escaped in the HTML version)
      * @param array $htmlValues name => [HTML, plain text] (e.g. links or formatted prize descriptions)
+     * @param array $attachments path of the file => file name in the email
      * @return bool
      */
-    protected function sendMail(string $to, string $subject, string $body, string $title, array $values, array $htmlValues = []): bool
+    protected function sendMail(string $to, string $subject, string $body, string $title, array $values, array $htmlValues = [], array $attachments = []): bool
     {
         $sanitizer = $this->wire('sanitizer');
         $values += ['contactemail' => $this->getContactEmail()]; // usable in every text
@@ -3458,6 +4107,9 @@ JS;
         // FrontendForms renders the HTML template only for mails that belong to a form. In the admin
         // (winner emails) no form exists, so assign the mail to a form that is used for emails only.
         $mail->useForm($this->mailForm());
+        foreach ($attachments as $file => $filename) {
+            $mail->attachment($file, $filename);
+        }
         return (bool)$mail->send();
     }
 
@@ -3501,7 +4153,7 @@ JS;
         $end = (int)$draw->getUnformatted('fpd_end');
         if (Rules::drawState((int)$draw->getUnformatted('fpd_start'), $end, $now) !== Rules::STATE_ENDED) {
             $reasons[] = $end
-                ? sprintf($this->_('The winners can only be drawn after the end of participation (%s).'), date('d.m.Y H:i', $end))
+                ? sprintf($this->_('The winners can only be drawn after the end of participation (%s).'), $this->formatEnd($end))
                 : $this->_('The winners can only be drawn after the end of participation.');
         }
         $ranges = array_map(fn($prize) => [$prize['from'], $prize['to']], $this->getPrizes($draw));
@@ -3671,6 +4323,7 @@ JS;
             ];
             // the winner confirms the prize with a personal link and enters the postal address
             $claimDays = $this->getClaimDays($draw);
+            $values['handover'] = $this->getHandoverText($this->isShippedPlace($draw, (int)($winner['place'] ?? 0)), $claimDays > 0);
             if ($claimDays && empty($winner['claimed_at'])) {
                 if ((int)($winner['id'] ?? 0) && $this->testRecipient === '') {
                     // the deadline starts with the first winner email and stays the same for later emails
@@ -3715,7 +4368,7 @@ JS;
             return $this->sendMail(
                 (string)$participant['email'],
                 $subject,
-                $this->withWithdrawText($body),
+                $body, // the prize draw is over: no text about withdrawing (only with an own {withdrawlink})
                 $this->_('Thank you for taking part!'),
                 [
                     'gender' => (string)($participant['gender'] ?? ''),
@@ -3873,10 +4526,10 @@ JS;
             return $this->sendMail(
                 (string)$participant['email'],
                 $subject,
-                $this->withWithdrawText('{message}'),
+                '{message}', // only the message, without the text about withdrawing
                 (string)$draw->getUnformatted('title'),
                 $names,
-                ['message' => ['<div>' . $html . '</div>', $text]] + $this->withdrawPlaceholders($draw, $participant)
+                ['message' => ['<div>' . $html . '</div>', $text]]
             );
         });
     }
@@ -3903,6 +4556,37 @@ JS;
         $this->testRecipient = $to;
         try {
             if (!$this->sendMessageMail($draw, $participant, $message)) {
+                throw new WireException($this->_('The test email could not be sent.'));
+            }
+        } finally {
+            $this->testRecipient = '';
+        }
+        return $to;
+    }
+
+    /**
+     * Test email of the cancellation with the reason entered so far: same email and placeholders as the real one,
+     * but only to the test recipient (subject with "[TEST]"). The draw is not changed and no participant is informed.
+     * @param Page $draw
+     * @param string $reason HTML of the editor
+     * @return string the recipient
+     * @throws WireException
+     */
+    public function sendTestCancellation(Page $draw, string $reason): string
+    {
+        $to = $this->getTestRecipient($draw);
+        if (!$this->wire('sanitizer')->email($to)) {
+            throw new WireException($this->_('There is no email address for the test emails. Choose a prize draw manager with an email address.'));
+        }
+        $reason = trim((string)$this->wire('sanitizer')->purify($reason)); // as cancelDraw() stores it
+        if (!Rules::hasText($reason)) {
+            throw new WireException($this->_('Please enter the reason for the cancellation.'));
+        }
+        $participant = ['id' => 0, 'email' => $to, 'gender' => $this->asksGender() ? $this->_('Ms') : '',
+            'firstname' => $this->_('Jane'), 'lastname' => $this->_('Doe'), 'language_id' => $this->getCurrentLanguageId()];
+        $this->testRecipient = $to;
+        try {
+            if (!$this->sendCancellationMail($draw, $participant, $reason)) {
                 throw new WireException($this->_('The test email could not be sent.'));
             }
         } finally {
@@ -3998,9 +4682,23 @@ JS;
         $sanitizer = $this->wire('sanitizer');
         $url = $this->getClaimUrl($draw, $winner);
         return [
-            ['claimdeadline' => date('d.m.Y H:i', $this->getClaimDeadline($draw, $winner))],
+            ['claimdeadline' => $this->formatDateTime($this->getClaimDeadline($draw, $winner))],
             ['claimlink' => ['<a href="' . $sanitizer->entities($url) . '">' . $sanitizer->entities($this->_('Confirm prize')) . '</a>', $url]],
         ];
+    }
+
+    /**
+     * Sentence about the handover of the prize in the winner email (placeholder {handover})
+     * @param bool $shipping false for a prize without shipping (course, voucher code, ...)
+     * @param bool $claim true if the winner confirms the prize with the link (and enters the postal address there)
+     * @return string
+     */
+    public function getHandoverText(bool $shipping = true, bool $claim = true): string
+    {
+        if (!$shipping) {
+            return $this->_('We will contact you soon about the handover of your prize.');
+        }
+        return $claim ? $this->_('We will send your prize to you by post.') : $this->_('We will contact you soon to send you your prize.');
     }
 
     /**
@@ -4011,9 +4709,9 @@ JS;
     public function getClaimMailText(bool $shipping = true): string
     {
         if (!$shipping) {
-            return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you enter a phone number for questions about the handover of your prize:\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
+            return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you can voluntarily enter a phone number for questions about the handover of your prize:\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
         }
-        return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a form where you enter your postal address and phone number, so that we can contact you and send you your prize:\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
+        return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a form where you enter your postal address and, voluntarily, a phone number, so that we can send you your prize and contact you at short notice if anything is unclear. The data is only used to carry out the prize draw and is deleted afterwards.\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
     }
 
     /**
@@ -4050,9 +4748,9 @@ JS;
         $prize = $this->getPrizeForPlace($draw, (int)$winner['place']);
         $intro = '<div class="fpd-claim-intro"><p>' . $this->wire('sanitizer')->entities(sprintf(
             ($prize['shipping'] ?? true)
-                ? $this->_('Congratulations, %1$s! You have won the %2$s prize. Please enter your postal address and phone number by %3$s, so that we can send you your prize.')
-                : $this->_('Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s and enter a phone number for questions about the handover.'),
-            $name, $winner['place'] . '.', date('d.m.Y H:i', $deadline))) . '</p>'
+                ? $this->_('Congratulations, %1$s! You have won the %2$s prize. Please enter your postal address by %3$s, so that we can send you your prize. A phone number for questions is voluntary.')
+                : $this->_('Congratulations, %1$s! You have won the %2$s prize. Please confirm it by %3$s; you can voluntarily enter a phone number for questions about the handover.'),
+            $name, $winner['place'] . '.', $this->formatDateTime($deadline))) . '</p>'
             . (trim(strip_tags((string)($prize['description'] ?? ''))) !== '' ? '<div class="fpd-claim-prize">' . $prize['description'] . '</div>' : '')
             . '</div>';
         require_once __DIR__ . '/src/ClaimForm.php';
@@ -4120,7 +4818,7 @@ JS;
             return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
                 $body . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as sent on the management page.') : ''),
                 ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
-                    'place' => $winner['place'] . '.', 'phone' => (string)($winner['phone'] ?? '')],
+                    'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 ['prize' => [$description, trim(html_entity_decode(strip_tags($description), ENT_QUOTES, 'UTF-8'))]]);
         }
         return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
@@ -4128,7 +4826,7 @@ JS;
                 ? $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now. Mark it as sent on the management page.")
                 : $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now."),
             ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
-                'place' => $winner['place'] . '.', 'phone' => (string)($winner['phone'] ?? '')],
+                'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
             [
                 'prize' => [$description, trim(html_entity_decode(strip_tags($description), ENT_QUOTES, 'UTF-8'))],
                 'address' => [nl2br($this->wire('sanitizer')->entities($address)), $address],
@@ -4153,7 +4851,7 @@ JS;
                 $this->getDrawMailText($draw, 'claimed', $shipping ? 'body' : 'bodynoshipping'),
                 $this->_('Prize confirmed'),
                 ['gender' => (string)($winner['gender'] ?? ''), 'firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
-                    'title' => (string)$draw->getUnformatted('title'), 'phone' => (string)($winner['phone'] ?? '')],
+                    'title' => (string)$draw->getUnformatted('title'), 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 ['address' => [nl2br($this->wire('sanitizer')->entities($address)), $address]]
             );
         });
@@ -4200,7 +4898,7 @@ JS;
         return $this->notifyManager($draw, $this->_('A prize was not confirmed in time'), $body, [
             'winner' => trim($old['firstname'] . ' ' . $old['lastname']),
             'place' => $old['place'] . '.',
-            'deadline' => !empty($old['claim_deadline']) ? date('d.m.Y H:i', (int)strtotime((string)$old['claim_deadline'])) : '',
+            'deadline' => !empty($old['claim_deadline']) ? $this->formatDateTime((int)strtotime((string)$old['claim_deadline'])) : '',
             'newwinner' => $new ? trim($new['firstname'] . ' ' . $new['lastname']) : '',
         ]);
     }
@@ -4285,6 +4983,23 @@ JS;
         return $ok;
     }
 
+    /**
+     * Withdrawal of the consent to the publication after the deletion of the personal data: the kept short name of
+     * the place is removed, the page shows "Winner (anonymous)"
+     * @param Page $draw
+     * @param int $place
+     * @return bool false if there is no published name for this place
+     */
+    public function ___hidePublishedName(Page $draw, int $place): bool
+    {
+        $ok = $this->participants()->hidePublicWinner((int)$draw->id, $place);
+        if ($ok) {
+            $this->wire('log')->save(self::LOG, sprintf('Draw %d: the published name of place %d was removed (consent withdrawn).', $draw->id, $place));
+            $this->clearPageCaches($draw); // the list of winners
+        }
+        return $ok;
+    }
+
     // ------------------------------------------------------------------ terms of participation (sample text)
 
     /** GET parameter of the link to the generated terms of participation */
@@ -4318,12 +5033,15 @@ JS;
     }
 
     /**
-     * Name and address of the organizer: module configuration, otherwise the sender name
+     * Name, address and contact data of the organizer: the field of the draw, otherwise the module configuration,
+     * otherwise the sender name
+     * @param Page|null $draw
      * @return string
      */
-    public function getOrganizer(): string
+    public function getOrganizer(?Page $draw = null): string
     {
-        return trim($this->getConfigLanguageValue('organizer')) ?: ($this->getSenderName() ?: (string)$this->wire('config')->httpHost);
+        $own = $draw ? trim((string)$draw->getUnformatted('fpd_organizer')) : '';
+        return $own ?: (trim($this->getConfigLanguageValue('organizer')) ?: ($this->getSenderName() ?: (string)$this->wire('config')->httpHost));
     }
 
     /**
@@ -4568,32 +5286,126 @@ JS;
         $h = fn(string $text) => '<h3>' . $e($text) . '</h3>';
         $p = fn(string $text) => '<p>' . $e($text) . '</p>';
         return $h($this->_('Organizer'))
-            . $p($this->_('The prize draw "{title}" is organized by {organizer}.'))
+            . '<p>' . $e($this->_('The organizer of the prize draw "{title}" is:')) . '<br>{organizer}</p>' // name and address in own lines
             . $h($this->_('Participation'))
-            . $p($this->_('Participation is free of charge and does not depend on the purchase of goods or services. You can take part from {start} to {end}. Every person may take part only once. The participation is only valid after the email address has been confirmed with the link in the confirmation email.'))
-            . '<p>{agerule} {questionrule}</p>'
-            . $p($this->_('The details given when taking part (for example name, email address and date of birth) must be true. The organizer may ask winners to prove them, for example the age with an official photo ID. If details are false, the participation is invalid and a prize can also be withdrawn afterwards.'))
-            . $h($this->_('Prizes'))
+            . $p($this->_('Participation is free of charge and does not depend on the purchase of goods or services. The prize draw runs from {start} up to and including {end}{timezone}. Every person may take part only once. The participation is only valid after the email address has been confirmed with the link in the confirmation email.'))
+            . '<p>{eligibilityrule} {questionrule}</p>'
+            . $p($this->_('The details given when taking part (for example name, email address and the confirmation of the minimum age) must be true. The organizer may ask winners to prove them, for example the age with an official photo ID. If details are false, the participation is invalid and a prize can also be withdrawn afterwards.'))
+            . $h($this->_('Prizes to be won'))
             . $p($this->_('The following prizes are given away:'))
             . '{prizes}'
-            . $p($this->_('The prizes cannot be paid out in cash or exchanged.'))
+            . $p($this->_('A cash payment, an exchange or a transfer of the prize to other persons is excluded.'))
             . '<p>{costrule}</p>'
+            . '<p>{partnerrule}</p>'
             . $h($this->_('Draw and notification'))
-            . $p($this->_('After the end of participation the winners are drawn at random among all confirmed participants and informed by email.'))
-            . '<p>{drawrule}</p>'
+            . '<p>{drawrule} ' . $e($this->_('The draw is carried out automatically with a random generator; every eligible person has the same chance of winning.')) . '</p>'
             . '<p>{claimrule}</p>'
+            . $p($this->_('If a notification of a prize cannot be delivered because of a wrong or unreachable email address or because the email system reports it as undeliverable, the organizer may make a further attempt at delivery at its own discretion; there is no obligation to do so. If the notification of the prize remains undeliverable, the organizer may exclude the participant concerned from the prize draw and determine a substitute winner at random. Participants are themselves responsible for giving a valid and reachable email address.'))
             . '<p>{deliveryrule}</p>'
-            . $p($this->_('Winners can decline their prize with the link in the winner email; it then goes to another participant who is drawn at random.'))
-            . $p($this->_('The first name and the initial of the last name of a winner (e.g. "Max M.") are only published on the page of the prize draw if the participant agreed to it with the optional checkbox of the form; otherwise the winner is listed as "Winner (anonymous)". The consent is voluntary, has no influence on the chance of winning and can be withdrawn at any time with the link in the emails of the prize draw.'))
+            . $p($this->_('Winners can decline their prize with the link in the notification of the prize. In this case a substitute winner is determined at random among the other eligible persons.'))
+            . $p($this->_('If the participant has voluntarily agreed to the publication, only their first name and the first letter of their last name (for example "Max M.") are published on the page of the prize draw if they win. As a rule, the publication remains visible as long as the page of the prize draw is operated online. However, a winner announcement that has already been published is removed at the request of the winner or after the consent has been withdrawn. The consent can be withdrawn at any time with the link in the emails of the prize draw or by email to the organizer. Without consent, the winner is announced anonymously as "Winner (anonymous)".'))
             . $h($this->_('Withdrawal'))
-            . $p($this->_('Participants can withdraw their participation at any time with the link in the emails of the prize draw. Their data is then deleted at once.'))
+            . $p($this->_('Participants can end their participation in the prize draw at any time, either by clicking the link to end the participation in an email about the prize draw or by notifying the organizer of their withdrawal by email.'))
             . $h($this->_('Exclusion'))
-            . $p($this->_('The organizer may exclude participants who violate these terms or use unfair means, for example take part with several email addresses. In this case a prize can also be withdrawn afterwards.'))
+            . $p($this->_('Employees of the organizer and of the companies involved in carrying out the prize draw, as well as their relatives living in the same household, are excluded from participation.'))
+            . $p($this->_('The organizer may exclude participants who'))
+            . '<ul><li>' . $e($this->_('take part more than once, for example with several email addresses or under a false name,')) . '</li>'
+            . '<li>' . $e($this->_('give false details,')) . '</li>'
+            . '<li>' . $e($this->_('use automated methods or other technical aids to take part, or')) . '</li>'
+            . '<li>' . $e($this->_('manipulate the prize draw in any other way or try to do so.')) . '</li></ul>'
+            . $p($this->_('Excluded participants do not take part in the draw. If a reason for exclusion only becomes known after the draw, the prize can be withdrawn afterwards and, if it has already been handed over, reclaimed within the limits of the law. In this case a substitute winner is determined at random among the other eligible persons.'))
             . $h($this->_('Data protection'))
-            . $p($this->_('The personal data is only used to carry out the prize draw and is not passed on to third parties, except to deliver a prize.'))
-            . '<p>{deletionrule}</p>'
+            . '<p>{privacyrule}</p>'
+            . $h($this->_('Liability and final provisions'))
+            . $p($this->_('The organizer reserves the right to cancel, interrupt or adapt the prize draw for an important objective reason, in particular in case of technical problems, attempts at manipulation or other circumstances that endanger its proper and fair execution.'))
+            . $p($this->_('Changes, interruptions or a cancellation only take place insofar as there is an objective reason for them and they are appropriate and necessary, taking into account the interests of the participants. Where possible, the organizer will choose a solution that is as considerate as possible for the participants.'))
+            . $p($this->_('The participants are informed in good time and in a suitable manner about essential changes, interruptions or a cancellation of the prize draw.'))
+            . $p($this->_('The organizer is not liable for technical faults, failures or other circumstances beyond its control that impair or prevent participation in the prize draw.'))
+            . '<p>{shippingliabilityrule}</p>'
+            . $p($this->_('The liability for damage caused by intent or gross negligence and for injury to life, body or health remains unaffected. Mandatory statutory liability provisions also remain unaffected.'))
+            . '<p>{lawrule}</p>'
             . $h($this->_('Contact'))
             . $p($this->_('Questions about the prize draw: {contactemail}'));
+    }
+
+    /**
+     * The placeholders of the terms of participation with an explanation (module configuration)
+     * @return array name => explanation
+     */
+    public function getTermsPlaceholderInfo(): array
+    {
+        return [
+            'title' => $this->_('The title of the prize draw'),
+            'organizer' => $this->_('Organizer: name, address and contact details (field "Organizer" of the prize draw, otherwise the module configuration)'),
+            'start' => $this->_('Start of participation (date and time)'),
+            'end' => $this->_('End of participation (date and time)'),
+            'timezone' => $this->_('Time zone of the field "Time zone in the terms" in brackets with a space before it, e.g. " (Austrian local time)"; empty without one'),
+            'drawdate' => $this->_('Date of the draw: with an automatic draw the end of participation, otherwise the latest date of the draw; empty if there is none'),
+            'minage' => $this->_('Minimum age of the participants'),
+            'claimdays' => $this->_('Number of days in which the winners have to confirm their prize'),
+            'winners' => $this->_('Number of winners (places with a prize)'),
+            'contactemail' => $this->_('Email address for returns and questions of the module configuration'),
+            'prizes' => $this->_('List of the prizes with their places; prizes without shipping are marked if the prize draw has both kinds, prizes of a partner company with "(shipping by ...)"'),
+            'residencecountry' => $this->_('Country of residence of the participants (module configuration)'),
+            'shippingcountry' => $this->_('Country of the free shipping (module configuration; empty: the country of residence)'),
+            'lawcountry' => $this->_('Country whose law applies (module configuration)'),
+            'eligibilityrule' => $this->_('Sentence about who may take part: natural persons, with the country of residence and the minimum age if set'),
+            'residencerule' => $this->_('Sentence that only persons resident in this country may take part; left out without a country'),
+            'agerule' => $this->_('Sentence about the minimum age; left out without a minimum age'),
+            'questionrule' => $this->_('Sentence that only correct answers to the prize question take part in the draw; left out without a prize question'),
+            'drawrule' => $this->_('Sentence about when and how the winners are drawn'),
+            'claimrule' => $this->_('Sentence about the confirmation of the prize by the winners and what happens if they do not confirm in time; left out without a deadline'),
+            'deliveryrule' => $this->_('Sentence about how the prizes are handed over (by post or by email/phone)'),
+            'costrule' => $this->_('Sentence about the costs for the winners (shipping and other costs)'),
+            'deletionrule' => $this->_('Sentence about when the personal data is deleted'),
+            'partnerrule' => $this->_('Sentence that prizes marked "shipping by ..." are sent by the partner company, which receives the name and the postal address of the winner; left out without a partner company'),
+            'shippingliabilityrule' => $this->_('Sentences about the shipping by a transport company and the liability during the transport; left out if the organizer does not send any prize by post itself'),
+            'lawrule' => $this->_('Sentence that recourse to the courts is excluded and which law applies; without a country only the first part'),
+            'privacyrule' => $this->_('Sentence that refers to the data protection notice; linked to the page with the privacy policy, if one is chosen'),
+        ];
+    }
+
+    /**
+     * Sentence of the terms that refers to the data protection notice, linked to the page with the privacy policy
+     * (module configuration), if one is chosen and viewable
+     * @return string HTML
+     */
+    public function privacyRule(): string
+    {
+        $e = fn(string $text) => $this->wire('sanitizer')->entities($text);
+        $notice = $e($this->_('data protection notice for the prize draw'));
+        $pageId = (int)$this->get('privacyPage');
+        $page = $pageId > 0 ? $this->wire('pages')->get($pageId) : null;
+        if ($page && $page->id && $page->viewable()) {
+            $notice = '<a href="' . $e($page->url) . '">' . $notice . '</a>';
+        }
+        return sprintf($e($this->_('How the personal data of the participants is processed, how long it is stored and which rights the participants have is described in the %s.')), $notice);
+    }
+
+    /**
+     * Sentence of the terms about when, among whom and how the winners are drawn and informed; the prize question is
+     * only mentioned if the draw has one
+     * @param Page $draw
+     * @param int $end end of participation (0 = none)
+     * @param int $fallbackDays days until the fallback draw (0 = none)
+     * @return string plain text
+     */
+    protected function drawRule(Page $draw, int $end, int $fallbackDays): string
+    {
+        $question = trim((string)$draw->getUnformatted('fpd_question')) !== '';
+        if ($end && $this->isAutomatic($draw)) {
+            return sprintf($question
+                ? $this->_('At the end of participation on %s the winners are drawn automatically and at random among all eligible persons who have confirmed their email address and answered the prize question correctly, and informed by email.')
+                : $this->_('At the end of participation on %s the winners are drawn automatically and at random among all eligible persons who have confirmed their email address, and informed by email.'), $this->formatTermsEnd($end));
+        }
+        if ($end && $fallbackDays > 0) {
+            return sprintf($question
+                ? $this->_('After the end of participation, at the latest on %s, the winners are drawn at random among all eligible persons who have confirmed their email address and answered the prize question correctly, and informed by email.')
+                : $this->_('After the end of participation, at the latest on %s, the winners are drawn at random among all eligible persons who have confirmed their email address, and informed by email.'), $this->formatDate($end + $fallbackDays * 86400));
+        }
+        return $question
+            ? $this->_('Shortly after the end of participation the winners are drawn at random among all eligible persons who have confirmed their email address and answered the prize question correctly, and informed by email.')
+            : $this->_('Shortly after the end of participation the winners are drawn at random among all eligible persons who have confirmed their email address, and informed by email.');
     }
 
     /**
@@ -4616,28 +5428,47 @@ JS;
             $text = trim(Rules::htmlToText((string)$prize['description']));
             // only one prize: only its description, without "1st prize"
             $prizes .= '<li>' . ($single ? $e($text) : $e($this->getPrizeLabel($prize['from'], $prize['to'])) . ($text !== '' ? ': ' . $e($text) : ''))
-                . ($shipping === 'some' && !$prize['shipping'] ? ' ' . $e($this->_('(without shipping)')) : '') . '</li>';
+                . ($shipping === 'some' && !$prize['shipping'] ? ' ' . $e($this->_('(without shipping)')) : '')
+                . ($prize['shipping'] && $prize['partner'] !== '' ? ' ' . $e(sprintf($this->_('(shipping by %s)'), self::partnerName($prize['partner']))) : '') . '</li>';
         }
         $end = (int)$draw->getUnformatted('fpd_end');
         $fallbackDays = $this->getFallbackDrawAfterDays();
+        $residence = trim($this->getConfigLanguageValue('residenceCountry'));
+        $law = trim($this->getConfigLanguageValue('lawCountry'));
+        $shippingCountry = trim($this->getConfigLanguageValue('shippingCountry')) ?: $residence;
         return [
             'title' => $e((string)$draw->getUnformatted('title')),
-            'organizer' => nl2br($e($this->getOrganizer()), false),
-            'start' => $e(date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_start'))),
-            'end' => $e(date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))),
+            'organizer' => nl2br($e($this->getOrganizer($draw)), false),
+            'start' => $e($this->formatTermsDateTime((int)$draw->getUnformatted('fpd_start'))),
+            'end' => $e($this->formatTermsEnd((int)$draw->getUnformatted('fpd_end'))),
+            'timezone' => ($zone = trim($this->getConfigLanguageValue('termsTimezone'))) !== '' ? ' (' . $e($zone) . ')' : '',
             'minage' => (string)$minAge,
+            'residencecountry' => $e($residence),
+            'shippingcountry' => $e($shippingCountry),
+            'lawcountry' => $e($law),
+            'eligibilityrule' => $e(match (true) {
+                $residence !== '' && $minAge > 0 => sprintf($this->_('Natural persons resident in %1$s who have reached the age of %2$d at the time of participation and confirm this when taking part are eligible to participate.'), $residence, $minAge),
+                $residence !== '' => sprintf($this->_('Natural persons resident in %s are eligible to participate.'), $residence),
+                $minAge > 0 => sprintf($this->_('Natural persons who have reached the age of %d at the time of participation and confirm this when taking part are eligible to participate.'), $minAge),
+                default => $this->_('Natural persons are eligible to participate.'),
+            }),
+            'residencerule' => $residence !== '' ? $e(sprintf($this->_('Persons resident in %s may take part.'), $residence)) : '',
+            'privacyrule' => $this->privacyRule(),
+            'partnerrule' => $this->getPrizePartners($draw) ? $e($this->_('Prizes marked "shipping by ..." are sent directly to the winner by the partner company named there. For this purpose the organizer passes on the name and the postal address of the winner to this company.')) : '',
+            'shippingliabilityrule' => !$this->hasOwnShipping($draw) ? '' : $e($this->_('The prize is sent by a transport company commissioned by the organizer. The statutory provisions apply to damage or loss that occurs during the transport. Any claims against the transport company remain unaffected.')),
+            'lawrule' => $e($law !== '' ? sprintf($this->_('Recourse to the courts is excluded. The law of %s applies.'), $law) : $this->_('Recourse to the courts is excluded.')),
             'claimdays' => (string)$claimDays,
             'winners' => (string)$this->getNumberOfWinners($draw),
             'contactemail' => $e($this->getContactEmail()),
             'prizes' => $prizes !== '' ? '<ul>' . $prizes . '</ul>' : '',
-            'agerule' => $minAge > 0 ? $e(sprintf($this->_('Participants must be at least %d years old.'), $minAge)) : '',
+            'agerule' => $minAge > 0 ? $e(sprintf($this->_('Participants must be at least %d years old and confirm this when taking part.'), $minAge)) : '',
             'questionrule' => trim((string)$draw->getUnformatted('fpd_question')) !== ''
                 ? $e($this->_('Only participants who answer the prize question correctly take part in the draw.')) : '',
             'claimrule' => $claimDays > 0 ? $e(sprintf(match ($this->shippingOfPrizes($draw)) {
-                'all' => $this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'),
-                'none' => $this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter a phone number for questions. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'),
-                default => $this->_('The winners have to confirm their prize within %d days with the link in the winner email and enter a phone number for questions, for prizes that are sent by post also their postal address. If a winner does not confirm the prize in time, it goes to another participant who is drawn at random.'),
-            }, $claimDays)) : '',
+                'all' => $this->_('The winners have to confirm their prize within %d days of the delivery of the notification of the prize with the link it contains. They have to enter their postal address; a phone number for any questions can be given voluntarily.'),
+                'none' => $this->_('The winners have to confirm their prize within %d days of the delivery of the notification of the prize with the link it contains. They can voluntarily give a phone number for any questions.'),
+                default => $this->_('The winners have to confirm their prize within %d days of the delivery of the notification of the prize with the link it contains. For prizes that are sent by post they have to enter their postal address; a phone number for any questions can be given voluntarily.'),
+            }, $claimDays) . ' ' . $this->_('If the prize is not confirmed within this period, the claim to the prize expires. In this case a substitute winner is determined at random among the other eligible persons.')) : '',
             'deletionrule' => $deleteDays > 0
                 ? ($this->tracksShipping()
                     ? $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation. The data of the winners is kept until their prize has been sent.'), $deleteDays))
@@ -4645,19 +5476,16 @@ JS;
                 : $e($this->_('The personal data is deleted after the prize draw has been completed.')),
             'drawdate' => $e(match (true) {
                 !$end => '',
-                $this->isAutomatic($draw) => date('d.m.Y H:i', $end),
-                $fallbackDays > 0 => date('d.m.Y', $end + $fallbackDays * 86400),
+                $this->isAutomatic($draw) => $this->formatTermsEnd($end),
+                $fallbackDays > 0 => $this->formatDate($end + $fallbackDays * 86400),
                 default => '',
             }),
-            'drawrule' => $e(match (true) {
-                !$end => '',
-                $this->isAutomatic($draw) => sprintf($this->_('The winners are drawn automatically at the end of participation on %s.'), date('d.m.Y H:i', $end)),
-                $fallbackDays > 0 => sprintf($this->_('The winners are drawn after the end of participation, at the latest on %s.'), date('d.m.Y', $end + $fallbackDays * 86400)),
-                default => $this->_('The winners are drawn shortly after the end of participation.'),
-            }),
-            'costrule' => $e($shipping === 'none'
-                ? $this->_('Costs connected with a prize (for example travel costs) are borne by the winners, unless the description of the prize says otherwise.')
-                : $this->_('The shipping of the prizes is free of charge for the winners. Other costs connected with a prize (for example travel costs) are borne by the winners, unless the description of the prize says otherwise.')),
+            // one sentence: when, among whom and how the winners are drawn and informed
+            'drawrule' => $e($this->drawRule($draw, $end, $fallbackDays)),
+            'costrule' => $e(trim(($shipping === 'none' ? '' : ($shippingCountry !== ''
+                    ? sprintf($this->_('The shipping of the prize to an address in %s is free of charge for the winner.'), $shippingCountry)
+                    : $this->_('The shipping of the prize is free of charge for the winner.')) . ' ')
+                . $this->_('Further costs that may arise in connection with the use of the prize (for example travel costs) are borne by the winner, unless the description of the prize provides otherwise.'))),
             'deliveryrule' => $e(match ($shipping) {
                 'all' => $this->_('The prizes are sent by post to the postal address that the winners give to the organizer.'),
                 'none' => $this->_('The prizes are not sent by post: the organizer contacts the winners by email or phone about the handover (for example access data of a course or a voucher code).'),
@@ -4708,26 +5536,44 @@ JS;
         $p = fn(string $text) => '<p>' . $e($text) . '</p>';
         $li = fn(string $text) => '<li>' . $e($text) . '</li>';
         return $h($this->_('Data protection notice'), 2)
-            . $p($this->_('Responsible for the processing of data in connection with the prize draws:'))
-            . '<p>{organizer}<br>{contactemail}</p>'
+            . $h($this->_('Contact for data protection requests'))
+            . $p($this->_('If you have questions about the processing of your personal data, about exercising your rights as a data subject or about withdrawing a consent you have given, you can contact the controller at any time:'))
+            . '<p>{organizer}</p>'
             . $h($this->_('1. Processing of your personal data in the prize draw'))
             . $p($this->_('We process your personal data to carry out and complete the prize draw properly, in particular to confirm your participation, to draw and inform the winners and to hand over the prizes. To carry out the prize draw, we collect and store:'))
             . '<ul>'
             . $li($this->_('First name, last name and email address'))
-            . '<li>{genderitem}</li><li>{birthdateitem}</li><li>{answeritem}</li>'
+            . '<li>{genderitem}</li><li>{ageitem}</li><li>{answeritem}</li>'
             . $li($this->_('Language of the page, time of the registration and of the confirmation of the email address'))
             . '</ul>'
+            . $p($this->_('Providing the data marked as required is necessary for participation in the prize draw. Without it, participation is not possible.'))
+            . $p($this->_('The consent to the publication of the first name and the initial of the last name in case of a win, on the other hand, is voluntary. It is not a requirement for participation in the prize draw and has no influence on the chance of winning. If you do not agree, you have no disadvantages whatsoever. In this case the winner is listed anonymously on the page of the prize draw as "Winner (anonymous)".'))
             . $p($this->_('The participation is only valid after you have confirmed your email address with the link in the confirmation email (double opt-in).'))
             . '<p>{reminderrule}</p>'
             . '<p>{winnerrule}</p>'
-            . $p($this->_('Apart from that, your data is not passed on to third parties. The emails are sent through our email provider.'))
-            . $p($this->_('The legal basis for this processing of your personal data is Art. 6 (1) (b) GDPR (steps prior to entering into a contract and performance of a contract). We use the data only for the prize draw and inform you only about it, for example about a technical problem or a changed date; we do not use it for advertising or newsletters.'))
-            . $p($this->_('If you agreed to it with the optional checkbox of the form, your first name and the initial of your last name (e.g. "Max M.") are published with your prize on the page of the prize draw if you win; the legal basis is your consent, Art. 6 (1) (a) GDPR. The consent is voluntary and has no influence on the participation or the chance of winning. You can withdraw it at any time with the link in the emails of the prize draw or by a message to us; without consent you are listed as "Winner (anonymous)". Full names and email addresses are never published.'))
-            . $h($this->_('2. Storage period'))
+            . $p($this->_('The processing of your personal data to carry out and complete the prize draw is based on Art. 6 (1) (b) GDPR (performance of a contract or steps prior to entering into a contract). We use the data only for the prize draw and inform you only about it, for example about a technical problem or a changed date; we do not use it for advertising or newsletters.'))
+            . $p($this->_('When the page of the prize draw is called up, the web server processes technically necessary access data, in particular the IP address and the date and time of the access. The processing is based on Art. 6 (1) (f) GDPR. Our legitimate interest is to ensure the secure and trouble-free operation of the page of the prize draw and to be able to detect and prevent technical attacks and misuse.'))
+            . '<p>' . $e($this->_('If the participant has voluntarily agreed to the publication, only their first name and the first letter of their last name (for example "Max M.") are published on the page of the prize draw if they win. As a rule, the publication remains visible as long as the page of the prize draw is operated online. However, a winner announcement that has already been published is removed at the request of the winner or after the consent has been withdrawn. The consent can be withdrawn at any time with the link in the emails of the prize draw or by email to the organizer. Without consent, the winner is announced anonymously as "Winner (anonymous)".')) . ' ' . $e($this->_('The legal basis is the consent, Art. 6 (1) (a) GDPR.')) . '</p>'
+            . $h($this->_('2. Recipients and technical service providers'))
+            . $p($this->_('To carry out and complete the prize draw we use technical service providers. These include in particular:'))
+            . '<ul>'
+            . $li($this->_('Hosting providers: for operating and providing the page of the prize draw.'))
+            . $li($this->_('Storage and database service providers: for storing and managing the data of the participants.'))
+            . $li($this->_('Email service providers: for sending confirmations of participation, notifications of winners and other messages about the prize draw.'))
+            . '</ul>'
+            . $p($this->_('These service providers only get access to personal data insofar as this is necessary to provide their respective services. Insofar as they act as processors, they process the data exclusively on our behalf and according to our instructions in accordance with Art. 28 GDPR.'))
+            . '<p>{transportrule}</p>'
+            . $p($this->_('Personal data is only passed on to other recipients if there is a legal obligation to do so or another legal basis under data protection law.'))
+            . '<p>{eurule}</p>'
+            . $h($this->_('3. Storage period'))
             . '<p>{deletionrule}</p>'
-            . $p($this->_('The data of registrations that were never confirmed is deleted when the winners are drawn.'))
-            . $p($this->_('You can withdraw your participation at any time with the link in the emails of the prize draw; your data is then deleted at once.'))
-            . $h($this->_('3. Your rights'))
+            . $p($this->_('The data of the winners is stored for the duration of the confirmation of the prize and the complete handling of the handover of the prize. After the prize has been delivered successfully, the personal data that is no longer needed for the handling of the prize is deleted without delay. This does not apply to data that is still required because of statutory retention obligations or for the establishment, exercise or defence of legal claims. This data is only stored to the extent necessary and for the relevant period.'))
+            . $p($this->_('If winners have agreed to the publication of their first name and the first letter of their last name, this winner announcement remains visible on the page of the prize draw as a rule as long as the page is operated online. The publication takes place exclusively on the basis of the consent given and independently of the storage of the other personal data. The consent can be withdrawn at any time. After a withdrawal, the winner announcement is removed.'))
+            . $p($this->_('Data of registrations whose email address was not confirmed is deleted at the latest when the winners are drawn.'))
+            . $p($this->_('You can end your participation at any time by clicking the link to end the participation in an email about the prize draw or by notifying us of your withdrawal by email. Your participation is thereby ended. The personal data is deleted unless statutory retention obligations or other lawful reasons require further storage.'))
+            . '<p>{logrule}</p>'
+            . $p($this->_('Records of consents given or withdrawn are only kept as long as this is necessary to document the consent, to protect legitimate interests or to fulfil statutory obligations to provide evidence.'))
+            . $h($this->_('4. Your rights'))
             . $p($this->_('If the legal requirements are met, the data protection law gives you the following rights:'))
             . '<ul>'
             . $li($this->_('Right of access, Art. 15 GDPR'))
@@ -4736,6 +5582,7 @@ JS;
             . $li($this->_('Right to restriction of processing, Art. 18 GDPR'))
             . $li($this->_('Right to notification, Art. 19 GDPR'))
             . $li($this->_('Right to data portability, Art. 20 GDPR'))
+            . $li($this->_('Right to object to the processing of personal data according to Art. 21 GDPR, insofar as the processing is based on Art. 6 (1) (f) GDPR (legitimate interests)'))
             . $li($this->_('Right to withdraw a consent given, Art. 7 (3) GDPR'))
             . $li($this->_('Right to lodge a complaint with the competent supervisory authority, Art. 77 GDPR'))
             . '</ul>';
@@ -4745,7 +5592,8 @@ JS;
      * What the prize draws ask: of one draw, or of all draws (a sentence is only left out if no draw needs it;
      * without any draw everything is mentioned)
      * @param Page|null $draw
-     * @return array ['birthdate' => bool, 'question' => bool, 'claims' => bool, 'shipping' => bool]
+     * @return array ['age' => bool, 'question' => bool, 'claims' => bool, 'shipping' => bool, 'ownshipping' => bool,
+     *     'partners' => string[] (partner companies that send prizes directly to the winners)]
      */
     public function getPrivacyFacts(?Page $draw = null): array
     {
@@ -4760,15 +5608,17 @@ JS;
             }
         }
         if (!$draws) {
-            return ['birthdate' => true, 'question' => true, 'claims' => true, 'shipping' => true];
+            return ['age' => true, 'question' => true, 'claims' => true, 'shipping' => true, 'ownshipping' => true, 'partners' => []];
         }
-        $facts = ['birthdate' => false, 'question' => false, 'claims' => false, 'shipping' => false];
+        $facts = ['age' => false, 'question' => false, 'claims' => false, 'shipping' => false, 'ownshipping' => false, 'partners' => []];
         foreach ($draws as $page) {
-            $facts['birthdate'] = $facts['birthdate'] || (int)$page->getUnformatted('fpd_min_age') > 0;
+            $facts['age'] = $facts['age'] || (int)$page->getUnformatted('fpd_min_age') > 0;
             $facts['question'] = $facts['question'] || trim((string)$page->getUnformatted('fpd_question')) !== '';
             if ($this->getClaimDays($page) > 0) {
                 $facts['claims'] = true;
                 $facts['shipping'] = $facts['shipping'] || $this->shippingOfPrizes($page) !== 'none';
+                $facts['ownshipping'] = $facts['ownshipping'] || $this->hasOwnShipping($page);
+                $facts['partners'] = array_values(array_unique(array_merge($facts['partners'], $this->getPrizePartners($page))));
             }
         }
         return $facts;
@@ -4786,22 +5636,34 @@ JS;
         $facts = $this->getPrivacyFacts($draw);
         $deleteDays = $this->getDeleteAfterDays();
         return [
-            'organizer' => nl2br($e($this->getOrganizer()), false),
+            'organizer' => nl2br($e($this->getOrganizer($draw)), false),
             'contactemail' => $e($this->getContactEmail()),
             'deletiondays' => (string)$deleteDays,
+            'authority' => nl2br($e($this->getAuthority()), false),
+            'authoritysection' => $this->renderAuthoritySection(),
+            'logrule' => $e((($logDays = max(0, (int)$this->get('serverLogDays'))) > 0
+                ? sprintf($this->_('Technical access data and server logs, in particular IP addresses and the date and time of the accesses, are deleted as a rule at the latest %d days after they were collected.'), $logDays)
+                : $this->_('Technical access data and server logs, in particular IP addresses and the date and time of the accesses, are only stored as long as this is necessary for the technical and security purposes mentioned.'))
+                . ' ' . $this->_('Longer storage only takes place if this is necessary in an individual case to investigate or document a specific security incident or misuse, or if there are statutory retention obligations.')),
+            'eurule' => $e($this->_('Processing of personal data outside the European Union cannot be ruled out for all technical services used. If such processing takes place, it is carried out in compliance with the requirements of Art. 44 et seq. GDPR.')),
             'genderitem' => $this->asksGender() ? $e($this->_('Salutation, to address you in the emails')) : '',
-            'birthdateitem' => $facts['birthdate'] ? $e($this->_('Date of birth, if the prize draw has a minimum age')) : '',
+            'ageitem' => $ageItem = $facts['age'] ? $e($this->_('Confirmation that you have reached the minimum age, if the prize draw has one (the date of birth is not asked)')) : '',
+            'birthdateitem' => $ageItem, // old name of {ageitem} in own texts
             'answeritem' => $facts['question'] ? $e($this->_('Your answer to the prize question, if the prize draw has one')) : '',
             'winnerrule' => !$facts['claims'] ? '' : $e($facts['shipping']
-                ? $this->_('To hand over the prize, we additionally ask the winners for a phone number for questions and, for prizes that are sent by post, for their postal address. To send a prize, we pass on the name and the postal address to a shipping company commissioned by us.')
-                : $this->_('To hand over the prize, we additionally ask the winners for a phone number for questions.')),
+                ? $this->_('If the prize is sent by post, the postal address is processed exclusively to deliver the prize. Giving a phone number is voluntary for the winner. If a phone number is given, it is processed on the basis of consent according to Art. 6 (1) (a) GDPR. It is used exclusively for questions about the handover of the prize, to clarify any shipping problems and to coordinate the delivery. The consent can be withdrawn at any time with effect for the future. Not giving the phone number or withdrawing the consent has no influence on the claim to the prize.')
+                : $this->_('Giving a phone number is voluntary for the winner. If a phone number is given, it is processed on the basis of consent according to Art. 6 (1) (a) GDPR. It is used exclusively for questions about the handover of the prize and to coordinate the handover. The consent can be withdrawn at any time with effect for the future. Not giving the phone number or withdrawing the consent has no influence on the claim to the prize.')),
+            'transportrule' => !$facts['claims'] ? '' : trim(
+                ($facts['ownshipping'] ? $e($this->_('In addition, in case of a win we pass on the name and the postal address of the winner to the commissioned transport company, insofar as this is necessary to deliver the prize.')) : '')
+                . (!$facts['partners'] ? '' : ' ' . $e(sprintf(count($facts['partners']) === 1
+                    ? $this->_('For prizes that are sent directly by a partner company, we pass on the name and the postal address of the winner to this company: %s.')
+                    : $this->_('For prizes that are sent directly by a partner company, we pass on the name and the postal address of the winner to the respective company: %s.'),
+                    implode('; ', $facts['partners']))))),
             'reminderrule' => $this->getReminderAfterHours() > 0
                 ? $e($this->_('If you do not confirm your email address, you get one reminder; after that you get no more emails about this registration.')) : '',
             'deletionrule' => $deleteDays > 0
-                ? ($this->tracksShipping()
-                    ? $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation. The data of the winners is kept until their prize has been sent.'), $deleteDays))
-                    : $e(sprintf($this->_('The personal data is deleted automatically %d days after the end of participation.'), $deleteDays)))
-                : $e($this->_('The personal data is deleted after the prize draw has been completed.')),
+                ? $e(sprintf($this->_('As a rule, the personal data of the participants who were not determined as winners is deleted at the latest %d days after the end of participation.'), $deleteDays))
+                : $e($this->_('The personal data of the participants who were not determined as winners is deleted after the prize draw has been completed.')),
         ];
     }
 
@@ -4814,9 +5676,38 @@ JS;
     public function ___renderDataPrivacy(int|Page|null $draw = null): string
     {
         $page = $draw !== null ? $this->getDraw($draw) : null;
-        $html = Rules::replacePlaceholders($this->getPrivacyTemplate(), $this->getPrivacyPlaceholders($page && $page->id ? $page : null));
+        $template = $this->getPrivacyTemplate();
+        if (!str_contains($template, '{authority')) {
+            $template .= '{authoritysection}'; // the data protection authority at the end, also below an own text
+        }
+        $html = Rules::replacePlaceholders($template, $this->getPrivacyPlaceholders($page && $page->id ? $page : null));
         $html = preg_replace(['#<li>\s*</li>#', '#<p>\s*</p>#', '#<ul>\s*</ul>#'], '', $html); // sentences that do not apply
         return '<div class="fpd-privacy">' . $html . '</div>';
+    }
+
+    /**
+     * The competent data protection authority of the module configuration (language of the user, empty language: the
+     * default language)
+     * @return string plain text, '' if none
+     */
+    public function getAuthority(): string
+    {
+        return trim($this->getConfigLanguageValue('authority'));
+    }
+
+    /**
+     * Section with the competent data protection authority at the end of the data protection notice
+     * @return string HTML, '' without an authority (no heading, no empty lines)
+     */
+    public function renderAuthoritySection(): string
+    {
+        $authority = $this->getAuthority();
+        if ($authority === '') {
+            return '';
+        }
+        $sanitizer = $this->wire('sanitizer');
+        return '<h3>' . $sanitizer->entities($this->_('Competent data protection authority:')) . '</h3>'
+            . '<p>' . nl2br($sanitizer->entities($authority), false) . '</p>';
     }
 
     /**
@@ -4896,13 +5787,9 @@ JS;
         $withdraw = ', {withdrawlink}';
         $common = '{gender}, {firstname}, {lastname}, {title}, {contactemail}';
         $claimed = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". Please check your details once more:\n\n{address}\n\nPhone: {phone}") . "\n\n"
-            . ($this->getReturnEmail() !== ''
-                ? $this->_('If something is wrong, please contact us by email: {contactemail}')
-                : $this->_('If something is wrong, please contact us by email.'));
+            . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}');
         $claimedNoShipping = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}") . "\n\n"
-            . ($this->getReturnEmail() !== ''
-                ? $this->_('If something is wrong, please contact us by email: {contactemail}')
-                : $this->_('If something is wrong, please contact us by email.'));
+            . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}');
         $noShipping = $this->_('Text for prizes without shipping (e.g. a course)');
         $loser = $this->_("Hello {firstname},\n\nthank you for taking part in \"{title}\". The winners have been drawn, and unfortunately you were not among them this time.\n\nWe keep our fingers crossed for you next time!");
         return [
@@ -4910,7 +5797,7 @@ JS;
                 'label' => $this->_('Confirmation of the participation (double opt-in)'),
                 'parts' => [
                     'subject' => [$subject, $this->_('Please confirm your participation in "{title}"'), 1],
-                    'body' => [$text, $this->_("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address by clicking the following link. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part, simply ignore this email."), 9],
+                    'body' => [$text, $this->_("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address by clicking the following link. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part or no longer want to take part in the prize draw, simply click the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.\n\n{withdrawlink}\n\nIf you do nothing and ignore this email, you will receive one more reminder that your email address has not been confirmed yet."), 9],
                 ],
                 'placeholders' => $common . ', {confirmlink}' . $withdraw,
             ],
@@ -4926,9 +5813,9 @@ JS;
                 'label' => $this->_('Winner email'),
                 'parts' => [
                     'subject' => [$subject, $this->_('Congratulations! You have won in "{title}"'), 1],
-                    'body' => [$text, $this->_("Hello {firstname},\n\ncongratulations! You have won the {place} prize in \"{title}\":\n\n{image}{prize}\n\nWe will contact you soon about the handover of your prize."), 8],
+                    'body' => [$text, $this->_("Hello {firstname},\n\ncongratulations! You have won the {place} prize in \"{title}\":\n\n{image}{prize}\n\n{handover}"), 8],
                 ],
-                'placeholders' => $common . ', {place}, {prize}, {image}, {claimlink}, {claimdeadline}, {declinelink}' . $withdraw,
+                'placeholders' => $common . ', {place}, {prize}, {image}, {handover}, {claimlink}, {claimdeadline}, {declinelink}' . $withdraw,
             ],
             'runnerup' => [
                 'label' => $this->_('Winner email to a participant who moved up'),
@@ -4970,9 +5857,9 @@ JS;
                 'label' => $this->_('Cancellation of the prize draw'),
                 'parts' => [
                     'subject' => [$subject, $this->_('The prize draw "{title}" has been cancelled'), 1],
-                    'body' => [$text, $this->_("Hello {firstname},\n\nunfortunately we had to cancel the prize draw \"{title}\". The reason:\n\n{reason}\n\nThank you for your understanding."), 8],
+                    'body' => [$text, $this->_("Hello {firstname},\n\nunfortunately we had to cancel the prize draw \"{title}\". The reason:\n\n{reason}\n\nAll the personal data you gave us will of course be deleted within the next {deletiondays} days.\n\nThank you for your understanding."), 8],
                 ],
-                'placeholders' => $common . ', {reason}',
+                'placeholders' => $common . ', {reason}, {deletiondays}',
             ],
         ];
     }
@@ -5044,7 +5931,12 @@ JS;
     public function insertAfterGreeting(string $body, string $paragraph): string
     {
         $parts = preg_split('/\R\R/', $body, 2);
-        return count($parts) === 2 ? $parts[0] . "\n\n" . $paragraph . "\n\n" . $parts[1] : $paragraph . "\n\n" . $body;
+        if (count($parts) !== 2) {
+            return $paragraph . "\n\n" . $body;
+        }
+        // the old text now follows a sentence, so it starts with a capital letter ("Herzlichen Glückwunsch!")
+        $text = mb_strtoupper(mb_substr($parts[1], 0, 1)) . mb_substr($parts[1], 1);
+        return $parts[0] . "\n\n" . $paragraph . "\n\n" . $text;
     }
 
     /**
@@ -5243,10 +6135,12 @@ JS;
             // fewer participants than prizes: there is still time to promote the draw
             $body .= "\n\n" . $this->_('So far there are not enough participants: {eligible} in the draw for {places} prize(s), {missing} still missing. We recommend promoting the prize draw, for example in a newsletter or on social media.');
         }
+        // own paragraph before the link to the management page
+        $body .= "\n\n" . $this->_('This message is only for information about the progress of the registrations for this prize draw.');
         return $this->notifyManager($draw, $this->_('Current numbers'), $body,
             ['total' => (string)($stats['total'] ?? 0), 'confirmed' => (string)($stats['confirmed'] ?? 0), 'eligible' => (string)$eligible,
                 'places' => (string)$places, 'missing' => (string)max(0, $places - $eligible),
-                'end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))]);
+                'end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end'))]);
     }
 
     /**
@@ -5282,7 +6176,9 @@ JS;
     public function notifyWinnersDrawn(Page $draw, array $winners, int $participants): bool
     {
         return $this->notifyManager($draw, $this->_('The winners have been drawn'),
-            $this->_("Hello {name},\n\n{count} winner(s) of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}"),
+            // singular and plural: "1 winner has been drawn" / "3 winners have been drawn"
+            $this->_n("Hello {name},\n\n{count} winner of \"{title}\" has been drawn from {participants} participant(s):\n\n{winners}",
+                "Hello {name},\n\n{count} winners of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}", count($winners)),
             ['count' => (string)count($winners), 'participants' => (string)$participants],
             ['winners' => $this->winnersList($draw, $winners)]);
     }
@@ -5295,7 +6191,9 @@ JS;
      */
     public function notifyWinnersInformed(Page $draw, array $sent, array $failed): bool
     {
-        $body = $this->_("Hello {name},\n\n{sent} winner(s) of \"{title}\" have been informed by email:\n\n{winners}");
+        // singular and plural: "1 winner has been informed" / "3 winners have been informed"
+        $body = $this->_n("Hello {name},\n\n{sent} winner of \"{title}\" has been informed by email:\n\n{winners}",
+            "Hello {name},\n\n{sent} winners of \"{title}\" have been informed by email:\n\n{winners}", count($sent));
         if ($failed) {
             $body .= "\n\n" . $this->_("{failed} email(s) could not be sent. Please check the log \"frontendprizedraw\":\n\n{failedwinners}");
         }
@@ -5311,6 +6209,11 @@ JS;
      */
     public function notifyAutoDrawFailed(Page $draw, array $reasons): bool
     {
+        // no participants: explain in an own paragraph that the draw ends without a draw
+        $none = $this->_('There are no participants who can be drawn (confirmed and with the correct answer).');
+        $reasons = array_map(fn($reason) => $reason === $none
+            ? $reason . "\n\n" . $this->_('If there are no participants in the prize draw, nothing can be given away. The prize draw therefore ends without a draw.')
+            : $reason, $reasons);
         return $this->notifyManager($draw, $this->_('The winners could not be drawn automatically'),
             $this->_("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}\n\nPlease check the prize draw in the admin."),
             ['reasons' => implode("\n", $reasons)]);
@@ -5327,11 +6230,11 @@ JS;
         $body = $this->isAutomatic($draw)
             ? $this->_("Hello {name},\n\nthe participation in \"{title}\" ended on {end}. The winners should have been drawn automatically, but this has not happened yet. Probably the cron job is not running or the draw is blocked.\n\n{eligible} participant(s) are waiting for the draw. Please check the prize draw and draw the winners manually if necessary.\n\nYou get this reminder every day until the winners have been drawn.")
             : $this->_("Hello {name},\n\nthe participation in \"{title}\" ended on {end}, but the winners have not been drawn yet. {eligible} participant(s) are waiting for the draw.\n\nPlease draw the winners.\n\nYou get this reminder every day until the winners have been drawn.");
-        $values = ['end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end')), 'eligible' => (string)$eligible];
+        $values = ['end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end')), 'eligible' => (string)$eligible];
         $fallback = $this->getFallbackDrawTime($draw);
         if ($fallback) {
-            $body .= "\n\n" . $this->_('If nobody draws the winners, they are drawn automatically on {fallback}.');
-            $values['fallback'] = date('d.m.Y H:i', $fallback);
+            $body .= "\n\n" . $this->_('If nobody draws the winners, they are drawn automatically on {fallback} (provided that the automatic draw works technically).');
+            $values['fallback'] = $this->formatDateTime($fallback);
         }
         return $this->notifyManager($draw, $this->_('Reminder: please draw the winners'), $body, $values);
     }
@@ -5345,7 +6248,7 @@ JS;
     {
         return $this->notifyManager($draw, $this->_('No winners can be drawn'),
             $this->_("Hello {name},\n\nthe participation in \"{title}\" ended on {end}. Nobody is in the draw (confirmed and, if there is a prize question, with the correct answer), so no winners can be drawn.\n\nYou will not get any more reminders for this prize draw."),
-            ['end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))]);
+            ['end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end'))]);
     }
 
     /**
@@ -5388,7 +6291,7 @@ JS;
             $body .= "\n\n" . $this->_('On {date} the data is deleted anyway.');
         }
         return $this->notifyManager($draw, $this->_('Please mark the sent prizes'), $body,
-            ['unsent' => (string)$unsent, 'date' => date('d.m.Y', $forced ?: $now)]);
+            ['unsent' => (string)$unsent, 'date' => $this->formatDate($forced ?: $now)]);
     }
 
     // ------------------------------------------------------------------ test emails
@@ -5442,8 +6345,7 @@ JS;
     public function getSampleCancelReason(): string
     {
         $sanitizer = $this->wire('sanitizer');
-        return '<p>' . $sanitizer->entities($this->_('Unfortunately our sponsor has withdrawn at short notice, so the prizes are no longer available.')) . '</p>'
-            . '<p>' . $sanitizer->entities($this->_('We are very sorry, {firstname}, and hope you will take part again next time!')) . '</p>';
+        return '<p>' . $sanitizer->entities($this->_('Unfortunately our sponsor has withdrawn at short notice, so the prizes are no longer available.')) . '</p>';
     }
 
     /**
@@ -5596,7 +6498,6 @@ JS;
                 $winner['firstname'],
                 $winner['lastname'],
                 $winner['email'],
-                $winner['birthdate'] ?? '',
                 $winner['answer'] ?? '',
                 $winner['notified_at'] ?? '',
                 $winner['claimed_at'] ?? '',
@@ -5613,7 +6514,7 @@ JS;
         }
         $header = [
             $this->_('Place'), $this->_('Prize'), $this->_('Salutation'), $this->_('First name'), $this->_('Last name'), $this->_('Email'),
-            $this->_('Date of birth'), $this->_('Answer'), $this->_('Notified at'),
+            $this->_('Answer'), $this->_('Notified at'),
             $this->_('Prize confirmed'), $this->_('Street and house number'), $this->_('Postal code'), $this->_('City'),
             $this->_('Country'), $this->_('Phone number'),
         ];
@@ -5650,13 +6551,19 @@ JS;
         }
         $pages = $this->getShowingPages($draw); // before the deletion: the participants know the pages
         // the anonymous statistics stay: counts only, no names, email addresses or free text answers
-        $this->participants()->saveStatistics((int)$draw->id, $this->computeStatistics($draw), $now);
+        $statistics = $this->computeStatistics($draw);
+        // the public list of winners stays visible: place and short name ("Max M.") only with the consent to the publication
+        $statistics['public_winners'] = array_map(fn($winner) => [
+            'place' => (int)$winner['place'],
+            'name' => (int)($winner['publish_consent'] ?? 1) ? Rules::shortName((string)$winner['firstname'], (string)$winner['lastname']) : '',
+        ], $this->participants()->winners((int)$draw->id));
+        $this->participants()->saveStatistics((int)$draw->id, $statistics, $now);
         $deleted = $this->participants()->deleteByDraw((int)$draw->id);
         $draw->of(false);
         $draw->set('fpd_deleted_at', $now ?? time());
         $this->wire('pages')->save($draw, ['quiet' => true]);
         $this->wire('log')->save(self::LOG, sprintf('Draw %d: personal data of %d participant(s) deleted.', $draw->id, $deleted));
-        $this->clearPageCaches($draw, $pages); // no names on the page any more
+        $this->clearPageCaches($draw, $pages); // the list of winners now comes from the kept short names
         return $deleted;
     }
 
@@ -5706,11 +6613,210 @@ JS;
         $f = $modules->get('InputfieldEmail');
         $f->attr('name', 'returnEmail');
         $f->label = $this->_('Email address for returns and questions');
-        $f->description = $this->_('Optional. Undeliverable emails come back to this address, and replies of the participants go to it. In the email texts it can be shown with the placeholder {contactemail}.');
+        $f->description = $this->_('Undeliverable emails come back to this address, and replies of the participants go to it. In the email texts it can be shown with the placeholder {contactemail}.');
         $f->notes = $this->_("Returns: undeliverable emails come back to this address with the normal PHP mail sending; an SMTP module or the mail server may set the return address itself (replies still go to this address).\nUse an address of the domain of the site, otherwise the emails may land in spam.");
         $f->attr('value', $this->get('returnEmail'));
-        $f->collapsed = Inputfield::collapsedBlank;
+        $f->required = true;
+        $f->requiredAttr = true; // the browser does not send the form without an address
         $inputfields->add($f);
+
+        /** @var InputfieldTextarea $f */
+        $f = $modules->get('InputfieldTextarea');
+        $f->attr('name', 'organizer');
+        $f->label = $this->_('Organizer of the prize draws');
+        $f->description = $this->_('Name, address, email address and phone number of the organizer. Used for every prize draw (placeholder {organizer} in the terms of participation and the data protection notice, where the organizer is also the responsible party); a prize draw can overwrite it in its field "Organizer". Empty: the sender name.');
+        $f->attr('rows', 4);
+        $this->setConfigLanguageValues($f, 'organizer');
+        $inputfields->add($f);
+
+        // ---- formats: date, time, time zone, currency and number format (for organizers in every country)
+        /** @var InputfieldFieldset $fs */
+        $fs = $modules->get('InputfieldFieldset');
+        $fs->attr('name', 'formatsFieldset');
+        $fs->label = $this->_('Date, time and currency');
+        $fs->icon = 'globe';
+        $fs->description = $this->_('Formats in the emails, on the pages of the prize draws, in the page editor, on the admin pages and in the year report. Every language can have its own date and time format: the emails use the language of the participant.');
+        $fs->collapsed = Inputfield::collapsedYes;
+        $sample = mktime(20, 0, 0, 12, 19, 2026);
+
+        // date and time format: one pair for the default language and one for every other language
+        $languages = $this->wire('languages');
+        $others = [];
+        foreach ($languages && count($languages) > 1 ? $languages : [] as $language) {
+            if (!$language->isDefault()) {
+                $others[] = $language;
+            }
+        }
+        $suffix = fn($language) => $others ? ' (' . (string)$language->get('title|name') . ')' : '';
+        foreach (array_merge([null], $others) as $language) {
+            $id = $language ? (int)$language->id : 0;
+            foreach (['dateFormat' => [self::DATE_FORMATS, $this->_('Date format'), 'calendar'], 'timeFormat' => [self::TIME_FORMATS, $this->_('Time format'), 'clock-o']] as $name => [$formats, $label, $icon]) {
+                /** @var InputfieldSelect $f */
+                $f = $modules->get('InputfieldSelect');
+                $f->attr('name', $id ? $name . '__' . $id : $name);
+                $f->label = $label . ($language ? $suffix($language) : ($others ? ' (' . $this->_('default language') . ')' : ''));
+                $f->icon = $icon;
+                if ($id) {
+                    $f->addOption('', $this->_('Like the default language'));
+                }
+                foreach ($formats as $format) {
+                    $f->addOption($format, date($format, $sample));
+                }
+                $value = $id ? (string)$this->get($name . '__' . $id) : $this->getFormat($name, $formats, true);
+                $f->attr('value', in_array($value, $formats, true) ? $value : '');
+                $f->required = !$id;
+                $f->columnWidth = 50;
+                if (!$id && $others) {
+                    $f->notes = $this->_('Also used for the date fields of the page editor.');
+                }
+                $fs->add($f);
+            }
+        }
+
+        /** @var InputfieldCheckbox $f */
+        $f = $modules->get('InputfieldCheckbox');
+        $f->attr('name', 'showTimezone');
+        $f->label = $this->_('Time zone');
+        $f->label2 = sprintf($this->_('Show the time zone after every time (e.g. "%s")'), date($this->getTimeFormat(false, true) . ' T', $sample));
+        $f->icon = 'globe';
+        $f->notes = sprintf($this->_('All times are in the time zone of the site: %s (setting $config->timezone).'), date_default_timezone_get());
+        $f->attr('checked', (int)$this->get('showTimezone') ? 'checked' : '');
+        $fs->add($f);
+
+        /** @var InputfieldText $f */
+        $f = $modules->get('InputfieldText');
+        $f->attr('name', 'currencySymbol');
+        $f->label = $this->_('Currency');
+        $f->description = $this->_('Symbol or code of the currency of the prize values, e.g. €, $, £, CHF.');
+        $f->icon = 'money';
+        $f->attr('value', $this->getMoneyFormat()['symbol']);
+        $f->attr('maxlength', 8);
+        $f->required = true;
+        $f->columnWidth = 34;
+        $fs->add($f);
+
+        /** @var InputfieldSelect $f */
+        $f = $modules->get('InputfieldSelect');
+        $f->attr('name', 'currencyPosition');
+        $f->label = $this->_('Position of the currency');
+        $f->icon = 'arrows-h';
+        $f->addOption('after', $this->_('After the amount (250,00 €)'));
+        $f->addOption('before', $this->_('Before the amount ($250.00)'));
+        $f->attr('value', $this->getMoneyFormat()['position']);
+        $f->required = true;
+        $f->columnWidth = 33;
+        $fs->add($f);
+
+        /** @var InputfieldSelect $f */
+        $f = $modules->get('InputfieldSelect');
+        $f->attr('name', 'numberFormat');
+        $f->label = $this->_('Number format');
+        $f->icon = 'calculator';
+        foreach (Statistics::NUMBER_FORMATS as $key => $format) {
+            $f->addOption($key, $format[2]);
+        }
+        $f->attr('value', $this->getMoneyFormat()['number']);
+        $f->required = true;
+        $f->columnWidth = 33;
+        $fs->add($f);
+        $inputfields->add($fs);
+
+        // ---- month and year reports as PDF by email (scheduled task)
+        /** @var InputfieldFieldset $fs */
+        $fs = $modules->get('InputfieldFieldset');
+        $fs->attr('name', 'reportsFieldset');
+        $fs->label = $this->_('Reports by email');
+        $fs->icon = 'file-pdf-o';
+        $fs->description = $this->_("**What is in the reports?** The PDF reports list all prize draws drawn in the period with the drawn prizes and their values, plus the totals per prize draw and for the whole period. The day of the draw always decides. The reports contain no personal data of the participants or winners.\n\n**What for?** The reports are suitable as documents for the accounting or the tax advisor, for example as proof of the prize values drawn per year. That is why they can also be sent to external addresses.\n\n**When?** On the 1st of every month at 7:00 the report of the previous month is sent, on 1 January at 7:00 the report of the previous year. If nothing was drawn in the period, no email is sent.");
+        $fs->notes = $this->_('Needs the cron job (or LazyCron). If the email could not be sent on the 1st, it is sent at the next run up to the 7th of the month.');
+        $fs->collapsed = ($this->get('reportMonthly') || $this->get('reportYearly')) ? Inputfield::collapsedNo : Inputfield::collapsedYes;
+        foreach ([
+            'reportMonthly' => [$this->_('Month report'), $this->_('Send the report of the previous month every month')],
+            'reportYearly' => [$this->_('Year report'), $this->_('Send the report of the previous year every year')],
+        ] as $name => [$label, $label2]) {
+            /** @var InputfieldCheckbox $f */
+            $f = $modules->get('InputfieldCheckbox');
+            $f->attr('name', $name);
+            $f->label = $label;
+            $f->label2 = $label2;
+            $f->attr('checked', $this->get($name) ? 'checked' : '');
+            $f->columnWidth = 50;
+            $fs->add($f);
+        }
+
+        /** @var InputfieldTextarea $f */
+        $f = $modules->get('InputfieldTextarea');
+        $f->attr('name', 'reportRecipients');
+        $f->label = $this->_('Recipients of the reports');
+        $f->icon = 'envelope';
+        $f->description = $this->_('One email address per line. Any address can be entered, also of people without a user account.');
+        $f->attr('rows', 4);
+        $f->attr('placeholder', "buchhaltung@example.com\nchef@example.com");
+        $f->attr('value', (string)$this->get('reportRecipients'));
+        $fs->add($f);
+
+        /** @var InputfieldCheckbox $f */
+        $f = $modules->get('InputfieldCheckbox');
+        $f->attr('name', 'reportTest');
+        $f->label = $this->_('Test email');
+        $f->label2 = $this->_('Send a test email to the recipients when saving');
+        $f->notes = $this->_('Sends the report of the last month (and of the last year, if switched on) at once, with "[TEST]" in the subject, also if nothing was drawn.');
+        $f->attr('checked', ''); // never stays checked
+        $fs->add($f);
+        $inputfields->add($fs);
+
+        // ---- warning threshold for the total value of the drawn prizes per calendar year (e.g. tax-free limit)
+        /** @var InputfieldFieldset $fs */
+        $fs = $modules->get('InputfieldFieldset');
+        $fs->attr('name', 'prizeLimitFieldset');
+        $fs->label = $this->_('Warning threshold for the drawn prizes');
+        $fs->icon = 'exclamation-triangle';
+        $fs->description = $this->_('In some countries a tax or a permit is due if the drawn prizes of a year exceed a certain amount. Enter that amount here to get a warning on the overview of the prize draws (card "Prize values"), in the year report and optionally by email. The day of the draw and the really drawn prizes count, as in the year report.');
+        $fs->notes = $this->_('The rules differ from country to country. The warning is only a reminder and does not replace the advice of a tax advisor.');
+        $fs->collapsed = $this->getPrizeLimit() ? Inputfield::collapsedNo : Inputfield::collapsedYes;
+
+        /** @var InputfieldInteger $f */
+        $f = $modules->get('InputfieldInteger');
+        $f->attr('name', 'prizeLimit');
+        $f->label = $this->_('Warning threshold per calendar year');
+        // the currency follows the field "Currency symbol" at once (assets/admin/currency.js)
+        $sanitizer = $this->wire('sanitizer');
+        $f->description = sprintf($sanitizer->entities($this->_('Amount in the currency of the configuration (currently: %s). Leave empty to switch the warning off.')),
+            '<span data-fpd-currency>' . $sanitizer->entities($this->getCurrencyLabel()) . '</span>');
+        $f->entityEncodeText = false; // the span; the texts are encoded above
+        $config = $this->wire('config');
+        $file = 'assets/admin/currency.js';
+        $config->scripts->add($config->urls->get($this->className()) . $file . '?v=' . (int)@filemtime(__DIR__ . '/' . $file));
+        $f->notes = $this->wire('sanitizer')->entities($this->_('Whole amounts only, e.g. 10000.'));
+        $f->icon = 'flag';
+        $f->min = 0;
+        $f->inputType = 'number';
+        $f->attr('value', $this->getPrizeLimit() ?: '');
+        $f->columnWidth = 50;
+        $fs->add($f);
+
+        /** @var InputfieldInteger $f */
+        $f = $modules->get('InputfieldInteger');
+        $f->attr('name', 'prizeLimitWarnPercent');
+        $f->label = $this->_('Early warning from (percent)');
+        $f->description = $this->_('Warns before the threshold is reached, e.g. at 80 %. 0: no early warning.');
+        $f->icon = 'percent';
+        $f->min = 0;
+        $f->max = 99;
+        $f->inputType = 'number';
+        $f->attr('value', (int)$this->get('prizeLimitWarnPercent'));
+        $f->columnWidth = 50;
+        $fs->add($f);
+
+        /** @var InputfieldCheckbox $f */
+        $f = $modules->get('InputfieldCheckbox');
+        $f->attr('name', 'prizeLimitMail');
+        $f->label = $this->_('Email');
+        $f->label2 = $this->_('Send an email to the recipients of the reports');
+        $f->notes = $this->_('Once per calendar year for the early warning and once when the threshold is reached. The recipients are set under "Reports by email".');
+        $f->attr('checked', $this->get('prizeLimitMail') ? 'checked' : '');
+        $fs->add($f);
+        $inputfields->add($fs);
 
         // ---- terms of participation: sample text with placeholders, used when a draw has no page with terms
         /** @var InputfieldFieldset $fs */
@@ -5718,7 +6824,7 @@ JS;
         $fs->attr('name', 'termsFieldset');
         $fs->label = $this->_('Terms of participation');
         $fs->icon = 'gavel';
-        $fs->description = $this->_('If a prize draw has no page with terms of participation, the checkbox in the form links to these terms, filled with the values of the prize draw. In code: $prizeDraw->renderTerms($draw).');
+        $fs->description = $this->_('If a prize draw has no page with terms of participation, the checkbox in the form links to these terms, filled with the values of the prize draw. The terms of participation are then shown in a modal window right at the form. In code: $prizeDraw->renderTerms($draw).');
         $fs->collapsed = Inputfield::collapsedYes;
 
         /** @var InputfieldMarkup $f */
@@ -5728,14 +6834,22 @@ JS;
         $f->value = '<p><strong>' . $this->wire('sanitizer')->entities($this->_('Sample text without guarantee: have it checked legally and adapt it before you use it.')) . '</strong></p>';
         $fs->add($f);
 
-        /** @var InputfieldTextarea $f */
-        $f = $modules->get('InputfieldTextarea');
-        $f->attr('name', 'organizer');
-        $f->label = $this->_('Organizer');
-        $f->description = $this->_('Name, address and phone number of the organizer (placeholder {organizer}, also responsible in the privacy policy). Empty: the sender name.');
-        $f->attr('rows', 3);
-        $this->setConfigLanguageValues($f, 'organizer');
-        $fs->add($f);
+        foreach ([
+            'residenceCountry' => [$this->_('Country of residence of the participants'), $this->_('E.g. "Austria". The terms then say: "Natural persons resident in Austria ... are eligible to participate." Empty: no restriction to a country (placeholder {eligibilityrule}).'), 'home'],
+            'shippingCountry' => [$this->_('Shipping country'), $this->_('E.g. "Austria". The terms then say: "The shipping of the prize to an address in Austria is free of charge for the winner." Empty: the country of residence of the participants; both empty: without a country (placeholder {costrule}).'), 'truck'],
+            'termsTimezone' => [$this->_('Time zone in the terms'), sprintf($this->_('E.g. "Austrian local time". The terms then say: "The prize draw runs from ... up to and including ... (Austrian local time)." Empty: without brackets (placeholder {timezone}). Time zone of the site: %s'), (string)$this->wire('config')->timezone), 'clock-o'],
+            'lawCountry' => [$this->_('Applicable law'), $this->_('Country whose law applies, e.g. "Austria". The terms then say: "Recourse to the courts is excluded. The law of Austria applies." Empty: only the first sentence (placeholder {lawrule}).'), 'balance-scale'],
+        ] as $name => [$label, $notes, $icon]) {
+            /** @var InputfieldText $f */
+            $f = $modules->get('InputfieldText');
+            $f->attr('name', $name);
+            $f->label = $label;
+            $f->notes = $notes;
+            $f->icon = $icon;
+            $f->columnWidth = 50;
+            $this->setConfigLanguageValues($f, $name);
+            $fs->add($f);
+        }
 
         $editor = $modules->isInstalled('InputfieldCKEditor') ? 'InputfieldCKEditor'
             : ($modules->isInstalled('InputfieldTinyMCE') ? 'InputfieldTinyMCE' : 'InputfieldTextarea');
@@ -5744,9 +6858,22 @@ JS;
         $f->attr('name', 'termsTemplate');
         $f->label = $this->_('Own terms of participation');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
-        $f->notes = $this->_('Placeholders: {title}, {organizer}, {start}, {end}, {drawdate}, {minage}, {claimdays}, {winners}, {contactemail}, {prizes} (list of the prizes), {agerule}, {questionrule}, {drawrule}, {claimrule}, {deliveryrule}, {costrule}, {deletionrule} (sentences that are left out if they do not apply to the prize draw).');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'termsTemplate');
+        $fs->add($f);
+
+        // below the field: every placeholder with an explanation
+        $sanitizer = $this->wire('sanitizer');
+        $list = '';
+        foreach ($this->getTermsPlaceholderInfo() as $name => $info) {
+            $list .= '<li><code>{' . $name . '}</code> – ' . $sanitizer->entities($info) . '</li>';
+        }
+        /** @var InputfieldMarkup $f */
+        $f = $modules->get('InputfieldMarkup');
+        $f->attr('name', 'termsPlaceholders');
+        $f->label = $this->_('Placeholders');
+        $f->icon = 'code';
+        $f->value = '<ul class="fpd-placeholders">' . $list . '</ul>';
         $fs->add($f);
 
         /** @var InputfieldMarkup $f */
@@ -5780,9 +6907,38 @@ JS;
         $f->attr('name', 'privacyTemplate');
         $f->label = $this->_('Own text for the privacy policy');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
-        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, and the sentences {genderitem}, {birthdateitem}, {answeritem}, {winnerrule}, {reminderrule}, {deletionrule}, which are left out if no prize draw needs them.');
+        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {winnerrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end.');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'privacyTemplate');
+        $fs->add($f);
+
+        /** @var InputfieldTextarea $f */
+        $f = $modules->get('InputfieldTextarea');
+        $f->attr('name', 'authority');
+        $f->label = $this->_('Competent data protection authority');
+        $f->description = $this->_('Enter the address and contact data of the competent data protection authority.');
+        $f->notes = $this->_('Shown at the end of the data protection notice under "Competent data protection authority:". Empty: the section is left out.');
+        $f->attr('rows', 3);
+        $this->setConfigLanguageValues($f, 'authority');
+        $fs->add($f);
+
+        /** @var InputfieldPageListSelect $f */
+        $f = $modules->get('InputfieldPageListSelect');
+        $f->attr('name', 'privacyPage');
+        $f->label = $this->_('Page with the privacy policy');
+        $f->description = $this->_('Optional: the page that shows the data protection notice for the prize draws (with renderDataPrivacy()).');
+        $f->notes = $this->_('The terms of participation then link to it (placeholder {privacyrule}). Empty: the sentence without a link.');
+        $f->attr('value', (int)$this->get('privacyPage') ?: '');
+        $fs->add($f);
+
+        /** @var InputfieldInteger $f */
+        $f = $modules->get('InputfieldInteger');
+        $f->attr('name', 'serverLogDays');
+        $f->label = $this->_('Storage period of the server logs');
+        $f->description = $this->_('Number of days after which your hoster deletes the access logs of the web server (with the IP addresses). The module has no access to these logs: ask your hoster or look it up in the customer area.');
+        $f->notes = $this->_('Empty or 0: the data protection notice only says that the logs are deleted when they are no longer needed (placeholder {logrule}).');
+        $f->min = 0;
+        $f->attr('value', (int)$this->get('serverLogDays') ?: '');
         $fs->add($f);
 
         /** @var InputfieldMarkup $f */
@@ -5910,7 +7066,7 @@ JS;
         $f->label = $this->_('Delete personal data automatically');
         $f->description = $this->_('Number of days after the end of participation after which all personal data of a prize draw is deleted automatically (GDPR). 0 = off, the data is only deleted with the button.');
         $f->notes = $this->tracksShipping()
-            ? $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent, all winners have confirmed their prize and all confirmed prizes have been marked as sent. The prize draw manager gets an email. Only the anonymous statistics are kept.')
+            ? $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent and all winners have confirmed their prize (substitute winners are drawn from the other participants). If only the shipping is missing, the data of the participants who did not win is deleted on time and only the data of the winners waits until all confirmed prizes have been marked as sent. The prize draw manager gets an email. Only the anonymous statistics are kept.')
             : $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent and all winners have confirmed their prize. The prize draw manager gets an email. Only the anonymous statistics are kept.');
         $f->icon = 'shield';
         $f->min = 0;
@@ -6032,8 +7188,8 @@ JS;
         $state = $this->getCronState();
         $last = $this->getCronHeartbeat();
         $stateText = match ($state) {
-            Rules::CRON_ACTIVE => sprintf($this->_('Cron job active, last run: %s'), date('d.m.Y H:i:s', $last)),
-            Rules::CRON_FALLBACK => sprintf($this->_('The cron job has not run since %s: LazyCron does the work (on page views).'), date('d.m.Y H:i:s', $last)),
+            Rules::CRON_ACTIVE => sprintf($this->_('Cron job active, last run: %s'), $this->formatDateTimeSeconds($last)),
+            Rules::CRON_FALLBACK => sprintf($this->_('The cron job has not run since %s: LazyCron does the work (on page views).'), $this->formatDateTimeSeconds($last)),
             default => $this->_('No cron job set up yet: LazyCron does the work (on page views).'),
         };
         $sanitizer = $this->wire('sanitizer');
@@ -6061,10 +7217,17 @@ JS;
             'termsTemplate' => ['gavel', 'pink'],
             'termsSample' => ['file-text-o', 'pink'],
             'privacyTemplate' => ['shield', 'pink'],
+            'authority' => ['university', 'pink'],
             'privacySample' => ['file-text-o', 'pink'],
             'emailTemplate' => ['envelope-o', 'teal'],
             'selectFieldInfo' => ['gift', 'cyan'],
             'adminRoles' => ['user-circle', 'indigo'],
+            'dateFormat' => ['calendar', 'blue'],
+            'timeFormat' => ['clock-o', 'blue'],
+            'showTimezone' => ['globe', 'blue'],
+            'currencySymbol' => ['money', 'orange'],
+            'currencyPosition' => ['arrows-h', 'orange'],
+            'numberFormat' => ['calculator', 'orange'],
         ];
         foreach ($look as $name => [$icon, $color]) {
             $f = $inputfields->getChildByName($name);
@@ -6111,9 +7274,9 @@ JS;
                 'label' => $this->_('Start of participation'),
                 'required' => 1,
                 'columnWidth' => 50,
-                'dateOutputFormat' => 'd.m.Y H:i',
-                'dateInputFormat' => 'd.m.Y',
-                'timeInputFormat' => 'H:i',
+                'dateOutputFormat' => $this->getDateTimeFormat(false, true), // page editor: default language
+                'dateInputFormat' => $this->getDateFormat(true),
+                'timeInputFormat' => $this->getTimeFormat(false, true),
                 'datepicker' => 3, // on focus
                 'defaultToday' => 1,
             ],
@@ -6122,9 +7285,9 @@ JS;
                 'label' => $this->_('End of participation'),
                 'required' => 1,
                 'columnWidth' => 50,
-                'dateOutputFormat' => 'd.m.Y H:i',
-                'dateInputFormat' => 'd.m.Y',
-                'timeInputFormat' => 'H:i',
+                'dateOutputFormat' => $this->getDateTimeFormat(false, true), // page editor: default language
+                'dateInputFormat' => $this->getDateFormat(true),
+                'timeInputFormat' => $this->getTimeFormat(false, true),
                 'datepicker' => 3,
             ],
             'fpd_auto_draw' => [
@@ -6173,7 +7336,7 @@ JS;
             'fpd_min_age' => [
                 'type' => 'FieldtypeInteger',
                 'label' => $this->_('Minimum age'),
-                'description' => $this->_('Participants have to enter their date of birth. Leave empty or 0 for no age check.'),
+                'description' => $this->_('Participants have to confirm with a checkbox that they are at least this old. Leave empty or 0 for no age check.'),
                 'min' => 0,
                 'max' => 120,
                 'inputType' => 'number',
@@ -6187,6 +7350,14 @@ JS;
                 'derefAsPage' => FieldtypePage::derefAsPageOrNullPage,
                 'inputfield' => 'InputfieldPageListSelect',
                 'parent_id' => 0,
+            ],
+            'fpd_organizer' => [
+                'type' => 'FieldtypeTextarea',
+                'label' => $this->_('Organizer'),
+                'description' => $this->_('Only if this prize draw has another organizer: name, address, email address and phone number. Leave empty to use the organizer of the module configuration.'),
+                'notes' => $this->_('Placeholder {organizer} in the terms of participation and the data protection notice of this prize draw.'),
+                'collapsed' => Inputfield::collapsedBlank,
+                'rows' => 4,
             ],
             'fpd_question' => [
                 'type' => 'FieldtypeText',
@@ -6227,14 +7398,14 @@ JS;
                 'type' => 'FieldtypeTextarea',
                 'label' => $this->_('Winner email: text'),
                 'description' => $this->_('Leave empty to use the text of the module configuration (texts of the emails to participants).'),
-                'notes' => $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (image of the prize, HTML version only), {claimlink} (link to confirm the prize), {claimdeadline}, {declinelink} (link to decline the prize), {contactemail}. Without {claimlink} and {declinelink} their texts are added at the end.'),
+                'notes' => $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}, {place}, {prize}, {image} (image of the prize, HTML version only), {handover} (sentence about the handover: by post or by contact), {claimlink} (link to confirm the prize), {claimdeadline}, {declinelink} (link to decline the prize), {contactemail}. Without {claimlink} and {declinelink} their texts are added at the end.'),
                 'collapsed' => Inputfield::collapsedBlank,
                 'rows' => 8,
             ],
             'fpd_claim_days' => [
                 'type' => 'FieldtypeInteger',
                 'label' => $this->_('Days to confirm the prize'),
-                'description' => $this->_('The winners confirm their prize with a link in the winner email and enter their phone number and, for prizes that are sent by post, their postal address. You get them by email. Without a confirmation in time the prize is drawn again. 0 = no confirmation.'),
+                'description' => $this->_('The winners confirm their prize with a link in the winner email and enter, for prizes that are sent by post, their postal address and, voluntarily, a phone number. You get them by email. Without a confirmation in time the prize is drawn again. 0 = no confirmation.'),
                 'notes' => $this->_('Reminders: 7 days after the winner email and 2 days before the deadline. Mention the deadline in the terms of participation.'),
                 'min' => 0,
                 'max' => 365,
@@ -6268,7 +7439,7 @@ JS;
             'fpd_drawn_at' => [
                 'type' => 'FieldtypeDatetime',
                 'label' => $this->_('Drawn at'),
-                'dateOutputFormat' => 'd.m.Y H:i',
+                'dateOutputFormat' => $this->getDateTimeFormat(false, true),
                 'collapsed' => Inputfield::collapsedNoLocked,
                 'columnWidth' => 33,
             ],
@@ -6281,7 +7452,7 @@ JS;
             'fpd_deleted_at' => [
                 'type' => 'FieldtypeDatetime',
                 'label' => $this->_('Personal data deleted at'),
-                'dateOutputFormat' => 'd.m.Y H:i',
+                'dateOutputFormat' => $this->getDateTimeFormat(false, true),
                 'collapsed' => Inputfield::collapsedNoLocked,
                 'columnWidth' => 33,
             ],
@@ -6289,7 +7460,7 @@ JS;
             'fpd_cancelled_at' => [
                 'type' => 'FieldtypeDatetime',
                 'label' => $this->_('Cancelled at'),
-                'dateOutputFormat' => 'd.m.Y H:i',
+                'dateOutputFormat' => $this->getDateTimeFormat(false, true),
                 'collapsed' => Inputfield::collapsedNoLocked,
             ],
             'fpd_cancel_reason' => [
@@ -6347,10 +7518,27 @@ JS;
                 'contentType' => FieldtypeTextarea::contentTypeHTML,
                 'rows' => 5,
             ],
+            'fpd_prize_value' => [
+                'type' => 'FieldtypeInteger',
+                'label' => $this->getCurrencyLabel() !== '' ? sprintf($this->_('Prize value (%s)'), $this->getCurrencyLabel()) : $this->_('Prize value'),
+                'description' => $this->_('Enter the value of the prize.'),
+                'notes' => $this->_('Whole amounts only, without cents, e.g. 250. The currency is set in the module configuration.'),
+                'required' => 1,
+                'min' => 1,
+                'inputType' => 'number',
+            ],
             'fpd_prize_noshipping' => [
                 'type' => 'FieldtypeCheckbox',
                 'label' => $this->_('No shipping'),
-                'description' => $this->_('Check this for a prize that is not sent by post, e.g. a course, a voucher code or a download. The winner then only confirms the prize and enters a phone number for questions, but no postal address.'),
+                'description' => $this->_('Check this for a prize that is not sent by post, e.g. a course, a voucher code or a download. The winner then only confirms the prize and can voluntarily enter a phone number for questions, but no postal address.'),
+            ],
+            'fpd_prize_partner' => [
+                'type' => 'FieldtypeTextarea',
+                'label' => $this->_('Shipping by a partner company'),
+                'description' => $this->_('Only if a partner company sends this prize directly to the winner: name and address of the company, e.g. "Muster GmbH, Hauptstraße 1, 4020 Linz". Leave empty if the organizer sends the prize.'),
+                'notes' => $this->_('The prize is marked with the first line in the terms of participation, the company is named as recipient of the name and the postal address of the winner in the data protection notice.'),
+                'rows' => 3,
+                'showIf' => 'fpd_prize_noshipping=0',
             ],
         ];
         return $this->withLanguageFieldtypes($definitions);
@@ -6567,7 +7755,7 @@ JS;
      * the description of the prizes (repeater). The reason of a cancellation stays one text: it is entered once on the
      * management page and sent at once.
      */
-    public const LANGUAGE_FIELDS = ['fpd_description', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers',
+    public const LANGUAGE_FIELDS = ['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers',
         'fpd_mail_winner_subject', 'fpd_mail_winner_body', 'fpd_mail_loser_subject', 'fpd_mail_loser_body', 'fpd_prize_description'];
 
     /**
@@ -6769,7 +7957,8 @@ JS;
                 $changed = true;
             }
             // page fields: single or multiple value and the input (fpd_admin: one manager before 0.8.0, several since then)
-            foreach (['derefAsPage', 'inputfield', 'showIf', 'defaultValue'] as $key) {
+            // date fields: the formats of the module configuration
+            foreach (['derefAsPage', 'inputfield', 'showIf', 'defaultValue', 'dateOutputFormat', 'dateInputFormat', 'timeInputFormat'] as $key) {
                 if (isset($settings[$key]) && (string)$field->get($key) !== (string)$settings[$key]) {
                     $field->set($key, $settings[$key]);
                     $changed = true;
@@ -6881,11 +8070,17 @@ JS;
         $template = $type->_getRepeaterTemplate($repeater);
         $fieldgroup = $template->fieldgroup;
         $changed = false;
+        $previous = null;
         foreach ($subfields as $subfield) {
             if (!$fieldgroup->hasField($subfield)) {
-                $fieldgroup->add($subfield);
+                if ($previous && $fieldgroup->hasField($previous)) {
+                    $fieldgroup->insertAfter($subfield, $fieldgroup->getField($previous->name));
+                } else {
+                    $fieldgroup->add($subfield);
+                }
                 $changed = true;
             }
+            $previous = $subfield;
         }
         if ($changed) {
             $fieldgroup->save();

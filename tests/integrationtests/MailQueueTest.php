@@ -217,7 +217,7 @@ final class MailQueueTest extends TestCase
         $this->api('cache')->save(FrontendPrizeDraw::CACHE_DAILY_REPORT, date('Y-m-d'), \ProcessWire\WireCache::expireNever);
         $this->assertSame(Rules::CRON_NONE, $this->module()->getCronState());
         $result = $this->module()->runCron();
-        $this->assertSame(['draws', 'fallbackDraws', 'mails', 'reports', 'deletions', 'reminders', 'drawReminders', 'escalations', 'claimReminders', 'claimRedraws'], array_keys($result));
+        $this->assertSame(['draws', 'fallbackDraws', 'mails', 'reports', 'deletions', 'reminders', 'drawReminders', 'escalations', 'claimReminders', 'claimRedraws', 'periodReports', 'prizeLimitMails'], array_keys($result));
         $this->assertSame(0, $result['fallbackDraws'], 'switched off in this test');
         $this->assertSame(0, $result['reminders'], 'switched off in this test');
         $this->assertSame(0, $result['deletions'], 'switched off in this test');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FrontendPrizeDraw\Tests;
 
+use FrontendPrizeDraw\Statistics;
 use PHPUnit\Framework\TestCase;
 use ProcessWire\FrontendPrizeDraw;
 use ProcessWire\HookEvent;
@@ -15,7 +16,7 @@ use ProcessWire\Page;
 final class PrizesTest extends TestCase
 {
     /** A repeater item */
-    private function prize(int|string|null $from, int|string|null $to = null, string $description = 'Prize', ?object $image = null, bool $unpublished = false): Page
+    private function prize(int|string|null $from, int|string|null $to = null, string $description = 'Prize', ?object $image = null, bool $unpublished = false, int|string|null $value = 100): Page
     {
         $images = new class($image) {
             public function __construct(private ?object $image) {}
@@ -26,6 +27,7 @@ final class PrizesTest extends TestCase
             'fpd_prize_to' => $to,
             'fpd_prize_description' => $description,
             'fpd_prize_image' => $images,
+            'fpd_prize_value' => $value,
             'unpublished' => $unpublished,
         ]);
     }
@@ -196,6 +198,32 @@ final class PrizesTest extends TestCase
     public function testEditorShowsGaps(): void
     {
         $this->assertSame(['Place 2 has no prize.'], $this->validate($this->draw([$this->prize(1), $this->prize(3)])));
+    }
+
+    /** Every prize needs a value in whole euros (required field in the repeater) */
+    public function testEditorShowsPrizesWithoutValue(): void
+    {
+        $errors = $this->validate($this->draw([$this->prize(1), $this->prize(2, 4, value: null), $this->prize(5, value: 0)]));
+        $this->assertSame(['Place 2–4: please enter the value of the prize as a whole amount.', 'Place 5: please enter the value of the prize as a whole amount.'], $errors);
+    }
+
+    public function testValueOfThePrizes(): void
+    {
+        $prizes = (new FrontendPrizeDraw())->getPrizes($this->draw([$this->prize(1, value: '250'), $this->prize(2, value: null)]));
+        $this->assertSame(250, $prizes[0]['value']);
+        $this->assertSame(0, $prizes[1]['value'], 'not entered yet');
+    }
+
+    /** Total value: all prizes added, a prize for several places counts once per place */
+    public function testTotalValueOfAllPrizes(): void
+    {
+        $prizes = [['from' => 1, 'to' => 1, 'value' => 50], ['from' => 2, 'to' => 2, 'value' => 120], ['from' => 3, 'to' => 3, 'value' => 80]];
+        $this->assertSame(250, Statistics::totalPrizeValue($prizes));
+        $this->assertSame('250,00' . "\u{00A0}€", Statistics::formatMoney(Statistics::totalPrizeValue($prizes)));
+        $this->assertSame(500 + 7 * 20, Statistics::totalPrizeValue([['from' => 1, 'to' => 1, 'value' => 500], ['from' => 4, 'to' => 10, 'value' => 20]]), 'places 4 to 10: 7 prizes');
+        $this->assertSame(99, Statistics::totalPrizeValue([['from' => 1, 'to' => 1, 'value' => 99]]), 'only one prize');
+        $this->assertSame('0,00' . "\u{00A0}€", Statistics::formatMoney(Statistics::totalPrizeValue([])), 'no prizes: no error');
+        $this->assertSame('1.250,00' . "\u{00A0}€", Statistics::formatMoney(1250));
     }
 
     public function testOtherTemplatesAreIgnored(): void

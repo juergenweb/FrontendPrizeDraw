@@ -122,14 +122,14 @@ final class ParticipantRepositoryTest extends TestCase
     {
         $data = [
             ['a@example.com', 'Max', 'Muster', null], ['b@example.com', ' max ', 'MUSTER', null], // same name
-            ['c@example.com', 'Eva', 'Muster', '1990-01-01'], ['d@example.com', 'Eva', 'Muster', '1991-01-01'], // other date of birth
+            ['c@example.com', 'Eva', 'Muster', '1990-01-01'], ['d@example.com', 'Eva', 'Muster', '1991-01-01'], // old entries with a date of birth: only the name counts
             ['e@example.com', '', '', null], ['f@example.com', '', '', null], // no name
         ];
         foreach ($data as $i => [$email, $first, $last, $birth]) {
             $this->repository->add(10, ['email' => $email, 'firstname' => $first, 'lastname' => $last, 'birthdate' => $birth, 'token' => 't' . $i]);
         }
         $this->repository->add(20, ['email' => 'g@example.com', 'firstname' => 'Max', 'lastname' => 'Muster', 'token' => 'other']);
-        $this->assertSame([1, 2], $this->repository->possibleDuplicates(10));
+        $this->assertSame([1, 2, 3, 4], $this->repository->possibleDuplicates(10));
         $this->assertSame([], $this->repository->possibleDuplicates(20));
     }
 

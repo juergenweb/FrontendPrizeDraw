@@ -17,6 +17,7 @@ namespace ProcessWire;
 
 use FrontendPrizeDraw\Rules;
 use FrontendPrizeDraw\Statistics;
+use FrontendPrizeDraw\YearReport;
 
 class ProcessFrontendPrizeDraw extends Process
 {
@@ -54,7 +55,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.3.0',
+            'version' => '1.4.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             'permission' => self::PERMISSION,
@@ -73,6 +74,17 @@ class ProcessFrontendPrizeDraw extends Process
     protected function prizeDraw(): FrontendPrizeDraw
     {
         return $this->wire('modules')->get('FrontendPrizeDraw');
+    }
+
+    /**
+     * The module for the date, time and currency formats of the configuration; outside of ProcessWire (unit tests)
+     * a module with the default configuration
+     * @return FrontendPrizeDraw
+     */
+    protected function formats(): FrontendPrizeDraw
+    {
+        $modules = $this->wire('modules');
+        return $modules ? $modules->get('FrontendPrizeDraw') : new FrontendPrizeDraw();
     }
 
     /**
@@ -113,7 +125,7 @@ class ProcessFrontendPrizeDraw extends Process
     public function formatDate(Page $draw, string $field): string
     {
         $timestamp = (int)$draw->getUnformatted($field);
-        return $timestamp ? date('d.m.Y H:i', $timestamp) : '';
+        return $timestamp ? $this->formats()->formatDateTime($timestamp) : '';
     }
 
     /**
@@ -171,12 +183,12 @@ class ProcessFrontendPrizeDraw extends Process
         $end = (int)$draw->getUnformatted('fpd_end');
         $drawn = (int)$draw->getUnformatted('fpd_drawn_at');
         $deleted = (int)$draw->getUnformatted('fpd_deleted_at');
-        $date = fn(int $timestamp) => date('d.m.Y H:i', $timestamp);
+        $date = fn(int $timestamp) => $this->formats()->formatDateTime($timestamp);
 
         $steps = [
             'scheduled' => [$this->_('Scheduled'), 'clock-o', $start ? sprintf($this->_('starts on %s'), $date($start)) : ''],
             'running' => [$this->_('Running'), 'play', $start && $start <= $now ? sprintf($this->_('since %s'), $date($start)) : ''],
-            'ended' => [$this->_('Ended'), 'flag-checkered', $end ? sprintf($this->_('on %s'), $date($end)) : ''],
+            'ended' => [$this->_('Ended'), 'flag-checkered', $end ? sprintf($this->_('on %s'), $date(Rules::displayEnd($end))) : ''],
             'drawn' => [$this->_('Drawn'), 'trophy', $drawn ? sprintf($this->_('on %s'), $date($drawn))
                 : ($deleted ? $this->_('no draw') : ($automatic ? $this->_('automatically after the end') : $this->_('manually by the managers')))],
         ];
@@ -417,20 +429,22 @@ class ProcessFrontendPrizeDraw extends Process
     /**
      * Statistics of a draw: key figures and charts (registrations per day, answers, time of day, pages)
      * @param Page $draw
-     * @return string a card, empty without statistics
+     * @return string a card; without participants only the total value of the prizes
      */
     public function ___renderStatistics(Page $draw): string
     {
         $module = $this->prizeDraw();
         $stats = $module->getStatistics($draw);
+        // total value of all prizes: calculated from the prizes on every call, also without participants
+        $valueTile = $this->stat($module->formatMoney(Statistics::totalPrizeValue($module->getPrizes($draw))), $this->_('Total value of all prizes'), 'eur', 'orange');
         if (!$stats || !(int)$stats['total']) {
-            return '';
+            return $this->card($this->_('Statistics'), 'bar-chart', 'teal', '<div class="FpdStats">' . $valueTile . '</div>');
         }
         $c = self::CHART_COLORS;
         $total = (int)$stats['total'];
 
         // key figures
-        $tiles = $this->stat(Statistics::percent((int)$stats['confirmed'], $total) . ' %', $this->_('Confirmation rate'), 'check', 'blue');
+        $tiles = $valueTile . $this->stat(Statistics::percent((int)$stats['confirmed'], $total) . ' %', $this->_('Confirmation rate'), 'check', 'blue');
         if ((int)$stats['reminded']) {
             $tiles .= $this->stat((int)$stats['confirmedAfterReminder'] . ' / ' . (int)$stats['reminded'], $this->_('Confirmed after the reminder'), 'bell-o', 'teal');
         }
@@ -445,7 +459,7 @@ class ProcessFrontendPrizeDraw extends Process
         if ($days && ($chart = $this->chart('line'))) {
             $line = fn(string $color) => ['borderColor' => $color, 'backgroundColor' => $color, 'tension' => 0.3, 'pointRadius' => 3, 'fill' => false];
             $charts[] = $chart->setTitle($this->_('Registrations per day'))
-                ->setLabels(array_map(fn($day) => date('d.m.', strtotime($day)), array_keys($days)))
+                ->setLabels(array_map(fn($day) => date($module->getShortDateFormat(), strtotime($day)), array_keys($days)))
                 ->addDataset($this->_('Registrations'), array_column($days, 'registrations'), $line($c['teal']))
                 ->addDataset($this->_('Confirmations'), array_column($days, 'confirmations'), $line($c['blue']))
                 ->setIntegerSteps()->setHeight(280)->setDataTable()->render()
@@ -587,19 +601,21 @@ class ProcessFrontendPrizeDraw extends Process
      */
     public function renderPeriod(Page $draw): string
     {
+        $module = $this->formats();
         $start = (int)$draw->getUnformatted('fpd_start');
         $end = (int)$draw->getUnformatted('fpd_end');
         if (!$start || !$end) {
             return '<span style="opacity:.5">–</span>';
         }
+        $end = Rules::displayEnd($end); // an end at 0:00 is shown as 23:59 of the day before
         $row = fn(string $icon, string $date, string $time) => '<span class="FpdPeriod__row"><i class="fa fa-' . $icon . '" aria-hidden="true"></i>'
             . '<span class="FpdPeriod__date">' . $date . '</span><span class="FpdPeriod__time">' . $time . '</span></span>';
         if (date('Y-m-d', $start) === date('Y-m-d', $end)) {
-            return '<span class="FpdPeriod">' . $row('calendar', date('d.m.Y', $start), '')
-                . $row('clock-o', '', date('H:i', $start) . ' – ' . date('H:i', $end)) . '</span>';
+            return '<span class="FpdPeriod">' . $row('calendar', $module->formatDate($start), '')
+                . $row('clock-o', '', $module->formatTime($start) . ' – ' . $module->formatTime($end)) . '</span>';
         }
-        return '<span class="FpdPeriod">' . $row('calendar-o', date('d.m.Y', $start), date('H:i', $start))
-            . $row('calendar-check-o', date('d.m.Y', $end), date('H:i', $end)) . '</span>';
+        return '<span class="FpdPeriod">' . $row('calendar-o', $module->formatDate($start), $module->formatTime($start))
+            . $row('calendar-check-o', $module->formatDate($end), $module->formatTime($end)) . '</span>';
     }
 
     /**
@@ -683,7 +699,118 @@ class ProcessFrontendPrizeDraw extends Process
 
         return $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . '</div>',
             $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'))
-            . $this->renderComparison($draws, $stats);
+            . $this->renderComparison($draws, $stats)
+            . $this->renderPrizeValues($draws);
+    }
+
+    /**
+     * Total value of the prizes of every draw as a bar chart, with a filter for the year. The year of a draw is the year
+     * of its start of participation. The values are calculated from the prizes on every call.
+     * @param PageArray $draws
+     * @return string
+     */
+    public function ___renderPrizeValues(PageArray $draws): string
+    {
+        $module = $this->prizeDraw();
+        $sanitizer = $this->wire('sanitizer');
+        $rows = [];
+        foreach ($draws as $draw) {
+            $date = (int)$draw->getUnformatted('fpd_start') ?: ((int)$draw->getUnformatted('fpd_end') ?: (int)$draw->created);
+            $rows[] = [
+                'title' => (string)$draw->getUnformatted('title'),
+                'year' => (int)date('Y', $date),
+                'value' => Statistics::totalPrizeValue($module->getPrizes($draw)),
+            ];
+        }
+        $years = Statistics::prizeValueYears($rows);
+        $year = Statistics::defaultPrizeValueYear($years, (int)date('Y'));
+        if ($year === null) {
+            return '';
+        }
+        $summary = Statistics::prizeValueSummary($rows, $year);
+
+        // filter: all years or one year
+        $options = '<option value="">' . $sanitizer->entities($this->_('All years')) . '</option>';
+        foreach ($years as $y) {
+            $options .= '<option value="' . $y . '"' . ($y === $year ? ' selected' : '') . '>' . $y . '</option>';
+        }
+        $filter = '<p class="FpdPrizeValues__filter"><label for="fpd-prizevalues-year">' . $sanitizer->entities($this->_('Year')) . '</label> '
+            . '<select id="fpd-prizevalues-year" class="uk-select uk-form-small" data-fpd-prizevalues-year>' . $options . '</select></p>';
+
+        $tiles = '<div class="FpdStats">'
+            . $this->stat($summary['count'], $this->_('Prize draws'), 'gift', 'blue')
+            . $this->stat($module->formatMoney($summary['total']), $this->_('Total value of all prizes'), 'eur', 'orange')
+            . $this->stat($module->formatMoney($summary['average']), $this->_('Average prize value per prize draw'), 'balance-scale', 'teal')
+            . '</div>';
+        $empty = '<div data-fpd-prizevalues-empty' . ($summary['count'] ? ' hidden' : '') . '>'
+            . $this->note($sanitizer->entities($this->_('There are no prize draws in this year.')), 'slate', 'info-circle') . '</div>';
+
+        $chart = $this->chart('bar');
+        if ($chart) {
+            $file = 'assets/admin/prize-values.js';
+            $config = $this->wire('config');
+            $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
+            $labels = array_map(fn($row) => self::prizeValueLabel($row, $module->getMoneyFormat()), $summary['rows']);
+            $chart->setId('fpd-prizevalues-chart')
+                ->setLabels($labels)
+                ->addDataset($this->_('Total value of all prizes'), array_map(fn($row) => $row['value'], $summary['rows']), ['backgroundColor' => self::CHART_COLORS['orange']])
+                ->setOptions(['indexAxis' => 'y'])
+                ->setIntegerSteps()
+                ->setHeight(self::prizeValueChartHeight($summary['count']));
+            $graph = '<div class="FpdChart" data-fpd-prizevalues-chart' . ($summary['count'] ? '' : ' hidden') . '>' . $chart->render() . '</div>';
+        } else {
+            $graph = $this->note($this->_('The charts need FrontendForms 3.1.0 or newer.'), 'amber');
+        }
+        $data = json_encode(['rows' => $rows, 'money' => self::moneyFormatForScript($module->getMoneyFormat())], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // warning threshold: drawn prizes of the current year (day of the draw)
+        $limit = $module->prizeLimitStatus((int)date('Y'));
+        $limitNote = match ($limit['level']) {
+            'reached' => $this->note($sanitizer->entities($limit['text']), 'red', 'exclamation-circle'),
+            'warning' => $this->note($sanitizer->entities($limit['text']), 'amber', 'exclamation-triangle'),
+            default => '',
+        };
+        $body = $limitNote . '<div class="FpdPrizeValues" data-fpd-prizevalues="' . $sanitizer->entities($data) . '">'
+            . $filter . $tiles . $empty . $graph
+            . $this->chartNote($this->_('Total value of all prizes of every prize draw, highest first. A prize for several places counts once per place. The year is the year of the start of participation.'))
+            . '</div>'
+            . $this->renderYearReportExport($draws);
+        return $this->card($this->_('Prize values'), 'eur', 'orange', $body);
+    }
+
+    /**
+     * Label of a bar: title of the draw (shortened) and its total value, e.g. "Summer prize draw – 700,00 €"
+     * @param array $row
+     * @param array $money result of FrontendPrizeDraw::getMoneyFormat()
+     * @return string
+     */
+    public static function prizeValueLabel(array $row, array $money = []): string
+    {
+        $title = (string)$row['title'];
+        if (mb_strlen($title) > 40) {
+            $title = rtrim(mb_substr($title, 0, 39)) . '…';
+        }
+        return $title . ' – ' . Statistics::formatMoney((int)$row['value'], $money);
+    }
+
+    /**
+     * The currency format for prize-values.js: separators, symbol and position
+     * @param array $money result of FrontendPrizeDraw::getMoneyFormat()
+     * @return array
+     */
+    public static function moneyFormatForScript(array $money): array
+    {
+        [$decimal, $thousands] = Statistics::NUMBER_FORMATS[$money['number'] ?? 'de'] ?? Statistics::NUMBER_FORMATS['de'];
+        return ['decimal' => $decimal, 'thousands' => $thousands, 'symbol' => (string)($money['symbol'] ?? '€'), 'position' => (string)($money['position'] ?? 'after')];
+    }
+
+    /**
+     * Height of the bar chart: one bar line per draw, so it stays readable with many draws
+     * @param int $bars
+     * @return int px
+     */
+    public static function prizeValueChartHeight(int $bars): int
+    {
+        return max(140, 60 + 34 * $bars);
     }
 
     /**
@@ -737,7 +864,21 @@ class ProcessFrontendPrizeDraw extends Process
                     }
                     break;
                 case 'hidename':
-                    $module->setPublishConsent($draw, (int)$input->post('participant'), false);
+                    $participant = $module->participants()->get((int)$draw->id, (int)$input->post('participant'));
+                    if (!$participant) {
+                        throw new WireException($this->_('This participant does not exist (any more).'));
+                    }
+                    $module->setPublishConsent($draw, (int)$participant['id'], false);
+                    $this->message((int)$participant['is_winner']
+                        ? $this->_('The name of the winner is no longer published: the page shows "Winner (anonymous)".')
+                        : sprintf($this->_('The consent of %s to the publication of the name has been withdrawn: if %s wins, the page shows "Winner (anonymous)".'),
+                            $participant['firstname'] . ' ' . $participant['lastname'], $participant['firstname'] . ' ' . $participant['lastname']));
+                    break;
+                case 'hidepublished':
+                    // after the deletion of the personal data: only the kept short name of the place
+                    if (!$module->hidePublishedName($draw, (int)$input->post('place'))) {
+                        throw new WireException($this->_('There is no published name for this place (any more).'));
+                    }
                     $this->message($this->_('The name of the winner is no longer published: the page shows "Winner (anonymous)".'));
                     break;
                 case 'shipped':
@@ -783,7 +924,15 @@ class ProcessFrontendPrizeDraw extends Process
                         : sprintf($this->_('The message has been sent to %d participant(s).'), $result['recipients']));
                     $anchor = '#' . self::ANCHOR_PREFIX . 'message';
                     break;
+                case 'canceltest':
+                    // only a test email: the draw stays as it is, the reason stays in the form
+                    $reason = (string)$input->post('fpd_cancel_reason');
+                    $session->setFor($this, 'cancelReason' . (int)$draw->id, $reason);
+                    $this->message(sprintf($this->_('The test email has been sent to %s.'), $module->sendTestCancellation($draw, $reason)));
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'cancel';
+                    break;
                 case 'cancel':
+                    $session->removeFor($this, 'cancelReason' . (int)$draw->id);
                     $count = $module->cancelDraw($draw, (string)$input->post('fpd_cancel_reason'));
                     $this->message(sprintf($this->_('The prize draw has been cancelled. %d confirmed participant(s) are informed by email.'), $count));
                     break;
@@ -884,7 +1033,7 @@ class ProcessFrontendPrizeDraw extends Process
         $text->required = true;
         $text->attr('rows', 8);
         $text->attr('value', (string)($draft['body'][0] ?? ''));
-        $text->notes = $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}. The link to withdraw the participation is added automatically.')
+        $text->notes = $this->_('Placeholders: {gender}, {firstname}, {lastname}, {title}. The email contains only the message, without a link to withdraw the participation.')
             . ($multi ? ' ' . $this->_('An empty language gets the text of the default language.') : '');
         if ($multi) {
             foreach ([$subject, $text] as $f) {
@@ -953,7 +1102,7 @@ class ProcessFrontendPrizeDraw extends Process
             $groups = ['confirmed' => $this->_('confirmed'), 'all' => $this->_('all'), 'winners' => $this->_('winners')];
             foreach ($history as $entry) {
                 $table->row([
-                    date('d.m.Y H:i', (int)$entry['time']),
+                    $this->formats()->formatDateTime((int)$entry['time']),
                     $sanitizer->entities((string)$entry['subject']),
                     $sanitizer->entities((int)$entry['recipients'] . ' (' . ($groups[$entry['group']] ?? $entry['group']) . ')'),
                     $sanitizer->entities((string)$entry['user']),
@@ -983,15 +1132,49 @@ class ProcessFrontendPrizeDraw extends Process
         $sanitizer = $this->wire('sanitizer');
         if (!empty($winner['claimed_at'])) {
             $address = $this->prizeDraw()->formatAddress($winner);
-            return $this->badge(date('d.m.Y H:i', strtotime((string)$winner['claimed_at'])), 'green', 'check')
+            return $this->badge($this->formats()->formatDateTime(strtotime((string)$winner['claimed_at'])), 'green', 'check')
                 . '<div class="FpdAddress">' . nl2br($sanitizer->entities($address))
                 . (!empty($winner['phone']) ? '<br><i class="fa fa-phone" aria-hidden="true"></i> ' . $sanitizer->entities((string)$winner['phone']) : '') . '</div>';
         }
         if (!empty($winner['claim_deadline'])) {
-            return $this->badge(sprintf($this->_('open until %s'), date('d.m.Y H:i', strtotime((string)$winner['claim_deadline']))), 'amber', 'hourglass-half')
+            return $this->badge(sprintf($this->_('open until %s'), $this->formats()->formatDateTime(strtotime((string)$winner['claim_deadline']))), 'amber', 'hourglass-half')
                 . ((int)$winner['claim_reminded'] ? ' ' . $this->badge(sprintf($this->_('%d reminder(s)'), (int)$winner['claim_reminded']), 'slate', 'bell-o') : '');
         }
         return '<span style="opacity:.6">' . $this->_('after the winner email') . '</span>';
+    }
+
+    /**
+     * After the deletion of the personal data: the winners shown on the page (only the short names of the winners who
+     * agreed to the publication are kept), with the button "Hide name" if a winner withdraws the consent by email
+     * @param Page $draw
+     * @return string
+     */
+    protected function renderPublishedWinners(Page $draw): string
+    {
+        $winners = $this->prizeDraw()->getPublicWinners($draw);
+        if (!$winners) {
+            return '';
+        }
+        $sanitizer = $this->wire('sanitizer');
+        /** @var MarkupAdminDataTable $table */
+        $table = $this->wire('modules')->get('MarkupAdminDataTable');
+        $table->setEncodeEntities(false);
+        $table->setSortable(false);
+        $table->headerRow([$this->_('Place'), $this->_('Name on the page'), $this->_('Prize'), '']);
+        foreach ($winners as $winner) {
+            $table->row([
+                (string)$winner['place'],
+                $winner['anonymous']
+                    ? $this->badge($winner['name'], 'slate', 'user-secret')
+                    : $sanitizer->entities($winner['name']),
+                $sanitizer->entities($winner['prize']),
+                $winner['anonymous'] ? '' : '<div class="FpdWinnerActions">'
+                    . $this->renderActionButton('hidepublished', $this->_('Hide name'), 'user-secret', 'slate', ['place' => $winner['place']], '', false, true, true)
+                    . '</div>',
+            ]);
+        }
+        $intro = '<p class="detail">' . $sanitizer->entities($this->_('Only the first name and the first letter of the last name of the winners who agreed to the publication are kept after the deletion. If a winner withdraws the consent, click "Hide name".')) . '</p>';
+        return $this->card($this->_('Winners on the page'), 'trophy', 'orange', $intro . $table->render(), anchor: 'published-winners');
     }
 
     /**
@@ -1005,7 +1188,7 @@ class ProcessFrontendPrizeDraw extends Process
         if (!$this->prizeDraw()->tracksShipping()) {
             // marking the prizes as sent is switched off in the module configuration
         } elseif (!empty($winner['shipped_at'])) {
-            $out .= $this->badge(sprintf($this->_('sent on %s'), date('d.m.Y', strtotime((string)$winner['shipped_at']))), 'green', 'truck')
+            $out .= $this->badge(sprintf($this->_('sent on %s'), $this->formats()->formatDate(strtotime((string)$winner['shipped_at']))), 'green', 'truck')
                 . $this->renderActionButton('notshipped', $this->_('Not sent'), 'undo', 'slate', ['participant' => $winner['id']], '', false, true, true);
         } elseif (!empty($winner['claimed_at'])) {
             $out .= $this->renderActionButton('shipped', $this->_('Prize sent'), 'truck', 'green', ['participant' => $winner['id']], '', false, true, true);
@@ -1103,6 +1286,7 @@ class ProcessFrontendPrizeDraw extends Process
                     . $this->stat(min((int)$draw->getUnformatted('fpd_participants_total'), $places), $this->_('Winners drawn'), 'star', 'violet') : '')
                 . $this->stat($this->formatDate($draw, 'fpd_deleted_at'), $this->_('Personal data deleted'), 'lock', 'slate')
                 . '</div>';
+            $out .= $this->renderPublishedWinners($draw);
             $out .= $this->renderStatistics($draw); // the snapshot stored before the deletion
             if ($module->isCancelled($draw)) {
                 $out .= $this->renderCancelledCard($draw);
@@ -1152,7 +1336,7 @@ class ProcessFrontendPrizeDraw extends Process
             // nobody draws: the module draws itself some days after the end (shown once the participation has ended)
             $fallback = $module->getFallbackDrawTime($draw);
             if ($fallback && $this->getStatusKey($draw) === 'ended') {
-                $notes .= $this->note($sanitizer->entities(sprintf($this->_('If nobody draws the winners, the module draws them automatically on %s.'), date('d.m.Y H:i', $fallback))), 'orange', 'clock-o');
+                $notes .= $this->note($sanitizer->entities(sprintf($this->_('If nobody draws the winners, the module draws them automatically on %s.'), $this->formats()->formatDateTime($fallback))), 'orange', 'clock-o');
             }
         } else {
             $open = count(array_filter($winners, fn($w) => !$w['notified_at'] && !$w['queued_at']));
@@ -1222,7 +1406,7 @@ class ProcessFrontendPrizeDraw extends Process
                         . ((int)($winner['publish_consent'] ?? 1) ? '' : ' ' . $this->badge($this->_('anonymous'), 'slate', 'user-secret', $this->_('No consent to the publication: the page shows "Winner (anonymous)".'))),
                     $sanitizer->entities($winner['email']),
                     match (true) {
-                        (bool)$winner['notified_at'] => $this->badge(date('d.m.Y H:i', strtotime((string)$winner['notified_at'])), 'green', 'envelope'),
+                        (bool)$winner['notified_at'] => $this->badge($this->formats()->formatDateTime(strtotime((string)$winner['notified_at'])), 'green', 'envelope'),
                         (bool)$winner['queued_at'] => $this->badge($this->_('in the queue'), 'teal', 'clock-o'),
                         (bool)$winner['mail_failed'] => $this->badge($this->_('failed'), 'red', 'times'),
                         default => $this->badge($this->_('open'), 'amber', 'clock-o'),
@@ -1265,19 +1449,19 @@ class ProcessFrontendPrizeDraw extends Process
                     $sanitizer->entities($p['firstname'] . ' ' . $p['lastname'])
                         . (isset($duplicates[(int)$p['id']]) ? ' ' . $this->badge($this->_('Possible double entry'), 'amber', 'clone') : ''),
                     $sanitizer->entities($p['email']),
-                    $sanitizer->entities(date('d.m.Y H:i', strtotime((string)$p['created']))),
+                    $sanitizer->entities($this->formats()->formatDateTime(strtotime((string)$p['created']))),
                     $status,
                     $answer,
                     $p['place'] ? '<span class="FpdPlace Fpd--orange">' . (int)$p['place'] . '</span>' : '',
-                    $this->renderRemoveParticipantButton($p),
+                    '<div class="FpdWinnerActions">' . $this->renderHideNameButton($p) . $this->renderRemoveParticipantButton($p) . '</div>',
                 ]);
             }
             $file = 'assets/admin/confirm.js';
             $config = $this->wire('config');
             $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
-            $intro = $this->note($sanitizer->entities($this->_('Remove a single participant, e.g. if somebody no longer wants to take part. Every email to the participants contains a link to withdraw the participation, which deletes the data at once. But many people ask by phone or email instead, or cannot find the email any more; under the GDPR you have to carry out such a deletion request anyway. Removing a winner whose prize has not been sent yet draws the place again at once; the new winner gets the winner email if the winner emails have already been sent. The log records the removal without the email address.')), 'slate', 'info-circle');
+            $intro = $this->note($sanitizer->entities($this->_('Remove a single participant, e.g. if somebody no longer wants to take part. The confirmation email and the reminder contain a link to withdraw the participation, which deletes the data at once. But many people ask by phone or email instead, or cannot find the email any more; under the GDPR you have to carry out such a deletion request anyway. Removing a winner whose prize has not been sent yet draws the place again at once; the new winner gets the winner email if the winner emails have already been sent. The log records the removal without the email address.')), 'slate', 'info-circle');
             if ($duplicates) {
-                $intro .= $this->note($sanitizer->entities(sprintf($this->_('%d entries could be the same person with different email addresses: same first and last name (and the same date of birth, if it is asked). This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), count($duplicates))), 'amber', 'clone');
+                $intro .= $this->note($sanitizer->entities(sprintf($this->_('%d entries could be the same person with different email addresses: same first and last name. This is only a hint, not a proof: check them before the draw and remove double entries if your terms of participation allow only one entry per person.'), count($duplicates))), 'amber', 'clone');
             }
             $out .= $this->card($this->_('All participants'), 'users', 'slate', $intro . $table->render(), $this->badge((string)count($participants), 'slate', 'users'), anchor: 'participants');
         }
@@ -1313,11 +1497,11 @@ class ProcessFrontendPrizeDraw extends Process
         }
         $autoDelete = $module->getAutoDeleteTime($draw);
         if ($autoDelete) {
-            $text = sprintf($this->_('The personal data is deleted automatically on %s.'), date('d.m.Y', $autoDelete));
+            $text = sprintf($this->_('The personal data is deleted automatically on %s.'), $this->formats()->formatDate($autoDelete));
             if (time() >= $autoDelete && ($waits = $module->autoDeleteBlockers($draw))) {
                 $text .= ' ' . $this->_('It waits:') . ' ' . implode(' ', $waits);
                 if (!$module->autoDeleteBlockers($draw, false) && ($forced = $module->getForcedDeleteTime($draw))) {
-                    $text .= ' ' . sprintf($this->_('If the prizes are not marked as sent, the data is deleted anyway on %s.'), date('d.m.Y', $forced));
+                    $text .= ' ' . sprintf($this->_('If the prizes are not marked as sent, the data is deleted anyway on %s.'), $this->formats()->formatDate($forced));
                 }
             }
             $body .= $this->note($this->wire('sanitizer')->entities($text), 'amber', 'clock-o');
@@ -1352,6 +1536,27 @@ class ProcessFrontendPrizeDraw extends Process
             . '<ul>' . $items . '</ul>'
             . $sanitizer->entities($this->_('Switch the cache off for these templates: Setup > Templates > (template) > Cache, and in the settings of ProCache. After the end of participation the cache is fine again, because the page then only shows the winners.'));
         return $this->note($text, 'amber', 'exclamation-triangle');
+    }
+
+    /**
+     * Button to withdraw the consent to the publication of the name of a participant who has not won (yet), e.g. after
+     * a request by email before the draw: if the participant wins later, the page shows "Winner (anonymous)".
+     * Winners have the same button in the list of winners.
+     * @param array $participant
+     * @return string empty without consent or for a winner
+     */
+    protected function renderHideNameButton(array $participant): string
+    {
+        if (!(int)($participant['publish_consent'] ?? 0) || (int)$participant['is_winner']) {
+            return '';
+        }
+        $sanitizer = $this->wire('sanitizer');
+        return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '#' . self::ANCHOR_PREFIX . 'participants">'
+            . $this->wire('session')->CSRF->renderInput()
+            . '<input type="hidden" name="participant" value="' . (int)$participant['id'] . '">'
+            . '<button type="submit" name="fpd_action" value="hidename" class="FpdBtn Fpd--slate FpdBtn--outline FpdBtn--small"'
+            . ' title="' . $sanitizer->entities($this->_('The participant agreed to the publication of the name. Withdraw the consent, e.g. after a request by email: if the participant wins, the page shows "Winner (anonymous)".')) . '">'
+            . '<i class="fa fa-user-secret" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Hide name')) . '</button></form>';
     }
 
     /**
@@ -1404,7 +1609,8 @@ class ProcessFrontendPrizeDraw extends Process
             $f = $modules->get('InputfieldTextarea');
             $f->attr('name', 'fpd_cancel_reason');
         }
-        $f->attr('value', '');
+        // empty, or the reason of the last test email (until the draw is cancelled)
+        $f->attr('value', (string)$this->wire('session')->getFor($this, 'cancelReason' . (int)$draw->id));
         $f->collapsed = Inputfield::collapsedNo;
         $f->label = $this->_('Reason for the cancellation');
         $f->description = $this->_('Sent to all confirmed participants and shown on the page of the prize draw instead of the form.');
@@ -1418,11 +1624,16 @@ class ProcessFrontendPrizeDraw extends Process
         $markup = $modules->get('InputfieldMarkup');
         $markup->attr('name', 'fpd_cancel_actions');
         $markup->skipLabel = Inputfield::skipLabelHeader;
+        $recipient = $this->prizeDraw()->getTestRecipient($draw);
         $markup->value = $this->wire('session')->CSRF->renderInput()
-            . '<div class="FpdActions"><button type="submit" name="fpd_action" value="cancel" class="FpdBtn Fpd--red" disabled'
+            . '<div class="FpdActions">'
+            // same test button as in "Message to the participants": outline, other color and icon than the red button
+            . ($recipient !== '' ? '<button type="submit" name="fpd_action" value="canceltest" class="FpdBtn Fpd--indigo FpdBtn--outline" disabled>'
+                . '<i class="fa fa-flask" aria-hidden="true"></i> ' . $sanitizer->entities(sprintf($this->_('Send a test email to %s'), $recipient)) . '</button>' : '')
+            . '<button type="submit" name="fpd_action" value="cancel" class="FpdBtn Fpd--red" disabled'
             . ' data-confirm="' . $sanitizer->entities($question) . '">'
             . '<i class="fa fa-ban" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Cancel prize draw')) . '</button></div>'
-            . $this->note($sanitizer->entities($this->_('The button can only be clicked when the reason for the cancellation has been entered.')), 'slate', 'info-circle');
+            . $this->note($sanitizer->entities($this->_('The buttons can only be clicked when the reason for the cancellation has been entered. The test email goes only to you, with the placeholders filled in with sample data; the prize draw is not cancelled. Before the cancellation, the browser asks once more.')), 'slate', 'info-circle');
         $form->add($markup);
 
         $body = '<p class="FpdCard__text">' . $this->_('Cancels the prize draw before the winners are drawn, e.g. because a sponsor withdrew. All confirmed participants get an email with the reason, and the page shows the reason instead of the form. Nothing is drawn or sent any more. This cannot be undone.') . '</p>'
@@ -1451,6 +1662,223 @@ class ProcessFrontendPrizeDraw extends Process
             }
         }
         return $this->card($this->_('Cancelled'), 'ban', 'red', $body, $this->renderStatusBadge($draw), anchor: 'draw');
+    }
+
+    /**
+     * Export of the year report: choose a year with drawn prize draws and download the PDF
+     * @param PageArray $draws
+     * @return string
+     */
+    protected function renderYearReportExport(PageArray $draws): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $years = YearReport::years($this->yearReportDraws($draws, false));
+        $out = '<h3 class="FpdPrizeValues__report">' . $sanitizer->entities($this->_('Reports as PDF')) . '</h3>'
+            . '<p class="FpdCard__text">' . $sanitizer->entities($this->_('PDF with all prize draws whose winners were drawn in the chosen year or month (the day of the draw decides), the drawn prizes with their values and the totals.')) . '</p>';
+        if (!$years) {
+            return $out . $this->note($sanitizer->entities($this->_('No prize draw has been drawn yet, so there is no year report.')), 'slate', 'info-circle');
+        }
+        $current = (int)date('Y');
+        $chosen = in_array($current, $years, true) ? $current : $years[0];
+        $options = '';
+        foreach ($years as $year) {
+            $options .= '<option value="' . $year . '"' . ($year === $chosen ? ' selected' : '') . '>' . $year . '</option>';
+        }
+        $months = '<option value="">' . $sanitizer->entities($this->_('Whole year')) . '</option>';
+        foreach ($this->monthNames() as $number => $name) {
+            $months .= '<option value="' . $number . '">' . $sanitizer->entities($name) . '</option>';
+        }
+        return $out . '<form class="FpdPrizeValues__filter" method="get" action="./report/">'
+            . '<label for="fpd-report-year">' . $sanitizer->entities($this->_('Year of the draw')) . '</label> '
+            . '<select id="fpd-report-year" name="year" class="uk-select uk-form-small">' . $options . '</select> '
+            . '<label for="fpd-report-month">' . $sanitizer->entities($this->_('Month')) . '</label> '
+            . '<select id="fpd-report-month" name="month" class="uk-select uk-form-small">' . $months . '</select> '
+            . '<button type="submit" class="FpdBtn Fpd--orange"><i class="fa fa-file-pdf-o" aria-hidden="true"></i> '
+            . $sanitizer->entities($this->_('Export report as PDF')) . '</button></form>';
+    }
+
+    /**
+     * Names of the months in the language of the user, 1 = January
+     * @return array<int, string>
+     */
+    public function monthNames(): array
+    {
+        return [
+            1 => $this->_('January'), 2 => $this->_('February'), 3 => $this->_('March'), 4 => $this->_('April'),
+            5 => $this->_('May'), 6 => $this->_('June'), 7 => $this->_('July'), 8 => $this->_('August'),
+            9 => $this->_('September'), 10 => $this->_('October'), 11 => $this->_('November'), 12 => $this->_('December'),
+        ];
+    }
+
+    /**
+     * The data of the year report for every draw
+     * @param PageArray $draws
+     * @param bool $withPrizes false: only the dates (for the list of the years)
+     * @return array input of YearReport::build()
+     */
+    public function yearReportDraws(PageArray $draws, bool $withPrizes = true): array
+    {
+        $module = $this->prizeDraw();
+        $rows = [];
+        foreach ($draws as $draw) {
+            $drawnAt = (int)$draw->getUnformatted('fpd_drawn_at');
+            if (!$drawnAt) {
+                continue;
+            }
+            $row = [
+                'id' => (int)$draw->id,
+                'title' => (string)$draw->getUnformatted('title'),
+                'drawnAt' => $drawnAt,
+                'cancelled' => $module->isCancelled($draw),
+                'prizes' => [],
+                'drawnPlaces' => 0,
+            ];
+            if ($withPrizes) {
+                $row['prizes'] = $module->getPrizes($draw);
+                // the places 1 to n are drawn: as many as there were participants in the draw, at most one per place
+                $row['drawnPlaces'] = min((int)$draw->getUnformatted('fpd_participants_total'), $module->getNumberOfWinners($draw));
+            }
+            $rows[] = $row;
+        }
+        return $rows;
+    }
+
+    /**
+     * The year report (or the report of one month) as PDF
+     * @param int $year
+     * @param bool $compress false: readable content (tests)
+     * @param array|false|null $fonts null: the Unicode fonts of the module, false: Helvetica (tests)
+     * @param int|null $month 1 to 12: report of this month, null: the whole year
+     * @return string
+     */
+    public function buildYearReport(int $year, bool $compress = true, array|false|null $fonts = null, ?int $month = null): string
+    {
+        return $this->buildReport($year, $month, $compress, $fonts)['pdf'];
+    }
+
+    /**
+     * Domain of the site for the heading of the reports, without "www." (also in the cron job, where there is no
+     * request: then the first host of $config->httpHosts)
+     * @return string e.g. "example.com", empty if unknown
+     */
+    public function reportDomain(): string
+    {
+        $config = $this->wire('config');
+        $host = (string)$config->httpHost;
+        if ($host === '' || $host === 'localhost') {
+            $hosts = (array)$config->httpHosts;
+            $host = (string)($hosts[0] ?? $host);
+        }
+        $host = strtolower(preg_replace('/:\d+$/', '', trim($host)));
+        return (string)preg_replace('/^www\./', '', $host);
+    }
+
+    /**
+     * Data of the report of a year or of one month (without PDF): the day of the draw decides
+     * @param int $year
+     * @param int|null $month 1 to 12, null: the whole year
+     * @return array result of YearReport::build()
+     */
+    public function reportData(int $year, ?int $month = null): array
+    {
+        $month = $month !== null && $month >= 1 && $month <= 12 ? $month : null;
+        $start = mktime(0, 0, 0, $month ?? 1, 1, $year);
+        $end = $month ? mktime(0, 0, 0, $month + 1, 1, $year) : mktime(0, 0, 0, 1, 1, $year + 1);
+        // only the draws of this period are loaded (day of the draw)
+        $draws = $this->wire('pages')->find('template=' . FrontendPrizeDraw::TEMPLATE . ', include=all, fpd_drawn_at>=' . $start . ', fpd_drawn_at<' . $end);
+        return YearReport::build($this->yearReportDraws($draws), $year, $month);
+    }
+
+    /**
+     * Report of a year or of one month: the day of the draw decides
+     * @param int $year
+     * @param int|null $month 1 to 12: report of this month, null: the whole year
+     * @param bool $compress false: readable content (tests)
+     * @param array|false|null $fonts null: the Unicode fonts of the module, false: Helvetica (tests)
+     * @return array ['report' => data of YearReport::build(), 'pdf' => string, 'title' => e.g. "Month report prize draws December 2026",
+     *     'filename' => without ".pdf", 'month' => int|null]
+     */
+    public function buildReport(int $year, ?int $month = null, bool $compress = true, array|false|null $fonts = null): array
+    {
+        $report = $this->reportData($year, $month);
+        $month = $report['month'];
+        if ($month) {
+            $report['label'] = $this->monthNames()[$month] . ' ' . $year;
+        }
+        $texts = $this->yearReportTexts($month !== null);
+        if (!$month) {
+            // year report: state of the warning threshold for the drawn prizes
+            $limit = $this->prizeDraw()->prizeLimitStatus($year, (int)$report['total']);
+            if ($limit['level'] !== 'none') {
+                $texts['limitNote'] = $limit['text'];
+                $texts['limitLevel'] = $limit['level'];
+            }
+        }
+        $filename = $month ? sprintf($this->_('month-report-prize-draws-%1$d-%2$02d'), $year, $month) : sprintf($this->_('year-report-prize-draws-%d'), $year);
+        return [
+            'report' => $report,
+            'pdf' => YearReport::pdf($report, $texts, time(), $compress, $fonts),
+            'title' => $texts['title'] . ' ' . $report['label'],
+            'filename' => (string)$this->wire('sanitizer')->filename($filename),
+            'month' => $month,
+        ];
+    }
+
+    /**
+     * Translated texts of the year or month report
+     * @param bool $month report of one month
+     * @return array
+     */
+    protected function yearReportTexts(bool $month = false): array
+    {
+        $domain = $this->reportDomain();
+        return [
+            'title' => $month ? $this->_('Month report prize draws') : $this->_('Year report prize draws'),
+            'heading' => $domain === '' ? ($month ? $this->_('Month report prize draws') : $this->_('Year report prize draws'))
+                : sprintf($month ? $this->_('Month report prize draws on %s') : $this->_('Year report prize draws on %s'), $domain),
+            'year' => $month ? $this->_('Report period') : $this->_('Report year'),
+            'created' => $this->_('Created on'),
+            'drawn' => $this->_('Draw on'),
+            'prizesCount' => $this->_('Drawn prizes: %d'),
+            'place' => $this->_('Place'),
+            'prize' => $this->_('Prize'),
+            'value' => $this->_('Value in euros'),
+            'total' => $this->_('Total of the prize draw'),
+            'continued' => $this->_('(continued)'),
+            'none' => $month ? $this->_('No prize draw was drawn in this month.') : $this->_('No prize draw was drawn in this year.'),
+            'noPrizes' => $this->_('No prizes were drawn in this prize draw.'),
+            'summary' => $month ? $this->_('Summary') : $this->_('Summary of the year'),
+            'drawsCount' => $this->_('Drawn prize draws'),
+            'itemsCount' => $this->_('Drawn prizes'),
+            'totalAll' => $this->_('Total of all drawn prizes'),
+            'page' => $this->_('Page %1$d of %2$d'),
+            // formats of the module configuration
+            'dateFormat' => $this->prizeDraw()->getDateFormat(),
+            'dateTimeFormat' => $this->prizeDraw()->getDateTimeFormat(),
+            'money' => $this->prizeDraw()->getMoneyFormat(),
+        ];
+    }
+
+    /**
+     * Download of the report as PDF: a year (?year=2026) or a month (?year=2026&month=12)
+     * @return void
+     */
+    public function ___executeReport(): void
+    {
+        $input = $this->wire('input');
+        $year = (int)$input->get('year');
+        if ($year < 2000 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+        $month = (int)$input->get('month');
+        $month = $month >= 1 && $month <= 12 ? $month : null;
+        $built = $this->buildReport($year, $month);
+        $pdf = $built['pdf'];
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $built['filename'] . '.pdf"');
+        header('Content-Length: ' . strlen($pdf));
+        echo $pdf;
+        exit;
     }
 
     /**
