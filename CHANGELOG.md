@@ -20,7 +20,7 @@
   (`ProcessFrontendPrizeDraw::getTodos()`).
 - Setup check above the tabs of the module configuration: warnings and notes about settings that are missing or may
   cause problems (sender or return address of another domain, no manager with an email address, a draw without a
-  manager, no organizer, no cron job, no privacy page, automatic deletion off, letter without the PHP extension zip),
+  manager, no organizer, no cron job, automatic deletion off, letter without the PHP extension zip),
   each with a link to its tab (`FrontendPrizeDraw::getSetupChecks()`, hookable).
 - Module configuration **Inform the winners about the shipping** (with "Mark prizes as sent", off by default): when a
   prize sent by post is marked as sent, the winner gets an email that the prize is on its way, with the delivery

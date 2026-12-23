@@ -1895,9 +1895,6 @@
         "fb8b99c077b27aedfc6224cfbe212c14": {
             "text": "Es läuft kein Cronjob: LazyCron erledigt die Arbeit bei Seitenaufrufen, daher können E-Mails, Erinnerungen und die automatische Ziehung auf einer Website mit wenigen Besuchern verspätet sein."
         },
-        "afd8f6e5b8a535371534e212af158425": {
-            "text": "Keine Seite mit der Datenschutzerklärung gewählt: Die Teilnahmebedingungen können nicht darauf verlinken."
-        },
         "a4987f6163c4f3ee34728333ced2cca8": {
             "text": "Die automatische Löschung der personenbezogenen Daten ist ausgeschaltet: Lösche die Daten beendeter Gewinnspiele von Hand (DSGVO)."
         },

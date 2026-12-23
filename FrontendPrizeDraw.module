@@ -8273,10 +8273,6 @@ JS;
         if ($this->getCronState() !== Rules::CRON_ACTIVE) {
             $checks[] = ['level' => 'info', 'text' => $this->_('No cron job runs: LazyCron does the work on page views, so emails, reminders and the automatic draw can be late on a site with few visitors.'), 'tab' => 'mails'];
         }
-        $privacy = (int)$this->get('privacyPage');
-        if (!$privacy || !$this->wire('pages')->get($privacy)->id) {
-            $checks[] = ['level' => 'warning', 'text' => $this->_('No page with the privacy policy chosen: the terms of participation cannot link to it.'), 'tab' => 'privacy'];
-        }
         if (!$this->getDeleteAfterDays()) {
             $checks[] = ['level' => 'info', 'text' => $this->_('The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'), 'tab' => 'privacy'];
         }

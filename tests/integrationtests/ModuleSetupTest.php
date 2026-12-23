@@ -146,6 +146,7 @@ final class ModuleSetupTest extends TestCase
     {
         $module = $this->module();
         $saved = ['organizer' => $module->get('organizer'), 'privacyPage' => $module->get('privacyPage'), 'deleteAfterDays' => $module->get('deleteAfterDays')];
+        // no warning without a privacy page: the modal shows the data protection notice right after the terms
         try {
             $module->set('organizer', '');
             $module->set('privacyPage', 0);
@@ -157,8 +158,8 @@ final class ModuleSetupTest extends TestCase
                 $this->assertTrue($check['tab'] === '' ? !empty($check['url']) : in_array($check['tab'], $tabs, true), 'a link to a tab or a page');
             }
             $texts = array_column($checks, 'text');
+            $this->assertNotContains($this->t('No page with the privacy policy chosen: the terms of participation cannot link to it.'), $texts);
             foreach (['No organizer entered: the terms of participation and the privacy notice show only the sender name.',
-                         'No page with the privacy policy chosen: the terms of participation cannot link to it.',
                          'The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'] as $text) {
                 $this->assertContains($this->t($text), $texts);
             }
@@ -166,7 +167,6 @@ final class ModuleSetupTest extends TestCase
             $this->api()->wire($inputfields);
             $module->getModuleConfigInputfields($inputfields);
             $html = (string)$inputfields->getChildByName('setupCheck')->attr('value');
-            $this->assertStringContainsString('FpdCheck--warning', $html);
             $this->assertStringContainsString('href="#FpdCfgTab_privacy" data-fpd-tab="privacy"', $html);
 
             $module->set('organizer', 'Verein Beispiel');

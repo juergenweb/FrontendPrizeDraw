@@ -654,7 +654,7 @@ Modules > FrontendPrizeDraw: sender email address (default: admin email of the s
 (default: the template of FrontendForms).
 
 Above the tabs a setup check lists settings that are missing or may cause problems (e.g. a sender address of another
-domain, no privacy page, no cron job), each with a link to its tab. The overview of the prize draws starts with a card
+domain, no cron job, automatic deletion off), each with a link to its tab. The overview of the prize draws starts with a card
 "To do": what the managers have to do for each draw, with a button to the place.
 
 The settings are grouped on seven tabs:
