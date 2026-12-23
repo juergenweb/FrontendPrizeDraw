@@ -709,6 +709,8 @@ final class ParticipationTest extends TestCase
             $get->offsetSet(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, (string)$draw->id);
             $get->offsetSet(\ProcessWire\FrontendPrizeDraw::CONFIRM_PARAM, $match[1]);
             $this->module()->render($draw);
+            $this->assertNotContains(sprintf('Draw %d: participant %d confirmed.', $draw->id, $id), $logs, 'the link alone confirms nothing');
+            $this->module()->confirmParticipant($draw, Rules::hashToken($match[1]));
             $this->assertContains(sprintf('Draw %d: participant %d confirmed.', $draw->id, $id), $logs);
 
             $all = implode("\n", $logs);
@@ -732,10 +734,20 @@ final class ParticipationTest extends TestCase
         $get->offsetSet(\ProcessWire\FrontendPrizeDraw::CONFIRM_PARAM, $match[1]);
 
         $this->assertTrue($this->module()->disableCacheForConfirmation(), 'the confirmation never comes from the template cache');
+        $this->assertSame('confirm', $this->module()->getLinkType($draw), 'the type of the link for the heading of the template');
 
-        $html = $this->module()->render($draw);
-        $this->assertStringContainsString('Anna', $html);
-        $this->assertStringNotContainsString('<form', $html, 'only the confirmation is shown');
+        // the link only opens the page with the button (email scanners open links)
+        $html = html_entity_decode($this->module()->render($draw), ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString(sprintf($this->t('%1$s, please confirm your participation in "%2$s" with the following button. Your participation is only complete after you have clicked the button.'), 'Anna', (string)$draw->title), $html);
+        $this->assertStringContainsString('fpd-confirm-' . $draw->id, $html, 'the form with the button');
+        $this->assertStringContainsString($this->t('Confirm participation', [], 'src/ConfirmForm.php'), $html);
+        $this->assertStringNotContainsString('class="fpd-form"', $html, 'only the button, not the form to take part');
+        $this->assertSame(ParticipantRepository::STATUS_PENDING, (int)$this->row($draw->id, 'anna@example.com')['status'], 'opening the link confirms nothing');
+
+        // the button confirms
+        $confirmed = $this->module()->confirmParticipant($draw, Rules::hashToken($match[1]));
+        $this->assertSame('Anna', $confirmed['firstname']);
+        $this->assertNull($this->module()->confirmParticipant($draw, Rules::hashToken($match[1])), 'only once');
         $this->assertSame(ParticipantRepository::STATUS_CONFIRMED, (int)$this->row($draw->id, 'anna@example.com')['status']);
 
         // the same link again: already confirmed, not "confirmed" a second time
@@ -824,6 +836,37 @@ final class ParticipationTest extends TestCase
         $this->assertStringContainsString('Hallo Eva &lt;b&gt; &lt;script&gt;', $mail->bodyHTML, 'texts and names are escaped');
         $this->assertStringContainsString('<a href="', $mail->bodyHTML, 'the link is a real link');
         $this->assertStringContainsString('fpd_withdraw=', $mail->body, 'without {withdrawlink} the text about withdrawing is added');
+    }
+
+    /** Confirmation and reminder: two links with the consent to the publication, one to withdraw and one for the name */
+    public function testTheEmailsHaveAnOwnLinkForThePublicationOfTheName(): void
+    {
+        $draw = $this->createDraw();
+        $module = $this->module();
+        $hint = $this->t('Do you want to keep taking part, but your name should not be published if you win? Then you can withdraw only your consent to the publication with the following link:');
+        $module->registerParticipant($draw, ['firstname' => 'Eva', 'lastname' => 'B', 'email' => 'eva-publish@example.com', 'publish' => 1]);
+        $row = $this->row($draw->id, 'eva-publish@example.com');
+        $html = html_entity_decode((string)$this->mails[0]->bodyHTML, ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($hint, $html, 'with consent: the hint');
+        $this->assertStringContainsString('>' . $this->t('Withdraw participation') . '</a>', $html, 'the link to withdraw');
+        $this->assertStringContainsString('>' . $this->t('Do not publish my name') . '</a>', $html, 'the own link for the name');
+        $body = (string)$this->mails[0]->body;
+        $this->assertStringContainsString($module->getWithdrawUrl($draw, $row), $body);
+        $this->assertStringContainsString($module->getHideNameUrl($draw, $row), $body, 'also in the text version');
+        $this->assertSame(1, substr_count($body, 'fpd_withdraw='));
+        $this->assertSame(1, substr_count($body, 'fpd_hidename='));
+
+        $this->mails = [];
+        $module->registerParticipant($draw, ['firstname' => 'Otto', 'lastname' => 'B', 'email' => 'otto-nopublish@example.com']);
+        $html = html_entity_decode((string)$this->mails[0]->bodyHTML, ENT_QUOTES, 'UTF-8');
+        $this->assertStringNotContainsString($hint, $html, 'without consent: no hint');
+        $this->assertStringNotContainsString('fpd_hidename=', (string)$this->mails[0]->body, 'without consent: no link for the name');
+        $this->assertStringContainsString('>' . $this->t('Withdraw participation') . '</a>', $html);
+
+        // the reminder: the same two links
+        $this->mails = [];
+        $this->assertTrue($module->sendReminderMail($draw, $row, 'https://example.com/confirm'));
+        $this->assertStringContainsString($module->getHideNameUrl($draw, $row), (string)$this->mails[0]->body, 'the reminder with consent');
     }
 
     public function testThePlaceholderOfTheLinkToWithdraw(): void

@@ -135,7 +135,7 @@ bei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({e
 "The prizes","Die Preise","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","faae6f48472b456fe427f4eeb416b3a8"
 "Preview of a draft: visitors do not see this prize draw yet, and entries are not saved. Publish the prize draw in the page editor to start it.","Vorschau eines Entwurfs: Besucher sehen dieses Gewinnspiel noch nicht, und Teilnahmen werden nicht gespeichert. Veröffentliche das Gewinnspiel im Seiteneditor, um es zu starten.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1fbcdd69f17baf0fc8c3389bbe20d99c"
 "Sorry, your confirmation came too late: the winners have already been drawn.","Leider kam deine Bestätigung zu spät: Die Gewinner wurden bereits ausgelost.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","3d9b3f4ac50b31215208fd93ff3f4025"
-"Thank you, %s! Your participation is confirmed. Good luck!","Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1fece06b88ff11889709b83889ff558b"
+"%1$s, please confirm your participation in ""%2$s"" with the following button. Your participation is only complete after you have clicked the button.","%1$s, bitte bestätige deine Teilnahme an „%2$s“ mit dem folgenden Button. Erst nach dem Klick auf den Button ist deine Teilnahme abgeschlossen.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","bd6507a18dc91d64f044a62ba9dfb5ca"
 "%s, you have already confirmed your participation. You do not need to do anything else, good luck!","%s, du hast deine Teilnahme bereits bestätigt. Du musst nichts weiter tun – viel Glück!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1bfcc9319198bc8c3647d6370dcc3281"
 "This confirmation link is invalid or has already been used.","Dieser Bestätigungslink ist ungültig oder wurde bereits verwendet.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","b533d3c403e3fb9d85c92624d521d770"
 "This prize draw starts on %s.","Dieses Gewinnspiel startet am %s.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","52f7825ea1f50937c4cdc50222293210"
@@ -166,7 +166,7 @@ bei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({e
 "This is not a prize draw.","Das ist kein Gewinnspiel.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9b101e97cf8e8b77bd09c06063b33d11"
 "This participant is not a winner.","Diese Person ist kein Gewinner.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4a3ac2ad566058daadf70672bff5783c"
 "Congratulations!","Herzlichen Glückwunsch!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1a81759353d36dbd31059fc261af0aa2"
-"Thank you for taking part!","Danke fürs Mitmachen!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8edcc7561c10078ef600996c78a22679"
+"Thank you for taking part!","Danke für deine Teilnahme!","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8edcc7561c10078ef600996c78a22679"
 "The prize draw is a draft: there are no participants yet. Test emails are possible.","Das Gewinnspiel ist ein Entwurf: Es gibt noch keine Teilnehmer. Test-E-Mails sind möglich.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","fbd6a66310cc9679429e0bd158fb1125"
 "The previous message is still being sent. A new message can be sent when it is finished.","Die vorige Nachricht wird noch versendet. Eine neue Nachricht kann gesendet werden, sobald sie fertig ist.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ed2af4be7e1b06c8b98b4d617a2d74eb"
 "Please enter the subject and the text of the message (at least in the default language).","Bitte Betreff und Text der Nachricht eingeben (mindestens in der Standardsprache).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5b164bf26f2d63f6de3daf52c0e8c8bb"
@@ -289,7 +289,7 @@ Du kannst den Preis jetzt verschicken.","","site/modules/FrontendPrizeDraw/Front
 "Insert the text of the module to edit it","Text des Moduls zum Bearbeiten einfügen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","40f0e70ff6682542de2d9e3b9d2dec4c"
 "Organizer","Veranstalter","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","dcd46de9a3b3accf80e479e41811bc9d"
 "The organizer of the prize draw ""{title}"" is:","Veranstalter des Gewinnspiels „{title}“ ist:","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e9c1d6330dcde4bb0248458fd6075aae"
-"Participation is free of charge and does not depend on the purchase of goods or services. The prize draw runs from {start} up to and including {end}{timezone}. Every person may take part only once. The participation is only valid after the email address has been confirmed with the link in the confirmation email.","Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Das Gewinnspiel läuft vom {start} bis einschließlich {end}{timezone}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt wurde.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","f18123b38bfd91a7690d8e2cf46a78e4"
+"Participation is free of charge and does not depend on the purchase of goods or services. The prize draw runs from {start} up to and including {end}{timezone}. Every person may take part only once. The participation is only valid after the email address has been confirmed with the link in the confirmation email and the button on the page that opens.","Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Das Gewinnspiel läuft vom {start} bis einschließlich {end}{timezone}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail und dem Button auf der anschließend geöffneten Seite bestätigt wurde.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a2a160b51d5876501733bec7b57d6bbb"
 "The details given when taking part (for example name, email address and the confirmation of the minimum age) must be true. The organizer may ask winners to prove them, for example the age with an official photo ID. If details are false, the participation is invalid and a prize can also be withdrawn afterwards.","Die bei der Teilnahme gemachten Angaben (zum Beispiel Name, E-Mail-Adresse und die Bestätigung des Mindestalters) müssen der Wahrheit entsprechen. Der Veranstalter kann von Gewinnern einen Nachweis verlangen, zum Beispiel des Alters durch einen amtlichen Lichtbildausweis. Bei falschen Angaben ist die Teilnahme ungültig und ein Gewinn kann auch nachträglich aberkannt werden.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a35a24ecfb6cea4f9e60df142752b3d5"
 "Prizes to be won","Gewinne","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a59ead0da6efb7d63b9b166d7786ffd2"
 "The following prizes are given away:","Folgende Gewinne werden verlost:","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","57cf9e5a66b44478ab2e769e2c6cd5b9"
@@ -388,7 +388,7 @@ Du kannst den Preis jetzt verschicken.","","site/modules/FrontendPrizeDraw/Front
 "Language of the page, time of the registration and of the confirmation of the email address","Sprache der Seite, Zeitpunkt der Anmeldung und der Bestätigung der E-Mail-Adresse","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","7934360ae568d4f8f850174bffbf602b"
 "Providing the data marked as required is necessary for participation in the prize draw. Without it, participation is not possible.","Die Angabe der als erforderlich gekennzeichneten Daten ist für die Teilnahme am Gewinnspiel notwendig. Ohne diese Angaben ist eine Teilnahme nicht möglich.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ebca14e4b14529f1ef2fc183c2286c1e"
 "The consent to the publication of the first name and the initial of the last name in case of a win, on the other hand, is voluntary. It is not a requirement for participation in the prize draw and has no influence on the chance of winning. If you do not agree, you have no disadvantages whatsoever. In this case the winner is listed anonymously on the page of the prize draw as ""Winner (anonymous)"".","Die Zustimmung zur Veröffentlichung des Vornamens und des Anfangsbuchstabens des Nachnamens im Gewinnfall ist hingegen freiwillig. Sie ist keine Voraussetzung für die Teilnahme am Gewinnspiel und hat keinen Einfluss auf die Gewinnchance. Wenn Sie nicht zustimmen, entstehen Ihnen keinerlei Nachteile. In diesem Fall wird der Gewinner auf der Gewinnspielseite anonym als „Gewinner/in (anonym)“ angeführt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ae1dea65b4174e3507b835df3ff35f2e"
-"The participation is only valid after you have confirmed your email address with the link in the confirmation email (double opt-in).","Die Teilnahme ist erst gültig, wenn Sie Ihre E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt haben (Double-Opt-in-Verfahren).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","115fdf160773e5983c52e98f5f0b1c9a"
+"The participation is only valid after you have confirmed your email address with the link in the confirmation email and the button on the page that opens (double opt-in).","Die Teilnahme ist erst gültig, wenn Sie Ihre E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail und dem Button auf der anschließend geöffneten Seite bestätigt haben (Double-Opt-in-Verfahren).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","bcdb12c7874c30ebc8d1f5a43c81ac25"
 "The processing of your personal data to carry out and complete the prize draw is based on Art. 6 (1) (b) GDPR (performance of a contract or steps prior to entering into a contract). We use the data only for the prize draw and inform you only about it, for example about a technical problem or a changed date; we do not use it for advertising or newsletters.","Die Verarbeitung Ihrer personenbezogenen Daten zur Durchführung und Abwicklung des Gewinnspiels erfolgt auf Grundlage von Art. 6 Abs. 1 lit. b DSGVO (Erfüllung eines Vertrags bzw. Durchführung vorvertraglicher Maßnahmen). Wir verwenden die Daten ausschließlich für das Gewinnspiel und informieren Sie nur darüber, etwa über ein technisches Problem oder einen geänderten Termin; für Werbung oder Newsletter verwenden wir sie nicht.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","577f6b9d6834be17e287da6ec1d4213d"
 "When the page of the prize draw is called up, the web server processes technically necessary access data, in particular the IP address and the date and time of the access. The processing is based on Art. 6 (1) (f) GDPR. Our legitimate interest is to ensure the secure and trouble-free operation of the page of the prize draw and to be able to detect and prevent technical attacks and misuse.","Beim Aufruf der Gewinnspielseite verarbeitet der Webserver technisch erforderliche Zugriffsdaten, insbesondere die IP-Adresse sowie Datum und Uhrzeit des Zugriffs. Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse besteht darin, den sicheren und störungsfreien Betrieb der Gewinnspielseite zu gewährleisten sowie technische Angriffe und Missbrauch erkennen und verhindern zu können.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e8b85d961ff0a3bce90f961c04b8041a"
 "The legal basis is the consent, Art. 6 (1) (a) GDPR.","Rechtsgrundlage ist die Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","bf46f2b2705616a4da17019024b56fb6"
@@ -432,6 +432,8 @@ Du kannst den Preis jetzt verschicken.","","site/modules/FrontendPrizeDraw/Front
 "As a rule, the personal data of the participants who were not determined as winners is deleted at the latest %d days after the end of participation.","Die personenbezogenen Daten der Teilnehmer, die nicht als Gewinner ermittelt wurden, werden grundsätzlich spätestens %d Tage nach dem Teilnahmeschluss gelöscht.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","36669f2ac5448ba181d28bc8aaf5a9c2"
 "The personal data of the participants who were not determined as winners is deleted after the prize draw has been completed.","Die personenbezogenen Daten der Teilnehmer, die nicht als Gewinner ermittelt wurden, werden nach Abschluss des Gewinnspiels gelöscht.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","591e684247e0f3106e17e567a1016227"
 "Competent data protection authority:","Zuständige Datenschutzbehörde:","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1b2d82db02998da717193eba17ae6f18"
+"Do you want to keep taking part, but your name should not be published if you win? Then you can withdraw only your consent to the publication with the following link:","Du möchtest weiter teilnehmen, aber dein Name soll im Gewinnfall nicht veröffentlicht werden? Dann kannst du über den folgenden Link nur deine Einwilligung zur Veröffentlichung zurückziehen:","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","71387380608af627af54d0339b0255da"
+"Do not publish my name","Meinen Namen nicht veröffentlichen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","0eeb0c8d97f22378597951ca8a5642b7"
 "Withdraw participation","Teilnahme zurückziehen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","de0a466f38a9615a5e77bd3c4ab95d13"
 "Decline prize","Auf den Gewinn verzichten","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","b1629266c3a804301e1fedef8c1026ca"
 "If you no longer want to take part, you can withdraw your participation here. Your data will then be deleted:
@@ -481,11 +483,11 @@ Wir drücken dir beim nächsten Mal die Daumen!","","site/modules/FrontendPrizeD
 
 thank you for taking part in ""{title}"".
 
-Please confirm your email address by clicking the following link. Only confirmed entries take part in the draw:
+Please confirm your email address: click the following link and then the button on the page that opens. Only then is your participation complete. Only confirmed entries take part in the draw:
 
 {confirmlink}
 
-If you did not take part or no longer want to take part in the prize draw, simply click the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.
+If you did not take part or no longer want to take part, you can withdraw your participation with the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.
 
 {withdrawlink}
 
@@ -493,22 +495,22 @@ If you do nothing and ignore this email, you will receive one more reminder that
 
 danke für deine Teilnahme an „{title}“.
 
-Bitte bestätige deine E-Mail-Adresse mit einem Klick auf den folgenden Link. Nur bestätigte Teilnahmen kommen in die Auslosung:
+Bitte bestätige deine E-Mail-Adresse: Klicke auf den folgenden Link und danach auf der geöffneten Seite auf den Button „Teilnahme bestätigen“. Erst dann ist deine Teilnahme abgeschlossen. Nur bestätigte Teilnahmen kommen in die Auslosung:
 
 {confirmlink}
 
-Falls du nicht teilgenommen hast oder nicht mehr am Gewinnspiel teilnehmen möchtest, kannst du einfach auf den nachfolgenden Link klicken. Deine Daten werden daraufhin umgehend gelöscht und du erhältst keine weiteren E-Mails zu diesem Gewinnspiel.
+Falls du nicht teilgenommen hast oder nicht mehr teilnehmen möchtest, kannst du deine Teilnahme über den folgenden Link zurückziehen. Deine Daten werden dann sofort gelöscht und du erhältst keine weiteren E-Mails zu diesem Gewinnspiel.
 
 {withdrawlink}
 
-Wenn du nichts unternimmst und diese E-Mail ignorierst, erhältst du noch eine Erinnerung, dass deine E-Mail-Adresse noch nicht bestätigt wurde.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e2187e91fc828d630a527e7901f02311"
+Wenn du nichts unternimmst und diese E-Mail ignorierst, erhältst du noch eine Erinnerung, dass deine E-Mail-Adresse noch nicht bestätigt wurde.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1b4a8b4420a209d5e2dd9c5fd827a639"
 "Reminder to confirm the participation","Erinnerung an die Bestätigung","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","35c101c2c8ae312c23777a0f09f49b63"
 "Reminder: please confirm your participation in ""{title}""","Erinnerung: Bitte bestätige deine Teilnahme an „{title}“","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","58d6b79384474e3180ecb09f04ca2042"
 "Hello {firstname},
 
 you have taken part in ""{title}"", but you have not confirmed your email address yet. Only confirmed entries take part in the draw.
 
-Please confirm your participation with the following link:
+Please confirm your participation: click the following link and then the button on the page that opens. Only then is your participation complete.
 
 {confirmlink}
 
@@ -516,11 +518,11 @@ If you did not take part, simply ignore this email. You will not get any further
 
 du hast bei „{title}“ mitgemacht, deine E-Mail-Adresse aber noch nicht bestätigt. Nur bestätigte Teilnahmen kommen in die Verlosung.
 
-Bitte bestätige deine Teilnahme mit folgendem Link:
+Bitte bestätige deine Teilnahme: Klicke auf den folgenden Link und danach auf der geöffneten Seite auf den Button „Teilnahme bestätigen“. Erst dann ist deine Teilnahme abgeschlossen.
 
 {confirmlink}
 
-Falls du nicht teilgenommen hast, ignoriere diese E-Mail einfach. Du bekommst keine weitere Erinnerung.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d17d3e07a4562b8045a93f5787277012"
+Falls du nicht teilgenommen hast, ignoriere diese E-Mail einfach. Du bekommst keine weitere Erinnerung.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4c6d21b3a40346e3da739f29e316933a"
 "Winner email","Gewinner-E-Mail","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","f0b4199fc5d39d7da5d03bd0b14ade8f"
 "Congratulations! You have won in ""{title}""","Herzlichen Glückwunsch! Du hast bei „{title}“ gewonnen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","74a71e064ccf0cf2df92bcc227044b39"
 "Hello {firstname},
@@ -576,7 +578,8 @@ Danke für dein Verständnis.","","site/modules/FrontendPrizeDraw/FrontendPrizeD
 "This link is invalid, or the participation has already been withdrawn.","Dieser Link ist ungültig, oder die Teilnahme wurde bereits zurückgezogen.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","664cde9c7488818b750eb0e39001cae2"
 "%1$s, you have won the %2$s prize in ""%3$s"". If you decline the prize, it goes to another participant at once and your data is deleted.","%1$s, du hast bei „%3$s“ den %2$s Preis gewonnen. Wenn du auf den Gewinn verzichtest, geht er sofort an eine andere Person und deine Daten werden gelöscht.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a78a68ab3a980f809ed465310ac5beb7"
 "%1$s, do you want to withdraw your participation in ""%2$s""? Your data will then be deleted, and you no longer take part in the draw.","%1$s, möchtest du deine Teilnahme an „%2$s“ zurückziehen? Deine Daten werden dann gelöscht und du nimmst nicht mehr an der Verlosung teil.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","db47a3a6f67fb264b7a25f6dce9f295b"
-"Or only withdraw your consent to the publication of your name: you stay in the prize draw, and as a winner you are listed as ""Winner (anonymous)"".","Oder widerrufe nur deine Einwilligung zur Veröffentlichung deines Namens: Du bleibst im Gewinnspiel und wirst als Gewinner als „Gewinner/in (anonym)“ angeführt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","3019e5ca0d40abad47fc63557275b0de"
+"Your name is not published. If you win, you are listed as ""Winner (anonymous)"".","Dein Name wird nicht veröffentlicht. Im Gewinnfall wirst du als „Gewinner/in (anonym)“ angeführt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5cb477043d5d0b07c093547e2fe47992"
+"%1$s, do you not want your name to be published in ""%2$s"" if you win? You stay in the prize draw, and as a winner you are listed as ""Winner (anonymous)"".","%1$s, soll dein Name bei „%2$s“ im Gewinnfall nicht veröffentlicht werden? Du bleibst im Gewinnspiel und wirst als Gewinner als „Gewinner/in (anonym)“ angeführt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","151f9a6a9482aba32fb908b1cb57e279"
 "Hello {name},
 
 {winner} has declined the {place} prize of ""{title}"". The data of this participant has been deleted.","Hallo {name},
@@ -844,6 +847,9 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Email template","E-Mail-Template","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","13a44cb3c08c1c40a3c5b62152538ee8"
 "Template of FrontendForms used for all emails of the prize draws.","Template von FrontendForms, das für alle E-Mails der Gewinnspiele verwendet wird.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","0c6d816d18bd509e506a0fad416320ef"
 "Inherit from FrontendForms","Von FrontendForms übernehmen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5bfe6a369b802afdb9bb4909ac726c2d"
+"Jump mark of the links in the emails","Sprungmarke der Links in den E-Mails","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a221d55df8c8c27c5c97deac2fdbb326"
+"Id of the element on the page that the links in the emails (confirm, withdraw, name, prize, winners) jump to, e.g. the box with the heading of the prize draw in your template. Empty: the prize draw itself (id ""prizedraw-{page}-{draw}"").","Id des Elements auf der Seite, zu dem die Links in den E-Mails (Bestätigen, Zurückziehen, Name, Gewinn, Gewinner) springen, z. B. die Box mit der Überschrift des Gewinnspiels in deinem Template. Leer: das Gewinnspiel selbst (Id „prizedraw-{page}-{draw}“).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","15b01e8652a7737df4a21a3594f04745"
+"Without ""#"", only letters, digits, ""-"" and ""_"".","Ohne „#“, nur Buchstaben, Ziffern, „-“ und „_“.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","15b947652df0aff67cf928602dcb6738"
 "Show a prize draw on a page","Gewinnspiel auf einer Seite anzeigen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","845ca54808d02972431f193d31deeefa"
 "Add the field %1$s to the templates of the pages that should show a prize draw (Setup > Templates). Editors then choose the prize draw on the page. In the template file:","Füge das Feld %1$s zu den Templates der Seiten hinzu, die ein Gewinnspiel zeigen sollen (Setup > Templates). Redakteure wählen das Gewinnspiel dann auf der Seite aus. In der Template-Datei:","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e305a9568b992d7d84861df9baffba2e"
 "Or without the field: pass the ID of the prize draw.","Oder ohne Feld: Übergib die ID des Gewinnspiels.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","7a9641cf301842e1776abfeb65213ab9"
@@ -1239,7 +1245,9 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "You have to accept the terms of participation and the data protection notice.","Du musst die Teilnahmebedingungen und Datenschutzhinweise akzeptieren.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","6e6238d0ef7a92a84181df39d5685b0b"
 "I accept the general privacy policy","Ich akzeptiere die allgemeinen Datenschutzrichtlinien","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","b2f783483039a3df1d8c356a7e2d1ee3"
 "Take part","Teilnehmen","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","a4e5df9371d25fce715c512ab93e6d66"
-"Thank you for taking part! We have sent you an email: please confirm your email address with the link in it. Only confirmed entries take part in the draw.","Danke für deine Teilnahme! Wir haben dir eine E-Mail geschickt: Bitte bestätige deine E-Mail-Adresse mit dem Link darin. Nur bestätigte Teilnahmen kommen in die Auslosung.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","a48a2785beaf067683827542e60f7459"
+"Thank you for taking part!","Danke für deine Teilnahme!","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","8edcc7561c10078ef600996c78a22679"
+"We have sent you an email. Please confirm your email address with the link in it and then with the button on the page that opens.","Wir haben dir eine E-Mail geschickt. Bitte bestätige deine E-Mail-Adresse mit dem Link darin und danach mit dem Button auf der geöffneten Seite.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","f28bb78b9c6badf6250599aa2939c429"
+"Only then is your participation complete. Only confirmed entries take part in the draw.","Erst dann ist deine Teilnahme abgeschlossen. Nur bestätigte Teilnahmen kommen in die Auslosung.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","2836cb73cfbeeb44a0703c03a9846262"
 "or a variant of it (e.g. with +) has already been used for this prize draw.","oder eine Variante davon (z. B. mit +) wurde für dieses Gewinnspiel bereits verwendet.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","00be44ce08059333398c20c387396dbf"
 "Preview of a draft: the entry was not saved.","Vorschau eines Entwurfs: Die Teilnahme wurde nicht gespeichert.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","d18ee1583b95685e3a9efd1450218e37"
 "Sorry, your entry could not be saved. Please try again later.","Leider konnte deine Teilnahme nicht gespeichert werden. Bitte versuche es später noch einmal.","","site/modules/FrontendPrizeDraw/src/ParticipationForm.php","e624339a2a87375be835d5d9218f3d39"
@@ -1260,3 +1268,6 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Your participation has already been withdrawn.","Deine Teilnahme wurde bereits zurückgezogen.","","site/modules/FrontendPrizeDraw/src/WithdrawForm.php","99de1886ea118c589a46f22b99f8273d"
 "Do not publish my name","Meinen Namen nicht veröffentlichen","","site/modules/FrontendPrizeDraw/src/HideNameForm.php","0eeb0c8d97f22378597951ca8a5642b7"
 "Your name will not be published. If you win, you are listed as ""Winner (anonymous)"". You still take part in the prize draw.","Dein Name wird nicht veröffentlicht. Wenn du gewinnst, wirst du als „Gewinner/in (anonym)“ angeführt. Du nimmst weiterhin am Gewinnspiel teil.","","site/modules/FrontendPrizeDraw/src/HideNameForm.php","11e6b572c642e6098be9a0483c93e51a"
+"Confirm participation","Teilnahme bestätigen","","site/modules/FrontendPrizeDraw/src/ConfirmForm.php","f92e23d24c6ac37c1453613d95cfe04b"
+"Thank you, %s! Your participation is confirmed. Good luck!","Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!","","site/modules/FrontendPrizeDraw/src/ConfirmForm.php","1fece06b88ff11889709b83889ff558b"
+"Your participation has already been confirmed.","Deine Teilnahme wurde bereits bestätigt.","","site/modules/FrontendPrizeDraw/src/ConfirmForm.php","6903d1ab4df80f6dbd6eaa28e0a3f2b5"

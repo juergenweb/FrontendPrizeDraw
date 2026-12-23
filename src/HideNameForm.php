@@ -6,7 +6,7 @@ namespace FrontendPrizeDraw;
 
 /*
  * The form with which a participant withdraws the consent to publish the name as a winner (FrontendForms).
- * It is shown on the page of the personal link of the emails, below the form to withdraw the participation.
+ * It is shown on the page of its own personal link in the emails (fpd_hidename), as the only form of the page.
  * The participant stays in the prize draw; as a winner the list shows "Winner (anonymous)".
  *
  * File name: HideNameForm.php

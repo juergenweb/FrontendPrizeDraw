@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5.0 (2026-12-23)
+
+### Changed
+- The success message of the participation form is split into paragraphs (thanks, what to do, why).
+- Two links in the emails for participants who agreed to the publication of the name: "Withdraw participation" and,
+  after a short hint, "Do not publish my name" (new personal link `fpd_hidename`, `getHideNameUrl()`, page
+  `renderHideName()`, hookable). Each link opens a page with only its own form; the page of the link to withdraw no
+  longer shows the form for the name. Without the consent only the link to withdraw. The default text of the
+  confirmation email says "you can withdraw your participation with the following link".
+
+### Added
+- The links in the emails (confirm, withdraw, name, prize, winners) have a jump mark: by default the prize draw itself, or the id set in the new setting "Jump mark of the links in the emails" (e.g. the box with the heading). New methods `getParticipantPage()` and `addLinkAnchor()`.
+- `getLinkType($draw)`: which personal link of the emails opened the page (confirm, withdraw, decline, hidename, claim
+  or empty), e.g. for a fitting heading in the template.
+
+### Security
+- The confirmation link of the email (double opt-in) no longer confirms by itself: it opens a page with the button
+  "Confirm participation", and only the button confirms (email scanners open links, so a link alone could confirm an
+  address that somebody else entered). The page says that the participation is only complete after the click on the
+  button; the emails, the success message of the form, the terms and the privacy notice say so too. New
+  `confirmParticipant()` (hookable), `ParticipantRepository::pendingByToken()`, form `src/ConfirmForm.php`.
+
 ## 1.4.0 (2026-12-21)
 
 ### Added

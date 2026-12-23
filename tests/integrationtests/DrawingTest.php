@@ -525,6 +525,17 @@ final class DrawingTest extends TestCase
         $participant = $module->participants()->get($draw->id, $id);
         $url = $module->getWithdrawUrl($draw, $participant);
         $this->assertStringContainsString(\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM . '=' . $id . '-', $url);
+        $page = $module->getParticipantPage($draw, $participant);
+        $this->assertStringEndsWith('#prizedraw-' . ($page ? $page->id : $draw->id) . '-' . $draw->id, $url, 'the jump mark: the prize draw');
+        $before = $module->get('emailLinkAnchor');
+        try {
+            $module->set('emailLinkAnchor', '#formular"x');
+            $this->assertStringEndsWith('#formularx', $module->getWithdrawUrl($draw, $participant), 'the jump mark of the configuration, cleaned');
+            $this->assertStringEndsWith('#formularx', $module->getHideNameUrl($draw, $participant));
+            $this->assertStringEndsWith('#formularx', $module->getClaimUrl($draw, $participant));
+        } finally {
+            $module->set('emailLinkAnchor', $before);
+        }
 
         $get = $this->api('input')->get;
         try {
@@ -536,11 +547,28 @@ final class DrawingTest extends TestCase
             $this->assertStringContainsString('fpd-withdraw-' . $draw->id, $html, 'the form with the button');
             $this->assertStringContainsString(sprintf($this->t('%1$s, do you want to withdraw your participation in "%2$s"? Your data will then be deleted, and you no longer take part in the draw.'), 'First1', (string)$draw->title), $html);
             $this->assertNotNull($module->participants()->get($draw->id, $id), 'opening the link deletes nothing (email scanners)');
+            $this->assertStringNotContainsString('fpd-hidename-', $html, 'only one form on the page: the name has its own link');
+            $this->assertSame('withdraw', $module->getLinkType($draw), 'the type of the link for the heading of the template');
+
+            // the own link to withdraw only the consent to the publication of the name: one form, the participant stays
+            $hideUrl = $module->getHideNameUrl($draw, $participant);
+            $this->assertStringContainsString(\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM . '=' . $id . '-', $hideUrl);
+            parse_str((string)parse_url($hideUrl, PHP_URL_QUERY), $hideQuery);
+            $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM);
+            $get->set(\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM, $hideQuery[\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM]);
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
             $this->assertStringContainsString('fpd-hidename-' . $draw->id, $html, 'with consent: the form to only hide the name');
             $this->assertStringContainsString($this->t('Do not publish my name', [], 'src/HideNameForm.php'), $html);
+            $this->assertStringNotContainsString('fpd-withdraw-' . $draw->id, $html, 'only one form on the page');
+            $this->assertSame('hidename', $module->getLinkType($draw));
+            $this->assertSame(1, (int)$module->participants()->get($draw->id, $id)['publish_consent'], 'opening the link changes nothing');
             $module->setPublishConsent($draw, $id, false);
-            $this->assertStringNotContainsString('fpd-hidename-', $module->render($draw), 'without consent: no such form');
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringNotContainsString('fpd-hidename-', $html, 'without consent: no form');
+            $this->assertStringContainsString($this->t('Your name is not published. If you win, you are listed as "Winner (anonymous)".'), $html);
             $this->assertSame(0, (int)$module->participants()->get($draw->id, $id)['publish_consent']);
+            $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM);
+            $get->set(\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM, $query[\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM]);
 
             $this->assertTrue($module->withdrawParticipant($draw, $id));
             $this->assertNull($module->participants()->get($draw->id, $id), 'the data is deleted');
@@ -554,6 +582,7 @@ final class DrawingTest extends TestCase
         } finally {
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM);
+            $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM);
         }
     }
 
@@ -601,11 +630,13 @@ final class DrawingTest extends TestCase
             $get->set(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, $query[\ProcessWire\FrontendPrizeDraw::DRAW_PARAM]);
             $get->set(\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM, $query[\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM]);
             $this->assertStringContainsString('class="fpd-claim-decline"', $module->render($draw));
+            $this->assertSame('claim', $module->getLinkType($draw));
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM);
             parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
             $get->set(\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM, $query[\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM]);
             $this->assertStringContainsString(sprintf($this->t('%1$s, you have won the %2$s prize in "%3$s". If you decline the prize, it goes to another participant at once and your data is deleted.'), $first['firstname'], '1.', (string)$draw->title),
                 html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8'));
+            $this->assertSame('decline', $module->getLinkType($draw), 'a winner declines');
 
             $this->mails = [];
             $managerMails = []; // only the emails about the decline

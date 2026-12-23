@@ -157,7 +157,12 @@ class ParticipationForm extends Form
         $button->setAttribute('value', $this->_('Take part'));
         $this->add($button);
 
-        $this->setSuccessMsg($this->_('Thank you for taking part! We have sent you an email: please confirm your email address with the link in it. Only confirmed entries take part in the draw.'));
+        // in paragraphs: thanks, what to do, why
+        $this->setSuccessMsg(implode('<br><br>', [
+            $this->_('Thank you for taking part!'),
+            $this->_('We have sent you an email. Please confirm your email address with the link in it and then with the button on the page that opens.'),
+            $this->_('Only then is your participation complete. Only confirmed entries take part in the draw.'),
+        ]));
     }
 
     /**

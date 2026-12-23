@@ -266,8 +266,8 @@
         "3d9b3f4ac50b31215208fd93ff3f4025": {
             "text": "Leider kam deine Bestätigung zu spät: Die Gewinner wurden bereits ausgelost."
         },
-        "1fece06b88ff11889709b83889ff558b": {
-            "text": "Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!"
+        "bd6507a18dc91d64f044a62ba9dfb5ca": {
+            "text": "%1$s, bitte bestätige deine Teilnahme an „%2$s“ mit dem folgenden Button. Erst nach dem Klick auf den Button ist deine Teilnahme abgeschlossen."
         },
         "1bfcc9319198bc8c3647d6370dcc3281": {
             "text": "%s, du hast deine Teilnahme bereits bestätigt. Du musst nichts weiter tun – viel Glück!"
@@ -360,7 +360,7 @@
             "text": "Herzlichen Glückwunsch!"
         },
         "8edcc7561c10078ef600996c78a22679": {
-            "text": "Danke fürs Mitmachen!"
+            "text": "Danke für deine Teilnahme!"
         },
         "fbd6a66310cc9679429e0bd158fb1125": {
             "text": "Das Gewinnspiel ist ein Entwurf: Es gibt noch keine Teilnehmer. Test-E-Mails sind möglich."
@@ -488,8 +488,8 @@
         "e9c1d6330dcde4bb0248458fd6075aae": {
             "text": "Veranstalter des Gewinnspiels „{title}“ ist:"
         },
-        "f18123b38bfd91a7690d8e2cf46a78e4": {
-            "text": "Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Das Gewinnspiel läuft vom {start} bis einschließlich {end}{timezone}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt wurde."
+        "a2a160b51d5876501733bec7b57d6bbb": {
+            "text": "Die Teilnahme ist kostenlos und nicht vom Kauf von Waren oder Dienstleistungen abhängig. Das Gewinnspiel läuft vom {start} bis einschließlich {end}{timezone}. Jede Person darf nur einmal teilnehmen. Die Teilnahme ist erst gültig, wenn die E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail und dem Button auf der anschließend geöffneten Seite bestätigt wurde."
         },
         "a35a24ecfb6cea4f9e60df142752b3d5": {
             "text": "Die bei der Teilnahme gemachten Angaben (zum Beispiel Name, E-Mail-Adresse und die Bestätigung des Mindestalters) müssen der Wahrheit entsprechen. Der Veranstalter kann von Gewinnern einen Nachweis verlangen, zum Beispiel des Alters durch einen amtlichen Lichtbildausweis. Bei falschen Angaben ist die Teilnahme ungültig und ein Gewinn kann auch nachträglich aberkannt werden."
@@ -785,8 +785,8 @@
         "ae1dea65b4174e3507b835df3ff35f2e": {
             "text": "Die Zustimmung zur Veröffentlichung des Vornamens und des Anfangsbuchstabens des Nachnamens im Gewinnfall ist hingegen freiwillig. Sie ist keine Voraussetzung für die Teilnahme am Gewinnspiel und hat keinen Einfluss auf die Gewinnchance. Wenn Sie nicht zustimmen, entstehen Ihnen keinerlei Nachteile. In diesem Fall wird der Gewinner auf der Gewinnspielseite anonym als „Gewinner/in (anonym)“ angeführt."
         },
-        "115fdf160773e5983c52e98f5f0b1c9a": {
-            "text": "Die Teilnahme ist erst gültig, wenn Sie Ihre E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail bestätigt haben (Double-Opt-in-Verfahren)."
+        "bcdb12c7874c30ebc8d1f5a43c81ac25": {
+            "text": "Die Teilnahme ist erst gültig, wenn Sie Ihre E-Mail-Adresse mit dem Link in der Bestätigungs-E-Mail und dem Button auf der anschließend geöffneten Seite bestätigt haben (Double-Opt-in-Verfahren)."
         },
         "577f6b9d6834be17e287da6ec1d4213d": {
             "text": "Die Verarbeitung Ihrer personenbezogenen Daten zur Durchführung und Abwicklung des Gewinnspiels erfolgt auf Grundlage von Art. 6 Abs. 1 lit. b DSGVO (Erfüllung eines Vertrags bzw. Durchführung vorvertraglicher Maßnahmen). Wir verwenden die Daten ausschließlich für das Gewinnspiel und informieren Sie nur darüber, etwa über ein technisches Problem oder einen geänderten Termin; für Werbung oder Newsletter verwenden wir sie nicht."
@@ -917,6 +917,12 @@
         "1b2d82db02998da717193eba17ae6f18": {
             "text": "Zuständige Datenschutzbehörde:"
         },
+        "71387380608af627af54d0339b0255da": {
+            "text": "Du möchtest weiter teilnehmen, aber dein Name soll im Gewinnfall nicht veröffentlicht werden? Dann kannst du über den folgenden Link nur deine Einwilligung zur Veröffentlichung zurückziehen:"
+        },
+        "0eeb0c8d97f22378597951ca8a5642b7": {
+            "text": "Meinen Namen nicht veröffentlichen"
+        },
         "de0a466f38a9615a5e77bd3c4ab95d13": {
             "text": "Teilnahme zurückziehen"
         },
@@ -956,8 +962,8 @@
         "ba5075589dd31d1ed4e7037e2d5bec98": {
             "text": "Bitte bestätige deine Teilnahme an „{title}“"
         },
-        "e2187e91fc828d630a527e7901f02311": {
-            "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“.\n\nBitte bestätige deine E-Mail-Adresse mit einem Klick auf den folgenden Link. Nur bestätigte Teilnahmen kommen in die Auslosung:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast oder nicht mehr am Gewinnspiel teilnehmen möchtest, kannst du einfach auf den nachfolgenden Link klicken. Deine Daten werden daraufhin umgehend gelöscht und du erhältst keine weiteren E-Mails zu diesem Gewinnspiel.\n\n{withdrawlink}\n\nWenn du nichts unternimmst und diese E-Mail ignorierst, erhältst du noch eine Erinnerung, dass deine E-Mail-Adresse noch nicht bestätigt wurde."
+        "1b4a8b4420a209d5e2dd9c5fd827a639": {
+            "text": "Hallo {firstname},\n\ndanke für deine Teilnahme an „{title}“.\n\nBitte bestätige deine E-Mail-Adresse: Klicke auf den folgenden Link und danach auf der geöffneten Seite auf den Button „Teilnahme bestätigen“. Erst dann ist deine Teilnahme abgeschlossen. Nur bestätigte Teilnahmen kommen in die Auslosung:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast oder nicht mehr teilnehmen möchtest, kannst du deine Teilnahme über den folgenden Link zurückziehen. Deine Daten werden dann sofort gelöscht und du erhältst keine weiteren E-Mails zu diesem Gewinnspiel.\n\n{withdrawlink}\n\nWenn du nichts unternimmst und diese E-Mail ignorierst, erhältst du noch eine Erinnerung, dass deine E-Mail-Adresse noch nicht bestätigt wurde."
         },
         "35c101c2c8ae312c23777a0f09f49b63": {
             "text": "Erinnerung an die Bestätigung"
@@ -965,8 +971,8 @@
         "58d6b79384474e3180ecb09f04ca2042": {
             "text": "Erinnerung: Bitte bestätige deine Teilnahme an „{title}“"
         },
-        "d17d3e07a4562b8045a93f5787277012": {
-            "text": "Hallo {firstname},\n\ndu hast bei „{title}“ mitgemacht, deine E-Mail-Adresse aber noch nicht bestätigt. Nur bestätigte Teilnahmen kommen in die Verlosung.\n\nBitte bestätige deine Teilnahme mit folgendem Link:\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast, ignoriere diese E-Mail einfach. Du bekommst keine weitere Erinnerung."
+        "4c6d21b3a40346e3da739f29e316933a": {
+            "text": "Hallo {firstname},\n\ndu hast bei „{title}“ mitgemacht, deine E-Mail-Adresse aber noch nicht bestätigt. Nur bestätigte Teilnahmen kommen in die Verlosung.\n\nBitte bestätige deine Teilnahme: Klicke auf den folgenden Link und danach auf der geöffneten Seite auf den Button „Teilnahme bestätigen“. Erst dann ist deine Teilnahme abgeschlossen.\n\n{confirmlink}\n\nFalls du nicht teilgenommen hast, ignoriere diese E-Mail einfach. Du bekommst keine weitere Erinnerung."
         },
         "f0b4199fc5d39d7da5d03bd0b14ade8f": {
             "text": "Gewinner-E-Mail"
@@ -1037,8 +1043,11 @@
         "db47a3a6f67fb264b7a25f6dce9f295b": {
             "text": "%1$s, möchtest du deine Teilnahme an „%2$s“ zurückziehen? Deine Daten werden dann gelöscht und du nimmst nicht mehr an der Verlosung teil."
         },
-        "3019e5ca0d40abad47fc63557275b0de": {
-            "text": "Oder widerrufe nur deine Einwilligung zur Veröffentlichung deines Namens: Du bleibst im Gewinnspiel und wirst als Gewinner als „Gewinner/in (anonym)“ angeführt."
+        "5cb477043d5d0b07c093547e2fe47992": {
+            "text": "Dein Name wird nicht veröffentlicht. Im Gewinnfall wirst du als „Gewinner/in (anonym)“ angeführt."
+        },
+        "151f9a6a9482aba32fb908b1cb57e279": {
+            "text": "%1$s, soll dein Name bei „%2$s“ im Gewinnfall nicht veröffentlicht werden? Du bleibst im Gewinnspiel und wirst als Gewinner als „Gewinner/in (anonym)“ angeführt."
         },
         "a4c244afccb7d89961915adbb080860e": {
             "text": "Hallo {name},\n\n{winner} hat auf den {place} Preis von „{title}“ verzichtet. Die Daten dieser Person wurden gelöscht."
@@ -1486,6 +1495,15 @@
         },
         "5bfe6a369b802afdb9bb4909ac726c2d": {
             "text": "Von FrontendForms übernehmen"
+        },
+        "a221d55df8c8c27c5c97deac2fdbb326": {
+            "text": "Sprungmarke der Links in den E-Mails"
+        },
+        "15b01e8652a7737df4a21a3594f04745": {
+            "text": "Id des Elements auf der Seite, zu dem die Links in den E-Mails (Bestätigen, Zurückziehen, Name, Gewinn, Gewinner) springen, z. B. die Box mit der Überschrift des Gewinnspiels in deinem Template. Leer: das Gewinnspiel selbst (Id „prizedraw-{page}-{draw}“)."
+        },
+        "15b947652df0aff67cf928602dcb6738": {
+            "text": "Ohne „#“, nur Buchstaben, Ziffern, „-“ und „_“."
         },
         "845ca54808d02972431f193d31deeefa": {
             "text": "Gewinnspiel auf einer Seite anzeigen"

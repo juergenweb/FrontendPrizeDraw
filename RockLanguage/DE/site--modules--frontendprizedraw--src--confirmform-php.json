@@ -1,0 +1,15 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/ConfirmForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--confirmform-php",
+    "translations": {
+        "f92e23d24c6ac37c1453613d95cfe04b": {
+            "text": "Teilnahme bestätigen"
+        },
+        "1fece06b88ff11889709b83889ff558b": {
+            "text": "Danke, %s! Deine Teilnahme ist bestätigt. Viel Glück!"
+        },
+        "6903d1ab4df80f6dbd6eaa28e0a3f2b5": {
+            "text": "Deine Teilnahme wurde bereits bestätigt."
+        }
+    }
+}

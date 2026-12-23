@@ -231,6 +231,23 @@ class ParticipantRepository extends Wire
     }
 
     /**
+     * The participant whose participation is not confirmed yet, by the token of the confirmation link
+     * @param int $drawId
+     * @param string $tokenHash hash of the token (Rules::hashToken)
+     * @return array|null null if the token is unknown or already confirmed
+     */
+    public function pendingByToken(int $drawId, string $tokenHash): ?array
+    {
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE `draw_id` = :draw AND (`token` = :token OR `reminder_token` = :token2) AND `status` = :status LIMIT 1');
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':token', $tokenHash);
+        $query->bindValue(':token2', $tokenHash);
+        $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
+        $query->execute();
+        return $query->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
      * Confirm a participation with the token from the confirmation link.
      * The token confirms only once; its hash is kept so that a second click can be recognized (confirmedByToken()).
      * @param int $drawId

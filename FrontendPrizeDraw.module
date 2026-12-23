@@ -20,6 +20,7 @@ use FrontendPrizeDraw\ParticipantRepository;
 use FrontendPrizeDraw\ClaimForm;
 use FrontendPrizeDraw\WithdrawForm;
 use FrontendPrizeDraw\HideNameForm;
+use FrontendPrizeDraw\ConfirmForm;
 use FrontendPrizeDraw\ParticipationForm;
 use FrontendPrizeDraw\Rules;
 use FrontendPrizeDraw\Statistics;
@@ -152,6 +153,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'privacyPage' => 0, // page with the privacy policy ({privacyrule} in the terms links to it), 0 = no link
             'serverLogDays' => 0, // days after which the hoster deletes the server logs (0 = no number in the data protection notice)
             'emailTemplate' => 'inherit', // email template of FrontendForms
+            'emailLinkAnchor' => '', // id the links in the emails jump to (empty: the wrapper of the draw)
             'adminRoles' => [], // roles a prize draw manager can have, empty: every role except guest
             'batchSize' => 20, // winner emails per batch
             'batchInterval' => 1, // minutes between two batches
@@ -200,7 +202,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.4.0',
+            'version' => '1.5.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -2230,7 +2232,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     {
         $input = $this->wire('input');
         if (!$input || ((string)$input->get(self::CONFIRM_PARAM) === '' && (string)$input->get(self::CLAIM_PARAM) === ''
-                && (string)$input->get(self::WITHDRAW_PARAM) === '' && (string)$input->get(self::TERMS_PARAM) === '')) {
+                && (string)$input->get(self::WITHDRAW_PARAM) === '' && (string)$input->get(self::HIDENAME_PARAM) === ''
+                && (string)$input->get(self::TERMS_PARAM) === '')) {
             return false;
         }
         $page = $this->wire('page');
@@ -3254,6 +3257,12 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             return $this->renderTermsAndPrivacy($draw);
         }
 
+        // click on the link to withdraw only the consent to the publication of the name
+        $hideName = (string)$input->get(self::HIDENAME_PARAM);
+        if ($hideName !== '' && (int)$input->get(self::DRAW_PARAM) === (int)$draw->id) {
+            return $this->renderHideName($draw, $hideName);
+        }
+
         // click on the link to withdraw the participation or to decline the prize
         $withdraw = (string)$input->get(self::WITHDRAW_PARAM);
         if ($withdraw !== '' && (int)$input->get(self::DRAW_PARAM) === (int)$draw->id) {
@@ -3279,10 +3288,18 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         if ($token !== '' && (int)$input->get(self::DRAW_PARAM) === (int)$draw->id) {
             $hash = ctype_xdigit($token) ? Rules::hashToken($token) : '';
-            $participant = $hash !== '' ? $this->participants()->confirm((int)$draw->id, $hash) : null;
+            $participant = $hash !== '' ? $this->participants()->pendingByToken((int)$draw->id, $hash) : null;
             if ($participant) {
-                $this->wire('log')->save(self::LOG, sprintf('Draw %d: participant %d confirmed.', $draw->id, $participant['id']));
-                return $this->renderAlert(sprintf($this->_('Thank you, %s! Your participation is confirmed. Good luck!'), $participant['firstname']), 'success');
+                // the link only opens the page: the participation is confirmed with the button (email scanners open links)
+                require_once __DIR__ . '/src/ConfirmForm.php';
+                $form = new ConfirmForm($draw, $participant, $hash, $this, $this->getConfirmUrl($draw, $token));
+                $html = $form->render();
+                if ($form->getConfirmed()) {
+                    return '<div class="fpd-confirm">' . $html . '</div>';
+                }
+                $text = sprintf($this->_('%1$s, please confirm your participation in "%2$s" with the following button. Your participation is only complete after you have clicked the button.'),
+                    $participant['firstname'], $draw->getUnformatted('title'));
+                return '<div class="fpd-confirm"><p class="fpd-confirm-intro">' . $this->wire('sanitizer')->entities($text) . '</p>' . $html . '</div>';
             }
             $confirmed = $hash !== '' ? $this->participants()->confirmedByToken((int)$draw->id, $hash) : null;
             $this->wire('log')->save(self::LOG, $confirmed
@@ -3881,7 +3898,7 @@ JS;
         }
 
         // id and page for the personal link to withdraw the participation
-        $sent = $this->sendConfirmationMail($draw, ['id' => $id, 'page_id' => $pageId, 'language_id' => $this->getCurrentLanguageId()] + $data, $this->getConfirmUrl($draw, $token));
+        $sent = $this->sendConfirmationMail($draw, ['id' => $id, 'page_id' => $pageId, 'language_id' => $this->getCurrentLanguageId(), 'publish_consent' => (int)!empty($data['publish'])] + $data, $this->getConfirmUrl($draw, $token));
         if ($sent) {
             // ids only, no personal data in the log
             $this->wire('log')->save(self::LOG, sprintf('Draw %d: participant %d registered, confirmation email sent.', $draw->id, $id));
@@ -3901,7 +3918,7 @@ JS;
     {
         $page ??= $this->wire('page');
         $url = $page && $page->id ? $page->httpUrl : $this->wire('config')->urls->httpRoot;
-        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::CONFIRM_PARAM => $token]);
+        return $this->addLinkAnchor($url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::CONFIRM_PARAM => $token]), $draw, $page);
     }
 
     /**
@@ -4029,6 +4046,22 @@ JS;
     public function getContactEmail(): string
     {
         return $this->getReturnEmail() ?: $this->getSenderEmail();
+    }
+
+    /**
+     * Confirm a participation (button on the page of the confirmation link)
+     * @param Page $draw
+     * @param string $tokenHash hash of the token of the confirmation link (Rules::hashToken)
+     * @param int|null $now
+     * @return array|null the participant, null if the token is unknown or already confirmed
+     */
+    public function ___confirmParticipant(Page $draw, string $tokenHash, ?int $now = null): ?array
+    {
+        $participant = $this->participants()->confirm((int)$draw->id, $tokenHash, $now);
+        if ($participant) {
+            $this->wire('log')->save(self::LOG, sprintf('Draw %d: participant %d confirmed.', $draw->id, $participant['id']));
+        }
+        return $participant;
     }
 
     /**
@@ -4363,7 +4396,7 @@ JS;
                 $body = $this->getMailText('loser', $page ? 'body' : 'bodynopage');
             }
             $sanitizer = $this->wire('sanitizer');
-            $url = $page ? (string)$page->httpUrl : '';
+            $url = $page ? $this->addLinkAnchor((string)$page->httpUrl, $draw, $page) : '';
             $link = $page ? '<a href="' . $sanitizer->entities($url) . '">' . $sanitizer->entities((string)$page->getUnformatted('title') ?: $url) . '</a>' : '';
             return $this->sendMail(
                 (string)$participant['email'],
@@ -4634,7 +4667,8 @@ JS;
     {
         $url = $this->getParticipantPageUrl($draw, $winner);
         $token = (int)($winner['id'] ?? 0) ? Rules::claimToken((int)$draw->id, (int)$winner['id'], $this->getClaimSecret()) : 'test';
-        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::CLAIM_PARAM => $token]);
+        return $this->addLinkAnchor($url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::CLAIM_PARAM => $token]),
+            $draw, $this->getParticipantPage($draw, $winner));
     }
 
     /**
@@ -4646,16 +4680,42 @@ JS;
      */
     public function getParticipantPageUrl(Page $draw, array $participant): string
     {
-        $page = null;
+        $page = $this->getParticipantPage($draw, $participant);
+        return $page ? (string)$page->httpUrl : (string)$this->wire('config')->urls->httpRoot;
+    }
+
+    /**
+     * The page for the personal links of a participant (see getParticipantPageUrl())
+     * @param Page $draw
+     * @param array $participant
+     * @return Page|null null: no page shows the draw
+     */
+    public function getParticipantPage(Page $draw, array $participant): ?Page
+    {
         $pageId = (int)($participant['page_id'] ?? 0);
         if ($pageId) {
             $candidate = $this->wire('pages')->get($pageId);
             if ($candidate->id && !$candidate->isUnpublished() && !$candidate->isTrash()) {
-                $page = $candidate;
+                return $candidate;
             }
         }
-        $page ??= $this->getDrawPage($draw);
-        return $page ? (string)$page->httpUrl : (string)$this->wire('config')->urls->httpRoot;
+        return $this->getDrawPage($draw);
+    }
+
+    /**
+     * A link of the emails with its jump mark: the id of the module configuration, otherwise the wrapper of the draw
+     * @param string $url
+     * @param Page $draw
+     * @param Page|null $page the page of the link
+     * @return string
+     */
+    public function addLinkAnchor(string $url, Page $draw, ?Page $page = null): string
+    {
+        $anchor = preg_replace('/[^A-Za-z0-9_-]/', '', ltrim((string)$this->get('emailLinkAnchor'), '#'));
+        if ($anchor === '') {
+            $anchor = 'prizedraw-' . ($page && $page->id ? (int)$page->id : (int)$draw->id) . '-' . (int)$draw->id;
+        }
+        return $url . '#' . $anchor;
     }
 
     /**
@@ -5288,7 +5348,7 @@ JS;
         return $h($this->_('Organizer'))
             . '<p>' . $e($this->_('The organizer of the prize draw "{title}" is:')) . '<br>{organizer}</p>' // name and address in own lines
             . $h($this->_('Participation'))
-            . $p($this->_('Participation is free of charge and does not depend on the purchase of goods or services. The prize draw runs from {start} up to and including {end}{timezone}. Every person may take part only once. The participation is only valid after the email address has been confirmed with the link in the confirmation email.'))
+            . $p($this->_('Participation is free of charge and does not depend on the purchase of goods or services. The prize draw runs from {start} up to and including {end}{timezone}. Every person may take part only once. The participation is only valid after the email address has been confirmed with the link in the confirmation email and the button on the page that opens.'))
             . '<p>{eligibilityrule} {questionrule}</p>'
             . $p($this->_('The details given when taking part (for example name, email address and the confirmation of the minimum age) must be true. The organizer may ask winners to prove them, for example the age with an official photo ID. If details are false, the participation is invalid and a prize can also be withdrawn afterwards.'))
             . $h($this->_('Prizes to be won'))
@@ -5548,7 +5608,7 @@ JS;
             . '</ul>'
             . $p($this->_('Providing the data marked as required is necessary for participation in the prize draw. Without it, participation is not possible.'))
             . $p($this->_('The consent to the publication of the first name and the initial of the last name in case of a win, on the other hand, is voluntary. It is not a requirement for participation in the prize draw and has no influence on the chance of winning. If you do not agree, you have no disadvantages whatsoever. In this case the winner is listed anonymously on the page of the prize draw as "Winner (anonymous)".'))
-            . $p($this->_('The participation is only valid after you have confirmed your email address with the link in the confirmation email (double opt-in).'))
+            . $p($this->_('The participation is only valid after you have confirmed your email address with the link in the confirmation email and the button on the page that opens (double opt-in).'))
             . '<p>{reminderrule}</p>'
             . '<p>{winnerrule}</p>'
             . $p($this->_('The processing of your personal data to carry out and complete the prize draw is based on Art. 6 (1) (b) GDPR (performance of a contract or steps prior to entering into a contract). We use the data only for the prize draw and inform you only about it, for example about a technical problem or a changed date; we do not use it for advertising or newsletters.'))
@@ -5727,6 +5787,9 @@ JS;
     /** GET parameter with the token of the link with which a participant withdraws (or a winner declines the prize) */
     public const WITHDRAW_PARAM = 'fpd_withdraw';
 
+    /** GET parameter with the token of the link with which a participant withdraws only the consent to publish the name */
+    public const HIDENAME_PARAM = 'fpd_hidename';
+
     /**
      * The personal link to withdraw the participation (for winners: to decline the prize)
      * @param Page $draw
@@ -5737,11 +5800,27 @@ JS;
     {
         $url = $this->getParticipantPageUrl($draw, $participant);
         $token = (int)($participant['id'] ?? 0) ? Rules::withdrawToken((int)$draw->id, (int)$participant['id'], $this->getClaimSecret()) : 'test';
-        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::WITHDRAW_PARAM => $token]);
+        return $this->addLinkAnchor($url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::WITHDRAW_PARAM => $token]),
+            $draw, $this->getParticipantPage($draw, $participant));
     }
 
     /**
-     * Placeholders {withdrawlink} (participants) and {declinelink} (winners), both with the same personal link
+     * The personal link to withdraw only the consent to the publication of the name (same token as the withdraw link)
+     * @param Page $draw
+     * @param array $participant row of the participants table ("id" missing in test emails)
+     * @return string
+     */
+    public function getHideNameUrl(Page $draw, array $participant): string
+    {
+        $url = $this->getParticipantPageUrl($draw, $participant);
+        $token = (int)($participant['id'] ?? 0) ? Rules::withdrawToken((int)$draw->id, (int)$participant['id'], $this->getClaimSecret()) : 'test';
+        return $this->addLinkAnchor($url . (str_contains($url, '?') ? '&' : '?') . http_build_query([self::DRAW_PARAM => $draw->id, self::HIDENAME_PARAM => $token]),
+            $draw, $this->getParticipantPage($draw, $participant));
+    }
+
+    /**
+     * Placeholders {withdrawlink} (participants) and {declinelink} (winners), both with the same personal link.
+     * With the consent to the publication of the name a second link follows that withdraws only this consent.
      * @param Page $draw
      * @param array $participant
      * @return array name => [HTML, plain text]
@@ -5750,10 +5829,18 @@ JS;
     {
         $sanitizer = $this->wire('sanitizer');
         $url = $this->getWithdrawUrl($draw, $participant);
-        $link = fn(string $label) => '<a href="' . $sanitizer->entities($url) . '">' . $sanitizer->entities($label) . '</a>';
+        $link = fn(string $label, string $href) => '<a href="' . $sanitizer->entities($href) . '">' . $sanitizer->entities($label) . '</a>';
+        // with the consent to the publication: a second link that withdraws only this consent (own page with one form)
+        $html = $text = '';
+        if ((int)($participant['publish_consent'] ?? 0)) {
+            $hint = $this->_('Do you want to keep taking part, but your name should not be published if you win? Then you can withdraw only your consent to the publication with the following link:');
+            $hideUrl = $this->getHideNameUrl($draw, $participant);
+            $html = '<br><br>' . $sanitizer->entities($hint) . '<br><br>' . $link($this->_('Do not publish my name'), $hideUrl);
+            $text = "\n\n" . $hint . "\n\n" . $hideUrl;
+        }
         return [
-            'withdrawlink' => [$link($this->_('Withdraw participation')), $url],
-            'declinelink' => [$link($this->_('Decline prize')), $url],
+            'withdrawlink' => [$link($this->_('Withdraw participation'), $url) . $html, $url . $text],
+            'declinelink' => [$link($this->_('Decline prize'), $url) . $html, $url . $text],
         ];
     }
 
@@ -5797,7 +5884,7 @@ JS;
                 'label' => $this->_('Confirmation of the participation (double opt-in)'),
                 'parts' => [
                     'subject' => [$subject, $this->_('Please confirm your participation in "{title}"'), 1],
-                    'body' => [$text, $this->_("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address by clicking the following link. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part or no longer want to take part in the prize draw, simply click the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.\n\n{withdrawlink}\n\nIf you do nothing and ignore this email, you will receive one more reminder that your email address has not been confirmed yet."), 9],
+                    'body' => [$text, $this->_("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address: click the following link and then the button on the page that opens. Only then is your participation complete. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part or no longer want to take part, you can withdraw your participation with the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.\n\n{withdrawlink}\n\nIf you do nothing and ignore this email, you will receive one more reminder that your email address has not been confirmed yet."), 9],
                 ],
                 'placeholders' => $common . ', {confirmlink}' . $withdraw,
             ],
@@ -5805,7 +5892,7 @@ JS;
                 'label' => $this->_('Reminder to confirm the participation'),
                 'parts' => [
                     'subject' => [$subject, $this->_('Reminder: please confirm your participation in "{title}"'), 1],
-                    'body' => [$text, $this->_("Hello {firstname},\n\nyou have taken part in \"{title}\", but you have not confirmed your email address yet. Only confirmed entries take part in the draw.\n\nPlease confirm your participation with the following link:\n\n{confirmlink}\n\nIf you did not take part, simply ignore this email. You will not get any further reminders."), 9],
+                    'body' => [$text, $this->_("Hello {firstname},\n\nyou have taken part in \"{title}\", but you have not confirmed your email address yet. Only confirmed entries take part in the draw.\n\nPlease confirm your participation: click the following link and then the button on the page that opens. Only then is your participation complete.\n\n{confirmlink}\n\nIf you did not take part, simply ignore this email. You will not get any further reminders."), 9],
                 ],
                 'placeholders' => $common . ', {confirmlink}' . $withdraw,
             ],
@@ -5963,24 +6050,70 @@ JS;
             : sprintf($this->_('%1$s, do you want to withdraw your participation in "%2$s"? Your data will then be deleted, and you no longer take part in the draw.'),
                 $participant['firstname'], $draw->getUnformatted('title'));
         require_once __DIR__ . '/src/WithdrawForm.php';
-        require_once __DIR__ . '/src/HideNameForm.php';
-        $url = $this->getWithdrawUrl($draw, $participant);
-        // only withdraw the consent to publish the name: the participant stays in the prize draw
-        $hideName = '';
-        if ((int)($participant['publish_consent'] ?? 0)) {
-            $hide = new HideNameForm($draw, $participant, $this, $url);
-            $hideHtml = $hide->render();
-            if ($hide->isHidden()) {
-                return '<div class="fpd-withdraw">' . $hideHtml . '</div>';
-            }
-            $hideName = '<div class="fpd-hidename"><p class="fpd-hidename-intro">' . $sanitizer->entities($this->_('Or only withdraw your consent to the publication of your name: you stay in the prize draw, and as a winner you are listed as "Winner (anonymous)".')) . '</p>' . $hideHtml . '</div>';
-        }
-        $form = new WithdrawForm($draw, $participant, $this, $url, $decline);
+        $form = new WithdrawForm($draw, $participant, $this, $this->getWithdrawUrl($draw, $participant), $decline);
         $html = $form->render();
         if ($form->isWithdrawn()) {
             return '<div class="fpd-withdraw">' . $html . '</div>';
         }
-        return '<div class="fpd-withdraw"><p class="fpd-withdraw-intro">' . $sanitizer->entities($text) . '</p>' . $html . '</div>' . $hideName;
+        return '<div class="fpd-withdraw"><p class="fpd-withdraw-intro">' . $sanitizer->entities($text) . '</p>' . $html . '</div>';
+    }
+
+    /**
+     * Which personal link of the emails opened the page of a draw, e.g. for a heading in the template:
+     * confirm, withdraw, decline (a winner declines the prize), hidename or claim; empty for the normal page
+     * @param Page $draw
+     * @return string
+     */
+    public function getLinkType(Page $draw): string
+    {
+        $input = $this->wire('input');
+        if (!$input || !$draw->id || (int)$input->get(self::DRAW_PARAM) !== (int)$draw->id) {
+            return '';
+        }
+        if ((string)$input->get(self::HIDENAME_PARAM) !== '') {
+            return 'hidename';
+        }
+        $withdraw = (string)$input->get(self::WITHDRAW_PARAM);
+        if ($withdraw !== '') {
+            $id = Rules::withdrawParticipantId((int)$draw->id, $withdraw, $this->getClaimSecret());
+            $participant = $id ? $this->participants()->get((int)$draw->id, $id) : null;
+            return $participant && $this->declines($participant) ? 'decline' : 'withdraw';
+        }
+        if ((string)$input->get(self::CLAIM_PARAM) !== '') {
+            return 'claim';
+        }
+        return (string)$input->get(self::CONFIRM_PARAM) !== '' ? 'confirm' : '';
+    }
+
+    /**
+     * Page of a draw with the link to withdraw only the consent to the publication of the name: the button, or a
+     * message. The participant stays in the prize draw. The link itself changes nothing (email scanners open links).
+     * @param Page $draw
+     * @param string $token the token of the withdraw link
+     * @return string
+     * @throws WireException
+     */
+    public function ___renderHideName(Page $draw, string $token): string
+    {
+        $id = Rules::withdrawParticipantId((int)$draw->id, $token, $this->getClaimSecret());
+        $participant = $id ? $this->participants()->get((int)$draw->id, $id) : null;
+        if (!$participant || !empty($participant['anonymized_at'])) {
+            $this->wire('log')->save(self::LOG, sprintf('Draw %d: invalid link to withdraw the consent to the publication of the name.', $draw->id));
+            return $this->renderAlert($this->_('This link is invalid, or the participation has already been withdrawn.'), 'warning');
+        }
+        $sanitizer = $this->wire('sanitizer');
+        require_once __DIR__ . '/src/HideNameForm.php';
+        $form = new HideNameForm($draw, $participant, $this, $this->getHideNameUrl($draw, $participant));
+        $html = $form->render();
+        if ($form->isHidden()) {
+            return '<div class="fpd-hidename">' . $html . '</div>';
+        }
+        if (!(int)($participant['publish_consent'] ?? 0)) {
+            return $this->renderAlert($this->_('Your name is not published. If you win, you are listed as "Winner (anonymous)".'), 'success');
+        }
+        $text = sprintf($this->_('%1$s, do you not want your name to be published in "%2$s" if you win? You stay in the prize draw, and as a winner you are listed as "Winner (anonymous)".'),
+            $participant['firstname'], $draw->getUnformatted('title'));
+        return '<div class="fpd-hidename"><p class="fpd-hidename-intro">' . $sanitizer->entities($text) . '</p>' . $html . '</div>';
     }
 
     /**
@@ -6966,6 +7099,16 @@ JS;
             $f->addOption('inherit', $this->_('Inherit from FrontendForms'));
         }
         $f->attr('value', $this->get('emailTemplate') ?: 'inherit');
+        $inputfields->add($f);
+
+        /** @var InputfieldText $f */
+        $f = $modules->get('InputfieldText');
+        $f->attr('name', 'emailLinkAnchor');
+        $f->label = $this->_('Jump mark of the links in the emails');
+        $f->description = $this->_('Id of the element on the page that the links in the emails (confirm, withdraw, name, prize, winners) jump to, e.g. the box with the heading of the prize draw in your template. Empty: the prize draw itself (id "prizedraw-{page}-{draw}").');
+        $f->notes = $this->_('Without "#", only letters, digits, "-" and "_".');
+        $f->icon = 'anchor';
+        $f->attr('value', (string)$this->get('emailLinkAnchor'));
         $inputfields->add($f);
 
         // ---- show a draw on a page: the developer adds the field to the templates (Setup > Templates)

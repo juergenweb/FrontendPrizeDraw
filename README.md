@@ -2,7 +2,7 @@
 
 Prize draw module for ProcessWire, based on FrontendForms.
 
-Status: version 1.4.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.5.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -83,7 +83,9 @@ $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_descript
   framework class of their wrapper (UIkit `uk-margin-small`, Bootstrap `mb-1`, Bulma `mb-2`; none/Pico unchanged)
   and the class `fpd-checkbox` for own CSS,
 - after submitting: a message; the participant gets an email with a confirmation link (double opt-in),
-- after clicking the link (`?fpd_draw=1234&fpd_confirm=...` on the same page): the confirmation.
+- after clicking the link (`?fpd_draw=1234&fpd_confirm=...` on the same page): a page with the button "Confirm
+  participation" (class `fpd-confirm`); only the button confirms, because email scanners open links. The page says
+  that the participation is only complete after the click on the button.
 
 Only confirmed participants with a correct answer (or without question) take part in the draw. A confirmation after
 the end of participation still counts until the winners are drawn; after the draw the link only says that it came too
@@ -141,8 +143,9 @@ After the draw, `render()` shows the winners instead of the form, automatically:
 the last name ("Max M.") and the prize. Email addresses and full names are never shown. The name is only shown if the
 winner ticked the optional checkbox "my first name and the initial of my last name may be published" (consent,
 Art. 6 (1) (a) GDPR, voluntary, no influence on the participation); otherwise the list shows "Winner (anonymous)"
-(class `fpd-winner-name--anonymous`). The consent can be withdrawn with the personal link of the emails (button
-"Do not publish my name", the participant stays in the draw) or by the managers (button "Hide name" in the winners
+(class `fpd-winner-name--anonymous`). The consent can be withdrawn with an own personal link in the emails
+(participants with consent get two links: "Withdraw participation" and "Do not publish my name"; each opens a page with
+only its own button, the participant stays in the draw) or by the managers (button "Hide name" in the winners
 table, and for participants who have not won yet in the list of all participants, e.g. after a request by email
 before the draw); the CSV export has the column "Name may be published". Participants of versions before this option count as
 consenting (they agreed with the terms). In code: `$module->setPublishConsent($draw, $participantId, false)` (hookable). Before the draw it shows
