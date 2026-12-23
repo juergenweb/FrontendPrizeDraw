@@ -54,7 +54,7 @@ final class DrawingTest extends TestCase
         for ($i = 1; $i <= $count; $i++) {
             $token = bin2hex(random_bytes(8));
             $ids[] = $repository->add($draw->id, [
-                'email' => "fpd-$i-" . bin2hex(random_bytes(3)) . '@example.com', 'gender' => 'Diverse', 'firstname' => "First$i", 'lastname' => "Last$i",
+                'email' => "fpd-$i-" . bin2hex(random_bytes(3)) . '@example.com', 'gender' => 'Frau', 'firstname' => "First$i", 'lastname' => "Last$i",
                 'answer_correct' => $correct, 'token' => $token, 'publish_consent' => true,
             ]);
             $repository->confirm($draw->id, $token);
@@ -293,7 +293,8 @@ final class DrawingTest extends TestCase
         $this->assertStringContainsString((string)$draw->title, $this->mails[0]->subject);
         $this->assertStringContainsString('1.', $this->mails[0]->body, 'the place');
         $this->assertStringContainsString('1st prize', $this->mails[0]->body, 'the prize as text');
-        $this->assertStringContainsString('<a href="https://example.com">prize</a>', $this->mails[1]->bodyHTML, 'the prize with its link');
+        $this->assertStringContainsString('<strong>2nd prize</strong>', $this->mails[1]->bodyHTML, 'the title of the prize, bold (the description is only on the page)');
+        $this->assertStringNotContainsString('https://example.com', $this->mails[1]->bodyHTML, 'no link of the description');
 
         $this->assertSame(0, $this->module()->sendWinnerMails($draw), 'already notified winners get no second email');
         foreach ($this->module()->participants()->winners($draw->id) as $winner) {
@@ -489,14 +490,230 @@ final class DrawingTest extends TestCase
             $this->assertStringContainsString(sprintf($this->t('Sorry, %s: the time to confirm your prize has expired, so it has gone to another participant.'), $old['firstname']),
                 html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8'), 'the old link');
 
-            $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id']));
-            $this->assertSame(1, $module->participants()->claimStats($draw->id)['shipped']);
+            // with "Inform the winners about the shipping": an email to the winner
+            $before = [$module->get('trackShipping'), $module->get('shippingMail')];
+            try {
+                // without the setting (whatever the configuration of the site says): no email
+                $module->set('shippingMail', 0);
+                $this->mails = [];
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id']));
+                $this->assertSame(1, $module->participants()->claimStats($draw->id)['shipped']);
+                $this->assertCount(0, $this->mails, 'no email to the winner without the setting');
+
+                $module->set('shippingMail', 1);
+                $module->set('trackShipping', 0);
+                $this->assertFalse($module->sendsShippingMails(), 'only with "Mark prizes as sent"');
+                $module->set('trackShipping', 1);
+                $this->assertTrue($module->informsAboutShipping($draw, $first));
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], false));
+                $this->assertCount(0, $this->mails, 'not sent: no email');
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id']));
+                $this->assertCount(1, $this->mails);
+                $mail = $this->mails[0];
+                $this->assertSame([$first['email']], array_keys($mail->to));
+                $this->assertSame(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Your prize from "{title}" is on its way'), ['title' => (string)$draw->title]), $mail->subject);
+                $this->assertStringContainsString('Hauptstraße 1', $mail->body, 'the delivery address');
+                $this->assertStringContainsString('<strong>1st prize</strong>', $mail->bodyHTML, 'the prize');
+
+                // shipping company and tracking number: the tracking link in the email
+                $carriers = $module->get('carriers');
+                try {
+                    $module->set('carriers', "Post | https://post.example.com/track?snr={tracking}\nGLS | https://gls.example.com/{tracking}\nOwn courier");
+                    $this->assertSame(['Post', 'GLS', 'Own courier'], array_column($module->getCarriers(), 'name'));
+                    $this->mails = [];
+                    $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], false));
+                    $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], true, null, 'AB 12', 'gls'));
+                    $row = $module->participants()->get($draw->id, (int)$first['id']);
+                    $this->assertSame('GLS', $row['carrier'], 'the name as in the configuration');
+                    $this->assertSame('AB 12', $row['tracking_number']);
+                    $this->assertSame('https://gls.example.com/AB%2012', $module->trackingUrl($row));
+                    $this->assertCount(1, $this->mails);
+                    $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'GLS', 'tracking' => 'AB 12']), $this->mails[0]->body);
+                    $this->assertStringContainsString('https://gls.example.com/AB%2012', $this->mails[0]->body, 'the tracking link');
+                    $this->assertStringContainsString('href="https://gls.example.com/AB%2012"', $this->mails[0]->bodyHTML);
+                    $this->assertStringContainsString('GLS', $module->winnersCsv($draw), 'the shipping company in the CSV');
+
+                    // changed later: only with the checkbox a new email
+                    $this->mails = [];
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Post', 'XY9'));
+                    $this->assertCount(0, $this->mails, 'no email without "Inform the winner again"');
+                    $row = $module->participants()->get($draw->id, (int)$first['id']);
+                    $this->assertSame(['Post', 'XY9'], [$row['carrier'], $row['tracking_number']]);
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Post', 'XY9', true), 'unchanged values are fine');
+                    $this->assertCount(1, $this->mails);
+                    $this->assertStringContainsString('https://post.example.com/track?snr=XY9', $this->mails[0]->body);
+
+                    // a shipping company that is not in the configuration and one without address
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Unknown', 'XY9'));
+                    $this->assertNull($module->participants()->get($draw->id, (int)$first['id'])['carrier']);
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'own courier', '77'));
+                    $row = $module->participants()->get($draw->id, (int)$first['id']);
+                    $this->assertSame('Own courier', $row['carrier']);
+                    $this->assertSame('', $module->trackingUrl($row), 'no address: no link');
+                    $this->assertFalse($module->updatePrizeShipment($draw, 0, 'Post', '1'), 'only prizes marked as sent');
+                } finally {
+                    $module->set('carriers', $carriers);
+                }
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], false));
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id']));
+
+                // a prize sent by a partner company: "passed on", an own text, no letter
+                $item = $module->getPrizeForPlace($draw, 1)['item'];
+                $item->of(false);
+                $item->set('fpd_prize_partner', "Muster GmbH\nHauptstraße 9\n4020 Linz");
+                $item->save();
+                $draw = $this->api('pages')->getFresh($draw->id);
+                $this->assertSame('Muster GmbH', $module->prizePartner($draw, 1));
+                $this->assertSame('', $module->prizePartner($draw, 2));
+                $this->mails = [];
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], false));
+                $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id']));
+                $this->assertCount(1, $this->mails);
+                $this->assertSame(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Your prize from "{title}" will be sent by {partner}'), ['title' => (string)$draw->title, 'partner' => 'Muster GmbH']), $this->mails[0]->subject);
+                $this->assertStringContainsString('Muster GmbH', $this->mails[0]->body);
+                $this->assertStringContainsString('Hauptstraße 1', $this->mails[0]->body, 'the delivery address of the winner');
+                $bodies = [];
+                $bodyHook = $this->api()->addHookBefore('FrontendPrizeDraw::notifyManager', function (HookEvent $event) use (&$bodies) {
+                    $bodies[] = ['body' => (string)$event->arguments(2), 'attachments' => (array)$event->arguments(5)];
+                });
+                $letterOn = $module->get('letterOn');
+                $module->set('letterOn', 1);
+                try {
+                    $module->notifyClaimed($draw, $module->participants()->get($draw->id, (int)$first['id']));
+                } finally {
+                    $this->api()->removeHook($bodyHook);
+                    $module->set('letterOn', $letterOn);
+                }
+                $this->assertStringContainsString($this->t('Then mark it as passed on on the management page.'), $bodies[0]['body']);
+                $this->assertStringContainsString('{partner}', $bodies[0]['body'], 'the partner in the text to the managers');
+                $this->assertSame([], $bodies[0]['attachments'], 'no congratulation letter: nothing can be enclosed');
+            } finally {
+                $module->set('trackShipping', $before[0]);
+                $module->set('shippingMail', $before[1]);
+            }
             $csv = $module->winnersCsv($draw);
             $this->assertStringContainsString('Hauptstraße 1', $csv, 'the address in the CSV');
         } finally {
             $this->api()->removeHook($hook);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM);
+        }
+    }
+
+    public function testCongratulationLetterForTheWinners(): void
+    {
+        $module = $this->module();
+        $letters = [];
+        $hook = $this->api()->addHookBefore('FrontendPrizeDraw::notifyManager', function (HookEvent $event) use (&$letters) {
+            $event->replace = true;
+            $event->return = true;
+            $attachments = (array)$event->arguments(5);
+            $documents = [];
+            foreach ($attachments as $path => $filename) {
+                // read the file now: it is deleted after sending
+                $zip = new \ZipArchive();
+                $this->assertTrue($zip->open($path) === true, 'a valid zip file');
+                $documents[$filename] = (string)$zip->getFromName('word/document.xml');
+                $this->assertNotFalse($zip->getFromName('[Content_Types].xml'));
+                $zip->close();
+            }
+            $letters[] = ['body' => (string)$event->arguments(2), 'documents' => $documents, 'paths' => array_keys($attachments)];
+        });
+        $before = [];
+        foreach (['letterOn', 'letterPlace', 'letterSender', 'letterBody', 'shippingMail'] as $name) {
+            $before[$name] = $module->get($name);
+        }
+        try {
+            $draw = $this->endedDraw();
+            $this->confirmedParticipants($draw, 5);
+            $module->drawWinners($draw);
+            $winners = $module->participants()->winners($draw->id);
+            $address = ['street' => 'Hauptstraße 1 <b>', 'zip' => '4020', 'city' => 'Linz', 'country' => 'Österreich', 'phone' => ''];
+
+            // switched off (default): no attachment
+            $module->set('letterOn', 0);
+            $this->assertTrue($module->claimPrize($draw, $winners[0], $address));
+            $this->assertSame([], end($letters)['documents'], 'no letter without the setting');
+
+            $module->set('letterOn', 1);
+            $module->set('letterPlace', 'Linz');
+            $module->set('letterSender', "Gewinnspiel GmbH\nMusterweg 2\n4020 Linz");
+            $module->set('letterBody', "Hallo {firstname} {lastname},\n\ndu hast den {place} Preis gewonnen:\n\n{prize}");
+            // the 2nd prize with own title and description: both in the letter
+            $item = $module->getPrizeForPlace($draw, 2)['item'];
+            $item->of(false);
+            $item->set('fpd_prize_title', 'Kochbuch');
+            $item->set('fpd_prize_description', '<p>Mit Widmung des Autors</p>');
+            $item->save();
+            $draw = $this->api('pages')->getFresh($draw->id);
+            $this->assertTrue($module->claimPrize($draw, $winners[1], $address));
+            $letter = end($letters);
+            $this->assertCount(1, $letter['documents'], 'the letter as attachment');
+            $filename = (string)array_key_first($letter['documents']);
+            $this->assertStringEndsWith('.docx', $filename);
+            $this->assertStringContainsString(strtolower((string)$winners[1]['lastname']), $filename);
+            $xml = $letter['documents'][$filename];
+            $this->assertNotFalse(simplexml_load_string($xml), 'well-formed XML');
+            $this->assertStringContainsString('Hauptstraße 1 &lt;b&gt;', $xml, 'the address, escaped');
+            $this->assertStringContainsString('4020 Linz', $xml);
+            $this->assertStringContainsString('Linz, ' . date('d.m.Y'), $xml, 'place and date');
+            $this->assertStringContainsString('Musterweg 2', $xml, 'the sender');
+            $web = $module->getLetterWebAddress();
+            if ($web !== '') {
+                $this->assertStringStartsWith('http', $web, 'the full web address');
+                $this->assertStringContainsString(htmlspecialchars($web, ENT_XML1), $xml, 'the web address of the website');
+            }
+            $this->assertStringContainsString('Hallo ' . $winners[1]['firstname'] . ' ' . $winners[1]['lastname'], $xml, 'the own text with placeholders');
+            $this->assertStringContainsString('den 2. Preis', $xml);
+            $this->assertStringContainsString('w:fill="F3F7E6"', $xml, 'the prize in a highlighted box');
+            $this->assertStringContainsString(htmlspecialchars($this->t('Your prize'), ENT_XML1), $xml, 'the label above the prize');
+            $this->assertMatchesRegularExpression('#Kochbuch</w:t>.*Mit Widmung des Autors#s', $xml, 'the description below the title of the prize');
+            $this->assertStringNotContainsString('{', $xml, 'no placeholder left');
+            $this->assertStringContainsString('<w:trHeight w:val="2552" w:hRule="exact"/>', $xml, 'the address in the field of window envelopes');
+            $this->assertStringContainsString('Gewinnspiel GmbH · Musterweg 2 · 4020 Linz', $xml, 'the return address');
+            $this->assertStringNotContainsString((string)$winners[1]['email'], $xml, 'no email address in the letter');
+            $this->assertStringContainsString($this->t('The congratulation letter to the winner is attached as a Word file. Please delete it together with this email once the prize has been sent.'), $letter['body']);
+            $this->assertFileDoesNotExist($letter['paths'][0], 'the temporary file is deleted');
+
+            // the download of the management page and the sample letter
+            $winner = $module->participants()->get($draw->id, (int)$winners[1]['id']);
+            $this->assertStringStartsWith('PK', $module->buildLetter($draw, $winner));
+            $sample = $module->buildLetter($draw, $module->sampleClaimWinner($draw));
+            $file = tempnam(sys_get_temp_dir(), 'fpdtest');
+            file_put_contents($file, $sample);
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($file) === true);
+            $this->assertStringContainsString($this->t('Main Street 1'), (string)$zip->getFromName('word/document.xml'), 'the sample address');
+            $zip->close();
+            unlink($file);
+
+            // all letters at once as ZIP file: the two confirmed prizes, sorted by place
+            $process = $this->api('modules')->get('ProcessFrontendPrizeDraw');
+            $this->assertSame([(int)$winners[0]['id'], (int)$winners[1]['id']], array_map('intval', array_column($process->getLetterWinners($draw), 'id')));
+            $file = tempnam(sys_get_temp_dir(), 'fpdtest');
+            file_put_contents($file, $process->buildLettersZip($draw, $process->getLetterWinners($draw)));
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($file) === true);
+            $this->assertSame(2, $zip->numFiles);
+            $this->assertSame('01-' . $module->getLetterFilename($winners[0]), $zip->getNameIndex(0));
+            $this->assertSame('02-' . $module->getLetterFilename($winners[1]), $zip->getNameIndex(1));
+            $this->assertNotFalse($zip->getFromName('02-' . $module->getLetterFilename($winners[1])));
+            $zip->close();
+            unlink($file);
+            $module->set('shippingMail', 0);
+            $this->assertTrue($module->markPrizeShipped($draw, (int)$winners[0]['id']));
+            $this->assertSame([(int)$winners[1]['id']], array_map('intval', array_column($process->getLetterWinners($draw, true), 'id')), 'only the prizes not sent yet');
+            $this->assertCount(2, $process->getLetterWinners($draw));
+
+            // the privacy notice mentions the letter
+            // the whole sentence: only it is translated (the test also runs in other languages)
+            $this->assertSame($this->t('If the prize is sent by post, the postal address is processed exclusively to deliver the prize, including a congratulation letter that is enclosed with the prize. Giving a phone number is voluntary for the winner. If a phone number is given, it is processed on the basis of consent according to Art. 6 (1) (a) GDPR. It is used exclusively for questions about the handover of the prize, to clarify any shipping problems and to coordinate the delivery. The consent can be withdrawn at any time with effect for the future. Not giving the phone number or withdrawing the consent has no influence on the claim to the prize.'),
+                html_entity_decode($module->getPrivacyPlaceholders($draw)['winnerrule'], ENT_QUOTES, 'UTF-8'));
+        } finally {
+            $this->api()->removeHook($hook);
+            foreach ($before as $name => $value) {
+                $module->set($name, $value);
+            }
         }
     }
 
@@ -652,6 +869,17 @@ final class DrawingTest extends TestCase
             $this->assertSame([$new['email']], array_keys($this->mails[0]->to));
             $this->assertNotEmpty($new['claim_deadline'], 'with an own deadline');
             $this->assertSame([$this->t('A winner has declined the prize')], $managerMails);
+
+            // after accepting the prize it cannot be declined any more with the link
+            $this->assertTrue($module->claimPrize($draw, $new, ['street' => 'Hauptstraße 1', 'zip' => '4020', 'city' => 'Linz', 'country' => 'Österreich', 'phone' => '']));
+            $new = $module->participants()->get($draw->id, (int)$new['id']);
+            $this->assertTrue($module->acceptedPrize($new));
+            parse_str((string)parse_url($module->getWithdrawUrl($draw, $new), PHP_URL_QUERY), $query);
+            $get->set(\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM, $query[\ProcessWire\FrontendPrizeDraw::WITHDRAW_PARAM]);
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString(sprintf($this->t('%s, you have already accepted your prize, so it can no longer be declined.'), $new['firstname']), $html);
+            $this->assertStringNotContainsString('fpd-withdraw-' . $draw->id, $html, 'no button to decline');
+            $this->assertNotNull($module->participants()->get($draw->id, (int)$new['id']), 'still the winner');
         } finally {
             $this->api()->removeHook($hook);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM);
@@ -769,7 +997,7 @@ final class DrawingTest extends TestCase
 
         $lines = explode("\n", trim(substr($this->module()->winnersCsv($draw), 3)));
         $this->assertCount(4, $lines, 'header + 3 winners');
-        $this->assertStringStartsWith('1;"1st prize";Diverse;First', $lines[1], 'with the salutation');
+        $this->assertStringStartsWith('1;"1st prize";Frau;First', $lines[1], 'with the salutation');
         $this->assertStringStartsWith('3;"2nd prize";', $lines[3]);
     }
 

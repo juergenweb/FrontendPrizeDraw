@@ -1,5 +1,92 @@
 # Changelog
 
+## 1.6.0 (2026-12-23)
+
+### Changed
+- The module configuration is grouped on seven tabs: General, Participation, Drawing, Prizes and shipping, Emails,
+  Privacy and deletion, Reports and limits (ProcessWire's WireTabs, `assets/admin/config-tabs.js`). A tab with an
+  error is marked and opened, after saving the last open tab is shown again. The tabs look like a segmented control
+  (grey bar, the open tab white with shadow, an icon per tab in the color of its group), always in one row: on narrow
+  screens the other tabs show only their icon. `getConfigTabs()`.
+- Requires FrontendForms 3.1.1 or newer.
+
+### Added
+- All congratulation letters of a draw at once: below the list of the winners a button downloads the letters of all
+  confirmed prizes as ZIP file (named by place, e.g. `01-glueckwunschbrief-muster.docx`), and a second one only those of
+  the prizes not marked as sent yet (`ProcessFrontendPrizeDraw::___executeLetters()`).
+- Card "To do" at the top of the prize draw overview: per draw what the managers have to do (draw the winners, notify
+  them, check failed winner emails, send confirmed prizes) and what they wait for (open confirmations with the next
+  deadline, an automatic deletion that is blocked), each with a button to the card on the page of the draw
+  (`ProcessFrontendPrizeDraw::getTodos()`).
+- Setup check above the tabs of the module configuration: warnings and notes about settings that are missing or may
+  cause problems (sender or return address of another domain, no manager with an email address, a draw without a
+  manager, no organizer, no cron job, no privacy page, automatic deletion off, letter without the PHP extension zip),
+  each with a link to its tab (`FrontendPrizeDraw::getSetupChecks()`, hookable).
+- Module configuration **Inform the winners about the shipping** (with "Mark prizes as sent", off by default): when a
+  prize sent by post is marked as sent, the winner gets an email that the prize is on its way, with the delivery
+  address (own text per language, test email "Prize sent"). `sendShippedMail()`, `sendsShippingMails()`,
+  `informsAboutShipping()`.
+- Prizes sent by a partner company: the button on the management page is "Passed on to partner" (badge with date and
+  company name), the email to the managers asks to pass on name and address to the partner, the shipping email to the
+  winner says that the details have been passed on to the partner (own subject and text, `{partner}`), and no
+  congratulation letter is created for them. `prizePartner()`.
+- "Prize sent" link in the email about the confirmation of a prize (with "Mark prizes as sent"): every prize draw
+  manager gets a personal link; the page asks for the password of the user account (no captcha, nobody is logged in)
+  and then marks the prize as sent (or passed on to the partner) with the date and the name of the user. Others then
+  see who has sent it. 5 wrong passwords lock the link for 15 minutes. The management page shows the name too (new
+  column `shipped_by`, schema 46, 47). `getShippedUrl()`, `renderShipped()`, `src/ShipForm.php`, `Rules::shipToken()`.
+- The page of the "Prize sent" link lists all confirmed prizes of the draw that are not marked yet: check the sent
+  ones and enter the password once. Optional tracking number per prize (not for partner prizes): stored, shown on the
+  management page and in the CSV export, and sent to the winner in the shipping email (`{tracking}`).
+- Module configuration **Shipping companies** ("Name | tracking URL with {tracking}", one per line; Österreichische
+  Post, GLS, DPD and DHL by default). The shipping company is chosen when a prize is marked as sent, on the page of the
+  link and on the management page ("Prize sent" opens a small form with shipping company and tracking number;
+  "Shipment" changes them later, a new email only with "Inform the winner again by email"). The shipping email contains
+  the clickable tracking link (`{carrier}`, `{trackinglink}`), the management page links the tracking number, the CSV
+  export has a column "Shipping company". Column `carrier`, schema 48. `getCarriers()`, `trackingUrl()`,
+  `updatePrizeShipment()`, `Rules::parseCarriers()`, `Rules::trackingUrl()`.
+- Module configuration **Reminder about prizes not sent yet** (default 3 days, 0 = off): the managers get an email with
+  the open prizes and their personal link (`sendShipReminders()` in the cron job, test email "Prizes not marked as sent
+  yet"). The reminder before the automatic deletion contains the link too.
+- Prizes have a title (required, one line, per language), e.g. "Thermomix TM7": the emails (bold in the HTML
+  version), the terms of participation, the lists of the winners, the management page, the CSV export and the year
+  report use only the title. The description is optional and shown on the page of the prize draw below the title
+  (`div.fpd-prize-title`, `div.fpd-prize-description`; the page with the link to confirm the prize too) and in the
+  congratulation letter below the title. The update fills the title of existing prizes from the first line of their description (in every
+  language); a description of only this line is emptied, so that the page does not show it twice. `getPrizes()`
+  returns `title` and `ownTitle`; `Rules::prizeTitleFromDescription()`.
+- Congratulation letter (Word) to the winners: when a winner confirms a prize that is sent by post, the email to the
+  managers contains a letter as .docx (logo, sender, address of the winner, place and date, subject, text, closing),
+  set in the module configuration (off by default, texts per language with placeholders). Download per winner
+  ("Letter (Word)") and with sample data ("Sample letter (Word)") on the management page. The privacy notice mentions
+  the letter when it is switched on. New `src/WordLetter.php` (without external library, needs the PHP extension zip),
+  `buildLetter()` (hookable), `sendsLetters()`, `getLetterText()`, `sampleClaimWinner()`; `notifyManager()` takes
+  attachments.
+- The congratulation letter places the address of the winner in the address field of DIN 5008 form B, so that it can
+  be read in the window of standard envelopes (DL, C5/6), with a return address line from the sender; the logo is at the
+  top left, name and address of the sender at the top right next to it, email, phone and web address next to the
+  address field (a table without borders with rows of exact height, so that Word and LibreOffice
+  show the same layout). The prize is highlighted (box, centered, bold, larger, label "Your prize" above, its description
+  below in normal size if the prize has its own title). Next to the address: the contact details of the sender
+  (email, phone, web address, also a bare domain like "beispiel.at"); without an own web address, the address of the
+  website (full, e.g. "https://www.beispiel.at") is added after the email address (`getLetterWebAddress()`, hookable).
+  The logo is uploaded in the module configuration (PNG or JPEG up to 2 MB, `site/assets/FrontendPrizeDraw/`).
+
+### Fixed
+- The message "Your participation has already been confirmed." and the message when a prize could not be confirmed
+  were not shown (FrontendForms sets the text of the alert during the validation); now they are.
+- A winner who has accepted (confirmed) the prize can no longer decline it with the link of the emails: the page shows
+  a note with the contact address instead of the button (the managers can still remove the winner). `acceptedPrize()`.
+- Without a salutation (empty or the value "none"; also "Diverse"/"Divers" of older versions of FrontendForms) nothing is shown for `{gender}` anywhere (emails, pages, the
+  congratulation letter, the CSV export): the placeholder is removed together with the space next to it ("Hello
+  {gender} {lastname}" gives "Hello Doe"); these values are not stored. `Rules::salutation()`.
+- Upload of the logo of the congratulation letter: the form of the module configuration is sent as multipart form data
+  (ProcessModule does not set it, so the file was not sent).
+- The page of a cancelled prize draw removes the placeholder {gender} of the reason too (it was shown as "{gender}").
+
+### Security
+- The success message "Thank you, … Your participation is confirmed" escapes the first name (the message is output as HTML; the name rule of FrontendForms already allows only letters and a few punctuation marks).
+
 ## 1.5.0 (2026-12-23)
 
 ### Changed

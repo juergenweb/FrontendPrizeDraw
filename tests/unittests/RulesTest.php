@@ -284,4 +284,52 @@ final class RulesTest extends TestCase
         $this->assertSame($keep, Rules::compactCheckboxClasses('my-own-class'), 'own class in FrontendForms: unchanged');
         $this->assertSame($keep, Rules::compactCheckboxClasses(''));
     }
+
+    public function testNoSalutationIsRemovedWithItsSpace(): void
+    {
+        $this->assertSame('', Rules::salutation('none'));
+        $this->assertSame('', Rules::salutation(' None '));
+        $this->assertSame('', Rules::salutation(null));
+        $this->assertSame('', Rules::salutation('Diverse'));
+        $this->assertSame('', Rules::salutation('Divers'));
+        $this->assertSame('Frau', Rules::salutation('Frau'));
+        foreach (['', 'none', 'NONE'] as $gender) {
+            $values = ['gender' => $gender, 'firstname' => 'Eva', 'lastname' => 'Muster'];
+            $this->assertSame('Hallo Muster,', Rules::replacePlaceholders('Hallo {gender} {lastname},', $values), $gender);
+            $this->assertSame('Liebe Eva Muster', Rules::replacePlaceholders('Liebe {gender} {firstname} {lastname}', $values));
+            $this->assertSame('Sehr geehrte/r Muster', Rules::replacePlaceholders('Sehr geehrte/r {gender} {lastname}', $values));
+            $this->assertSame("Hallo,\nDanke", Rules::replacePlaceholders("Hallo {gender},\nDanke", $values));
+            $this->assertSame('<p>Sorry Eva.</p>', Rules::replacePlaceholders('<p>Sorry {firstname}. {gender}</p>', $values));
+        }
+        $this->assertSame('Hallo Frau Muster,', Rules::replacePlaceholders('Hallo {gender} {lastname},', ['gender' => 'Frau', 'lastname' => 'Muster']));
+        $this->assertSame('Hallo {gender}', Rules::replacePlaceholders('Hallo {gender}', ['firstname' => 'Eva']), 'only if the value is given');
+    }
+
+    public function testShippingCompaniesAndTrackingLinks(): void
+    {
+        $carriers = Rules::parseCarriers("Post | https://post.example.com/?snr={tracking}\r\n\n | https://nameless.example.com\nGLS|https://gls.example.com/{tracking}\npost | https://twice.example.com\nCourier\nBad | javascript:alert(1)");
+        $this->assertSame([
+            ['name' => 'Post', 'url' => 'https://post.example.com/?snr={tracking}'],
+            ['name' => 'GLS', 'url' => 'https://gls.example.com/{tracking}'],
+            ['name' => 'Courier', 'url' => ''],
+            ['name' => 'Bad', 'url' => ''],
+        ], $carriers, 'no line without name, the first of the same name, only http(s) addresses');
+        $this->assertSame([], Rules::parseCarriers(''));
+        $this->assertSame('https://gls.example.com/AB%2012%2F3', Rules::trackingUrl('https://gls.example.com/{tracking}', ' AB 12/3 '), 'the number encoded');
+        $this->assertSame('https://example.com/track', Rules::trackingUrl('https://example.com/track', '123'), 'an address without {tracking}');
+        $this->assertSame('', Rules::trackingUrl('', '123'));
+        $this->assertSame('', Rules::trackingUrl('https://gls.example.com/{tracking}', ''));
+    }
+
+    public function testTheTokenOfTheLinkPrizeSent(): void
+    {
+        $token = Rules::shipToken(5, 42, 7, 'secret');
+        $this->assertMatchesRegularExpression('/^42-7-[0-9a-f]{40}$/', $token);
+        $this->assertSame([42, 7], Rules::shipTokenIds(5, $token, 'secret'));
+        $this->assertSame([0, 0], Rules::shipTokenIds(6, $token, 'secret'), 'other draw');
+        $this->assertSame([0, 0], Rules::shipTokenIds(5, $token, 'other secret'), 'other site');
+        $this->assertSame([0, 0], Rules::shipTokenIds(5, str_replace('42-7-', '42-8-', $token), 'secret'), 'other user');
+        $this->assertSame([0, 0], Rules::shipTokenIds(5, Rules::withdrawToken(5, 42, 'secret'), 'secret'), 'a withdraw link does not ship');
+        $this->assertSame([0, 0], Rules::shipTokenIds(5, 'test', 'secret'));
+    }
 }

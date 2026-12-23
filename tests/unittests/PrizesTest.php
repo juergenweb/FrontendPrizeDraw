@@ -237,4 +237,30 @@ final class PrizesTest extends TestCase
     {
         $this->assertSame([], $this->validate($this->draw([$this->prize(5)]), 1));
     }
+
+    // ------------------------------------------------------------------ title
+
+    public function testTheTitleOfAPrize(): void
+    {
+        $module = new FrontendPrizeDraw();
+        $own = $this->prize(1, null, '<p>Mit <a href="https://example.com">Rezeptbuch</a></p>');
+        $own->set('fpd_prize_title', ' Thermomix TM7 ');
+        $old = $this->prize(2, null, "<p>Ein <b>Fahrrad</b></p><p>Farbe rot</p>");
+        [$first, $second] = $module->getPrizes($this->draw([$own, $old]));
+        $this->assertSame('Thermomix TM7', $first['title']);
+        $this->assertTrue($first['ownTitle']);
+        $this->assertStringContainsString('Rezeptbuch', $first['description'], 'the description stays HTML');
+        $this->assertSame('Ein Fahrrad', $second['title'], 'without a title: the first line of the description');
+        $this->assertFalse($second['ownTitle']);
+    }
+
+    public function testTitleFromTheDescription(): void
+    {
+        $this->assertSame('Ein Fahrrad', \FrontendPrizeDraw\Rules::prizeTitleFromDescription('<p>Ein <b>Fahrrad</b></p><p>Farbe rot</p>'));
+        $this->assertSame('Gutschein & Buch', \FrontendPrizeDraw\Rules::prizeTitleFromDescription('<ul><li>Gutschein &amp; Buch</li></ul>'));
+        $this->assertSame('', \FrontendPrizeDraw\Rules::prizeTitleFromDescription('<p>&nbsp;</p>'));
+        $long = \FrontendPrizeDraw\Rules::prizeTitleFromDescription('<p>' . str_repeat('Wort ', 40) . '</p>');
+        $this->assertSame(120, mb_strlen($long), 'at most 120 characters');
+        $this->assertStringEndsWith('…', $long);
+    }
 }

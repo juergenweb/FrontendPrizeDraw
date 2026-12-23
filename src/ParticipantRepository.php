@@ -71,6 +71,9 @@ class ParticipantRepository extends Wire
             `country` VARCHAR(128) NULL DEFAULT NULL,
             `phone` VARCHAR(64) NULL DEFAULT NULL,
             `shipped_at` DATETIME NULL DEFAULT NULL,
+            `shipped_by` VARCHAR(128) NULL DEFAULT NULL,
+            `tracking_number` VARCHAR(128) NULL DEFAULT NULL,
+            `carrier` VARCHAR(64) NULL DEFAULT NULL,
             `forfeited_at` DATETIME NULL DEFAULT NULL,
             `anonymized_at` DATETIME NULL DEFAULT NULL,
             `message_queued_at` DATETIME NULL DEFAULT NULL,
@@ -143,6 +146,12 @@ class ParticipantRepository extends Wire
             // consent to publish the first name and the initial of the last name as a winner (optional checkbox);
             // participants of older versions agreed with the terms of participation: 1
             'publish_consent' => "TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER `language_id`",
+            // who marked the prize as sent (name of the user)
+            'shipped_by' => "VARCHAR(128) NULL DEFAULT NULL AFTER `shipped_at`",
+            // tracking number of the shipment (optional, for the email to the winner)
+            'tracking_number' => "VARCHAR(128) NULL DEFAULT NULL AFTER `shipped_by`",
+            // shipping company of the shipment (name from the module configuration, for the tracking link)
+            'carrier' => "VARCHAR(64) NULL DEFAULT NULL AFTER `tracking_number`",
         ];
     }
 
@@ -194,7 +203,7 @@ class ParticipantRepository extends Wire
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->bindValue(':email', mb_strtolower(trim((string)$data['email'])));
         $query->bindValue(':key', Rules::emailKey((string)$data['email']));
-        $gender = trim((string)($data['gender'] ?? ''));
+        $gender = Rules::salutation((string)($data['gender'] ?? '')); // "none": nothing stored
         $query->bindValue(':gender', $gender !== '' ? mb_substr($gender, 0, 64) : null);
         $query->bindValue(':firstname', trim((string)($data['firstname'] ?? '')));
         $query->bindValue(':lastname', trim((string)($data['lastname'] ?? '')));
@@ -1014,19 +1023,63 @@ class ParticipantRepository extends Wire
      * @param int $participantId
      * @param bool $shipped
      * @param int|null $now
+     * @param string $by name of the user who marked it (stored with the date)
+     * @param string $tracking tracking number of the shipment (optional)
      * @return bool false if the participant is no winner
      */
-    public function markShipped(int $drawId, int $participantId, bool $shipped, ?int $now = null): bool
+    public function markShipped(int $drawId, int $participantId, bool $shipped, ?int $now = null, string $by = '', string $tracking = '', string $carrier = ''): bool
     {
+        $tracking = trim($tracking);
+        $carrier = trim($carrier);
         $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `shipped_at` = ' . ($shipped ? ':now' : 'NULL')
+            . ', `shipped_by` = ' . ($shipped && $by !== '' ? ':by' : 'NULL')
+            . ', `tracking_number` = ' . ($shipped && $tracking !== '' ? ':tracking' : 'NULL')
+            . ', `carrier` = ' . ($shipped && $carrier !== '' ? ':carrier' : 'NULL')
             . ' WHERE `id` = :id AND `draw_id` = :draw AND `is_winner` = 1');
         if ($shipped) {
             $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+            if ($by !== '') {
+                $query->bindValue(':by', mb_substr($by, 0, 128));
+            }
+            if ($tracking !== '') {
+                $query->bindValue(':tracking', mb_substr($tracking, 0, 128));
+            }
+            if ($carrier !== '') {
+                $query->bindValue(':carrier', mb_substr($carrier, 0, 64));
+            }
         }
         $query->bindValue(':id', $participantId, PDO::PARAM_INT);
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->execute();
         return $query->rowCount() === 1;
+    }
+
+    /**
+     * Change the shipping company and the tracking number of a prize that is marked as sent (typing error)
+     * @param int $drawId
+     * @param int $participantId
+     * @param string $carrier
+     * @param string $tracking
+     * @return bool false if the prize is not marked as sent
+     */
+    public function updateShipment(int $drawId, int $participantId, string $carrier, string $tracking): bool
+    {
+        $carrier = mb_substr(trim($carrier), 0, 64);
+        $tracking = mb_substr(trim($tracking), 0, 128);
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `carrier` = :carrier, `tracking_number` = :tracking
+            WHERE `id` = :id AND `draw_id` = :draw AND `is_winner` = 1 AND `shipped_at` IS NOT NULL');
+        $query->bindValue(':carrier', $carrier !== '' ? $carrier : null, $carrier !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $query->bindValue(':tracking', $tracking !== '' ? $tracking : null, $tracking !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->execute();
+        if ($query->rowCount() === 1) {
+            return true;
+        }
+        // MySQL counts only changed rows: unchanged values of a prize marked as sent are fine too
+        $check = $this->wire('database')->prepare('SELECT COUNT(*) FROM `' . self::TABLE . '` WHERE `id` = :id AND `draw_id` = :draw AND `is_winner` = 1 AND `shipped_at` IS NOT NULL');
+        $check->execute([':id' => $participantId, ':draw' => $drawId]);
+        return (int)$check->fetchColumn() === 1;
     }
 
     /**

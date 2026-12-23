@@ -143,13 +143,36 @@ class Rules
     }
 
     /**
-     * Replace placeholders like {firstname} in a text
+     * The salutation for the output: empty if none was given, its value is "none" or "Diverse"/"Divers"
+     * (stored by older versions of FrontendForms; "Hello Diverse Doe" would read wrong)
+     * @param string|null $gender stored value
+     * @return string
+     */
+    public static function salutation(?string $gender): string
+    {
+        $gender = trim((string)$gender);
+        return in_array(mb_strtolower($gender), self::NO_SALUTATION, true) ? '' : $gender;
+    }
+
+    /** Values of the salutation that are not shown (lower case) */
+    public const NO_SALUTATION = ['none', 'diverse', 'divers'];
+
+    /**
+     * Replace placeholders like {firstname} in a text.
+     * {gender} without salutation (empty or "none") is removed together with the space next to it,
+     * e.g. "Hello {gender} {lastname}" gives "Hello Doe".
      * @param string $text
      * @param array $values name => value (values are inserted as they are)
      * @return string
      */
     public static function replacePlaceholders(string $text, array $values): string
     {
+        if (array_key_exists('gender', $values)) {
+            $values['gender'] = self::salutation((string)$values['gender']);
+            if ($values['gender'] === '') {
+                $text = preg_replace(['/\{gender\}[ \t]+/u', '/[ \t]+\{gender\}/u'], '', $text) ?? $text;
+            }
+        }
         $search = array_map(fn($key) => '{' . $key . '}', array_keys($values));
         return str_replace($search, array_values($values), $text);
     }
@@ -249,6 +272,26 @@ class Rules
      * @param string $html
      * @return string
      */
+    /**
+     * Title of a prize from its description (prizes of older versions without a title): the first line as plain text,
+     * at most 120 characters
+     * @param string $html
+     * @return string
+     */
+    public static function prizeTitleFromDescription(string $html): string
+    {
+        // like htmlToText(), but links without their address
+        $text = preg_replace('#<br\s*/?>|</(p|div|li|h[1-6]|blockquote)>#i', "\n", $html) ?? '';
+        $text = str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            $line = trim(preg_replace('/\s+/u', ' ', ltrim($line, '- ')) ?? '');
+            if ($line !== '') {
+                return mb_strlen($line) > 120 ? rtrim(mb_substr($line, 0, 119)) . '…' : $line;
+            }
+        }
+        return '';
+    }
+
     public static function htmlToText(string $html): string
     {
         $text = preg_replace('#<br\s*/?>#i', "\n", $html);
@@ -290,6 +333,77 @@ class Rules
     public static function signedToken(string $purpose, int $drawId, int $participantId, string $secret): string
     {
         return $participantId . '-' . substr(hash_hmac('sha256', $purpose . '|' . $drawId . '|' . $participantId, $secret), 0, 40);
+    }
+
+    /**
+     * Token of the personal link with which a prize draw manager marks prizes as sent: "{participant id}-{user id}-{signature}"
+     * @param int $drawId
+     * @param int $participantId the winner who is preselected, 0: all open prizes of the draw
+     * @param int $userId the prize draw manager
+     * @param string $secret
+     * @return string
+     */
+    public static function shipToken(int $drawId, int $participantId, int $userId, string $secret): string
+    {
+        return $participantId . '-' . $userId . '-' . substr(hash_hmac('sha256', 'fpd-ship|' . $drawId . '|' . $participantId . '|' . $userId, $secret), 0, 40);
+    }
+
+    /**
+     * Participant and user of a valid token of the link to mark a prize as sent
+     * @param int $drawId
+     * @param string $token
+     * @param string $secret
+     * @return array [participant id (0: all open prizes), user id], [0, 0] if the token is invalid
+     */
+    public static function shipTokenIds(int $drawId, string $token, string $secret): array
+    {
+        if (!preg_match('/^(\d{1,10})-(\d{1,10})-[0-9a-f]{40}$/', $token, $match)) {
+            return [0, 0];
+        }
+        [$participantId, $userId] = [(int)$match[1], (int)$match[2]];
+        if (!$userId || !hash_equals(self::shipToken($drawId, $participantId, $userId, $secret), $token)) {
+            return [0, 0];
+        }
+        return [$participantId, $userId];
+    }
+
+    /**
+     * The shipping companies of the module configuration: one per line, "Name | tracking URL", {tracking} in the URL
+     * stands for the tracking number. Lines without a name are skipped, URLs that are not http(s) are dropped.
+     * @param string $text
+     * @return array list of ['name' => string, 'url' => string]; the names are unique (first one wins)
+     */
+    public static function parseCarriers(string $text): array
+    {
+        $carriers = [];
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            $parts = explode('|', $line, 2);
+            $name = mb_substr(trim($parts[0]), 0, 64);
+            $url = trim($parts[1] ?? '');
+            if ($name === '' || isset($carriers[mb_strtolower($name)])) {
+                continue;
+            }
+            if (!preg_match('#^https?://[^\s<>"]+$#i', $url)) {
+                $url = '';
+            }
+            $carriers[mb_strtolower($name)] = ['name' => $name, 'url' => $url];
+        }
+        return array_values($carriers);
+    }
+
+    /**
+     * The tracking link of a shipment: {tracking} in the URL of the shipping company replaced by the tracking number
+     * @param string $url URL of the shipping company ('' = none)
+     * @param string $tracking
+     * @return string '' without URL or tracking number; the URL as it is if it has no {tracking}
+     */
+    public static function trackingUrl(string $url, string $tracking): string
+    {
+        $tracking = trim($tracking);
+        if ($url === '' || $tracking === '') {
+            return '';
+        }
+        return str_replace('{tracking}', rawurlencode($tracking), $url);
     }
 
     /**

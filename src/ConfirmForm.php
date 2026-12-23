@@ -44,7 +44,8 @@ class ConfirmForm extends Form
         $button->setAttribute('value', $this->_('Confirm participation'));
         $this->add($button);
 
-        $this->setSuccessMsg(sprintf($this->_('Thank you, %s! Your participation is confirmed. Good luck!'), (string)$participant['firstname']));
+        $this->setSuccessMsg(sprintf($this->_('Thank you, %s! Your participation is confirmed. Good luck!'),
+            $this->wire('sanitizer')->entities((string)$participant['firstname']))); // the success message is output as HTML
     }
 
     /**
@@ -67,6 +68,7 @@ class ConfirmForm extends Form
             $this->confirmed = $this->module->confirmParticipant($this->draw, $this->tokenHash);
             if (!$this->confirmed) {
                 $this->setSuccessMsg($this->_('Your participation has already been confirmed.'));
+                $this->alert->setText($this->getSuccessMsg()); // the alert got its text in isValid()
             }
         }
         return parent::render();

@@ -55,7 +55,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.5.0',
+            'version' => '1.6.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             'permission' => self::PERMISSION,
@@ -619,6 +619,108 @@ class ProcessFrontendPrizeDraw extends Process
     }
 
     /**
+     * What the managers have to do for a draw (or wait for): list of
+     * ['key', 'text', 'anchor' (card on the page of the draw), 'color', 'icon', 'action' (true: something to do), 'button']
+     * Drafts and draws whose data was deleted have nothing to do.
+     * @param Page $draw
+     * @param int|null $now
+     * @return array
+     */
+    public function getTodos(Page $draw, ?int $now = null): array
+    {
+        $now ??= time();
+        $module = $this->prizeDraw();
+        if ($module->isDraft($draw) || $draw->getUnformatted('fpd_deleted_at') || $module->isCancelled($draw)) {
+            return [];
+        }
+        $id = (int)$draw->id;
+        $repository = $module->participants();
+        $todos = [];
+        $key = $this->getStatusKey($draw, $now);
+        if ($key === 'ended' && $repository->eligibleIds($id)) {
+            $fallback = $module->getFallbackDrawTime($draw);
+            $todos[] = ['key' => 'draw', 'action' => true, 'color' => 'violet', 'icon' => 'random', 'anchor' => 'draw', 'button' => $this->_('Draw now'),
+                'text' => $module->isAutomatic($draw) ? $this->_('The winners are drawn automatically soon.')
+                    : ($fallback ? sprintf($this->_('Draw the winners (otherwise the module draws them on %s).'), $this->formats()->formatDateTime($fallback))
+                        : $this->_('Draw the winners.'))];
+            if ($module->isAutomatic($draw)) {
+                $todos[0]['action'] = false;
+                $todos[0]['button'] = $this->_('Open');
+            }
+        }
+        if ($key === 'drawn') {
+            $winners = $repository->winners($id);
+            $open = count(array_filter($winners, fn($w) => !$w['notified_at'] && !$w['queued_at'] && empty($w['anonymized_at'])));
+            if ($open) {
+                $todos[] = ['key' => 'notify', 'action' => true, 'color' => 'green', 'icon' => 'envelope', 'anchor' => 'draw', 'button' => $this->_('Notify'),
+                    'text' => sprintf($this->_n('%d winner has not been notified yet.', '%d winners have not been notified yet.', $open), $open)];
+            }
+            $failed = $repository->mailStats($id)['failed'];
+            if ($failed) {
+                $todos[] = ['key' => 'failed', 'action' => true, 'color' => 'red', 'icon' => 'exclamation-triangle', 'anchor' => 'winner-emails', 'button' => $this->_('Check'),
+                    'text' => sprintf($this->_n('%d winner email could not be sent.', '%d winner emails could not be sent.', $failed), $failed)];
+            }
+            $unsent = $module->unsentPrizes($draw);
+            if ($unsent) {
+                $todos[] = ['key' => 'ship', 'action' => true, 'color' => 'red', 'icon' => 'truck', 'anchor' => 'winners', 'button' => $this->_('Send'),
+                    'text' => sprintf($this->_n('%d confirmed prize has not been marked as sent yet.', '%d confirmed prizes have not been marked as sent yet.', $unsent), $unsent)];
+            }
+            $claims = $repository->openClaims($id);
+            if ($claims) {
+                $deadline = min(array_map(fn($w) => (int)strtotime((string)$w['claim_deadline']), $claims));
+                $todos[] = ['key' => 'claims', 'action' => false, 'color' => 'slate', 'icon' => 'hourglass-half', 'anchor' => 'winners', 'button' => $this->_('Open'),
+                    'text' => sprintf($this->_n('%1$d winner has not confirmed the prize yet (next deadline %2$s).', '%1$d winners have not confirmed their prize yet (next deadline %2$s).', count($claims)),
+                        count($claims), $this->formats()->formatDateTime($deadline))];
+            }
+        }
+        $time = $module->getAutoDeleteTime($draw);
+        if ($time && $now >= $time) {
+            $blockers = $module->autoDeleteBlockers($draw);
+            if ($blockers) {
+                $todos[] = ['key' => 'deletion', 'action' => false, 'color' => 'amber', 'icon' => 'shield', 'anchor' => 'gdpr', 'button' => $this->_('Open'),
+                    'text' => $this->_('The automatic deletion of the personal data waits:') . ' ' . implode(' ', $blockers)];
+            }
+        }
+        return $todos;
+    }
+
+    /**
+     * Card "To do" above the list of the draws: everything the managers have to do, with a button to the place
+     * @param PageArray $draws
+     * @return string
+     */
+    protected function renderTodos(PageArray $draws): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $rows = [];
+        foreach ($draws as $draw) {
+            foreach ($this->getTodos($draw) as $todo) {
+                $todo['draw'] = $draw;
+                $rows[] = $todo;
+            }
+        }
+        if (!$rows) {
+            return $this->card($this->_('To do'), 'check-square-o', 'green',
+                '<p class="FpdCard__text">' . $sanitizer->entities($this->_('Nothing to do at the moment: no draw is waiting for you.')) . '</p>', class: 'FpdCard--compact');
+        }
+        // first what the managers have to do, then what they wait for
+        usort($rows, fn($a, $b) => (int)$b['action'] <=> (int)$a['action']);
+        $items = '';
+        foreach ($rows as $todo) {
+            $url = './draw/?id=' . (int)$todo['draw']->id . '#' . self::ANCHOR_PREFIX . $todo['anchor'];
+            $items .= '<li class="FpdTodo' . ($todo['action'] ? '' : ' FpdTodo--wait') . '">'
+                . $this->icon($todo['icon'], $todo['color'])
+                . '<span class="FpdTodo__text"><strong>' . $sanitizer->entities((string)$todo['draw']->title) . '</strong>'
+                . '<span>' . $sanitizer->entities($todo['text']) . '</span></span>'
+                . $this->linkButton($url, $todo['button'], 'arrow-right', $todo['action'] ? $todo['color'] : 'slate', !$todo['action'])
+                . '</li>';
+        }
+        $count = count(array_filter($rows, fn($todo) => $todo['action']));
+        return $this->card($this->_('To do'), 'check-square-o', $count ? 'orange' : 'green', '<ul class="FpdTodos">' . $items . '</ul>',
+            $count ? $this->badge(sprintf($this->_n('%d task', '%d tasks', $count), $count), 'orange', 'bell') : '', anchor: 'todo');
+    }
+
+    /**
      * Overview of all prize draws
      * @return string
      * @throws WireException
@@ -697,7 +799,8 @@ class ProcessFrontendPrizeDraw extends Process
             . $this->badge($this->_('Confirmed'), 'blue', 'check') . ' '
             . $this->badge($this->_('Total'), 'slate', 'users') . '</p>';
 
-        return $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . '</div>',
+        return $this->renderTodos($draws)
+            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . '</div>',
             $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'))
             . $this->renderComparison($draws, $stats)
             . $this->renderPrizeValues($draws);
@@ -886,8 +989,30 @@ class ProcessFrontendPrizeDraw extends Process
                     if (!$module->tracksShipping()) {
                         break; // switched off in the module configuration
                     }
-                    $module->markPrizeShipped($draw, (int)$input->post('participant'), $action === 'shipped');
-                    $this->message($action === 'shipped' ? $this->_('The prize has been marked as sent.') : $this->_('The prize has been marked as not sent.'));
+                    $participantId = (int)$input->post('participant');
+                    $shippedWinner = $module->participants()->get($draw->id, $participantId);
+                    $partner = $shippedWinner ? $module->prizePartner($draw, (int)$shippedWinner['place']) : '';
+                    // shipping company and tracking number only for prizes sent by ourselves
+                    $module->markPrizeShipped($draw, $participantId, $action === 'shipped', null,
+                        $partner === '' ? mb_substr(trim((string)$input->post('fpd_tracking')), 0, 128) : '',
+                        $partner === '' ? (string)$input->post('fpd_carrier') : '');
+                    $this->message($action === 'shipped'
+                        ? ($partner !== '' ? sprintf($this->_('The prize has been marked as passed on to %s.'), $partner) : $this->_('The prize has been marked as sent.')) . ($shippedWinner && $module->informsAboutShipping($draw, $shippedWinner) ? ' ' . $this->_('The winner has been informed by email.') : '')
+                        : $this->_('The prize has been marked as not sent.'));
+                    break;
+                case 'shipupdate':
+                    if (!$module->tracksShipping()) {
+                        break;
+                    }
+                    $participantId = (int)$input->post('participant');
+                    $shippedWinner = $module->participants()->get($draw->id, $participantId);
+                    $inform = (bool)$input->post('fpd_inform');
+                    if (!$shippedWinner || $module->prizePartner($draw, (int)$shippedWinner['place']) !== ''
+                        || !$module->updatePrizeShipment($draw, $participantId, (string)$input->post('fpd_carrier'), mb_substr(trim((string)$input->post('fpd_tracking')), 0, 128), $inform)) {
+                        throw new WireException($this->_('This prize is not marked as sent (any more).'));
+                    }
+                    $this->message($this->_('Shipping company and tracking number have been saved.')
+                        . ($inform && $module->informsAboutShipping($draw, $shippedWinner) ? ' ' . $this->_('The winner has been informed by email.') : ''));
                     break;
                 case 'testmails':
                     $types = array_values(array_intersect(array_map('strval', (array)$input->post('fpd_testmail_types')), array_keys($module->getTestMailTypes())));
@@ -1178,20 +1303,38 @@ class ProcessFrontendPrizeDraw extends Process
     }
 
     /**
-     * Buttons of a winner: prize sent / not sent, draw a replacement
+     * Buttons of a winner: prize sent / not sent, congratulation letter, draw a replacement
      * @param array $winner
+     * @param Page|null $draw
      * @return string
      */
-    protected function renderWinnerActions(array $winner): string
+    protected function renderWinnerActions(array $winner, ?Page $draw = null): string
     {
         $out = '';
+        $module = $this->prizeDraw();
+        $partner = $draw ? $module->prizePartner($draw, (int)$winner['place']) : '';
+        if ($draw && $this->hasLetter($draw, $winner)) {
+            $out .= $this->linkButton('../letter/?id=' . $draw->id . '&participant=' . (int)$winner['id'], $this->_('Letter (Word)'), 'file-word-o', 'blue', true);
+        }
         if (!$this->prizeDraw()->tracksShipping()) {
             // marking the prizes as sent is switched off in the module configuration
         } elseif (!empty($winner['shipped_at'])) {
-            $out .= $this->badge(sprintf($this->_('sent on %s'), $this->formats()->formatDate(strtotime((string)$winner['shipped_at']))), 'green', 'truck')
+            $date = $this->formats()->formatDate(strtotime((string)$winner['shipped_at']));
+            $by = trim((string)($winner['shipped_by'] ?? ''));
+            $tracking = trim((string)($winner['tracking_number'] ?? ''));
+            $carrier = trim((string)($winner['carrier'] ?? ''));
+            $shipment = $tracking !== '' ? ($carrier !== '' ? $carrier . ': ' . $tracking : sprintf($this->_('Tracking number: %s'), $tracking)) : $carrier;
+            $title = trim(($by !== '' ? sprintf($this->_('marked by %s'), $by) : '') . ($shipment !== '' ? ' · ' . $shipment : ''), ' ·');
+            $out .= ($partner !== ''
+                    ? $this->badge(sprintf($this->_('passed on to %1$s on %2$s'), $partner, $date) . ($by !== '' ? ' (' . $by . ')' : ''), 'green', 'share', $title)
+                    : $this->badge(sprintf($this->_('sent on %s'), $date) . ($by !== '' ? ' (' . $by . ')' : ''), 'green', 'truck', $title)
+                        . $this->renderTrackingBadge($winner, $shipment)
+                        . $this->renderShipBox($winner, 'shipupdate', $this->_('Shipment'), 'pencil', 'slate', $draw && $module->informsAboutShipping($draw, $winner)))
                 . $this->renderActionButton('notshipped', $this->_('Not sent'), 'undo', 'slate', ['participant' => $winner['id']], '', false, true, true);
         } elseif (!empty($winner['claimed_at'])) {
-            $out .= $this->renderActionButton('shipped', $this->_('Prize sent'), 'truck', 'green', ['participant' => $winner['id']], '', false, true, true);
+            $out .= $partner !== ''
+                ? $this->renderActionButton('shipped', $this->_('Passed on to partner'), 'share', 'green', ['participant' => $winner['id']], '', false, true, true)
+                : $this->renderShipBox($winner, 'shipped', $this->_('Prize sent'), 'truck', 'green');
         }
         if ((int)($winner['publish_consent'] ?? 1)) {
             // the winner asked the managers not to publish the name (withdrawal of the consent)
@@ -1201,6 +1344,69 @@ class ProcessFrontendPrizeDraw extends Process
             $out .= $this->renderActionButton('redraw', $this->_('Draw a replacement'), 'refresh', 'orange', ['participant' => $winner['id']], '', false, true, true);
         }
         return '<div class="FpdWinnerActions">' . $out . '</div>';
+    }
+
+    /**
+     * Badge with shipping company and tracking number, linked to the tracking page if there is one
+     * @param array $winner
+     * @param string $text
+     * @return string
+     */
+    protected function renderTrackingBadge(array $winner, string $text): string
+    {
+        if ($text === '') {
+            return '';
+        }
+        $badge = $this->badge($text, 'slate', 'barcode');
+        $url = $this->prizeDraw()->trackingUrl($winner);
+        return $url !== ''
+            ? '<a class="FpdTrackingLink" href="' . $this->wire('sanitizer')->entities($url) . '" target="_blank" rel="noopener noreferrer" title="' . $this->wire('sanitizer')->entities($this->_('Track the shipment')) . '">' . $badge . '</a>'
+            : $badge;
+    }
+
+    /**
+     * A pill button that opens a small form with shipping company and tracking number (Save / Cancel):
+     * "Prize sent" (action shipped) or changing them later (action shipupdate, values filled in)
+     * @param array $winner
+     * @param string $action shipped|shipupdate
+     * @param string $label
+     * @param string $icon
+     * @param string $color
+     * @param bool $informOption checkbox "Inform the winner again" (shipupdate)
+     * @return string
+     */
+    protected function renderShipBox(array $winner, string $action, string $label, string $icon, string $color, bool $informOption = false): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $id = (int)$winner['id'];
+        $update = $action === 'shipupdate';
+        $current = $update ? $this->prizeDraw()->knownCarrier((string)($winner['carrier'] ?? '')) : '';
+        $fields = '';
+        $carriers = $this->prizeDraw()->getCarriers();
+        if ($carriers) {
+            $options = $update ? '<option value="">' . $sanitizer->entities($this->_('(none)')) . '</option>' : '';
+            foreach ($carriers as $i => $carrier) {
+                $selected = $update ? $carrier['name'] === $current : $i === 0;
+                $options .= '<option value="' . $sanitizer->entities($carrier['name']) . '"' . ($selected ? ' selected' : '') . '>' . $sanitizer->entities($carrier['name']) . '</option>';
+            }
+            $fields .= '<label for="fpd-carrier-' . $action . '-' . $id . '">' . $sanitizer->entities($this->_('Shipping company')) . '</label>'
+                . '<select id="fpd-carrier-' . $action . '-' . $id . '" name="fpd_carrier" class="uk-select">' . $options . '</select>';
+        }
+        $fields .= '<label for="fpd-tracking-' . $action . '-' . $id . '">' . $sanitizer->entities($this->_('Tracking number (optional)')) . '</label>'
+            . '<input type="text" id="fpd-tracking-' . $action . '-' . $id . '" name="fpd_tracking" maxlength="128" class="uk-input" value="'
+            . ($update ? $sanitizer->entities((string)($winner['tracking_number'] ?? '')) : '') . '">';
+        if ($informOption) {
+            $fields .= '<label class="FpdShipBox__check"><input type="checkbox" name="fpd_inform" value="1" class="uk-checkbox"> '
+                . $sanitizer->entities($this->_('Inform the winner again by email')) . '</label>';
+        }
+        $buttons = '<div class="FpdShipBox__buttons">'
+            . '<button type="submit" name="fpd_action" value="' . $action . '" class="FpdBtn Fpd--green FpdBtn--small"><i class="fa fa-check" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Save')) . '</button>'
+            . '<button type="button" class="FpdBtn Fpd--slate FpdBtn--outline FpdBtn--small" onclick="this.closest(\'details\').open=false">' . $sanitizer->entities($this->_('Cancel')) . '</button>'
+            . '</div>';
+        return '<details class="FpdShipBox"><summary class="FpdBtn Fpd--' . $color . ' FpdBtn--outline FpdBtn--small"><i class="fa fa-' . $icon . '" aria-hidden="true"></i> ' . $sanitizer->entities($label) . '</summary>'
+            . '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '" class="FpdShipBox__panel">'
+            . $this->wire('session')->CSRF->renderInput() . '<input type="hidden" name="participant" value="' . $id . '">'
+            . $fields . $buttons . '</form></details>';
     }
 
     /**
@@ -1348,6 +1554,10 @@ class ProcessFrontendPrizeDraw extends Process
             }
             $body .= $this->linkButton('../csv/?id=' . $draw->id, $this->_('Download winners (CSV)'), 'download', 'teal', true);
         }
+        if ($module->sendsLetters()) {
+            // to check the layout of the congratulation letter with sample data
+            $body .= $this->linkButton('../letter/?id=' . $draw->id, $this->_('Sample letter (Word)'), 'file-word-o', 'blue', true);
+        }
         $body .= '</div>' . $notes;
         // a cancelled draw: the reason and the emails about the cancellation instead of the draw
         $out .= $module->isCancelled($draw) ? $this->renderCancelledCard($draw) : $this->card($this->_('Draw'), 'random', 'violet', $body, anchor: 'draw');
@@ -1400,7 +1610,7 @@ class ProcessFrontendPrizeDraw extends Process
                 $prize = $module->getPrizeForPlace($draw, (int)$winner['place']);
                 $table->row(array_merge([
                     '<span class="FpdPlace Fpd--orange">' . (int)$winner['place'] . '</span>',
-                    $sanitizer->entities($sanitizer->truncate(strip_tags($prize['description'] ?? ''), 80))
+                    $sanitizer->entities($sanitizer->truncate((string)($prize['title'] ?? ''), 80))
                         . (($prize['shipping'] ?? true) ? '' : ' ' . $this->badge($this->_('no shipping'), 'slate', 'envelope-o')),
                     '<strong>' . $sanitizer->entities($winner['firstname'] . ' ' . $winner['lastname']) . '</strong>'
                         . ((int)($winner['publish_consent'] ?? 1) ? '' : ' ' . $this->badge($this->_('anonymous'), 'slate', 'user-secret', $this->_('No consent to the publication: the page shows "Winner (anonymous)".'))),
@@ -1412,10 +1622,21 @@ class ProcessFrontendPrizeDraw extends Process
                         default => $this->badge($this->_('open'), 'amber', 'clock-o'),
                     }],
                     $claims ? [$this->renderClaimCell($winner)] : [],
-                    [$this->renderWinnerActions($winner)]
+                    [$this->renderWinnerActions($winner, $draw)]
                 ));
             }
-            $out .= $this->card($this->_('Winners'), 'trophy', 'orange', $table->render()
+            // all congratulation letters at once (ZIP), and only those of the prizes not sent yet
+            $letters = '';
+            $all = count($this->getLetterWinners($draw));
+            if ($all) {
+                $unsent = count($this->getLetterWinners($draw, true));
+                $letters = '<div class="FpdActions">'
+                    . ($unsent && $unsent < $all ? $this->linkButton('../letters/?id=' . $draw->id . '&unsent=1',
+                        sprintf($this->_n('Letter of the prize not sent yet (ZIP)', 'Letters of the %d prizes not sent yet (ZIP)', $unsent), $unsent), 'file-archive-o', 'blue') : '')
+                    . $this->linkButton('../letters/?id=' . $draw->id, sprintf($this->_n('%d letter (ZIP)', 'All %d letters (ZIP)', $all), $all), 'file-archive-o', 'blue', $unsent && $unsent < $all)
+                    . '</div>';
+            }
+            $out .= $this->card($this->_('Winners'), 'trophy', 'orange', $table->render() . $letters
                 . $this->note($this->_('"Draw a replacement": the winner is excluded (e.g. no answer) and a new winner is drawn for the same place.'), 'orange', 'info-circle'),
                 $this->badge(count($winners) . ' / ' . $places, 'orange', 'trophy'), anchor: 'winners');
         }
@@ -1878,6 +2099,130 @@ class ProcessFrontendPrizeDraw extends Process
         header('Content-Disposition: attachment; filename="' . $built['filename'] . '.pdf"');
         header('Content-Length: ' . strlen($pdf));
         echo $pdf;
+        exit;
+    }
+
+    /**
+     * Is there a congratulation letter for this winner? Only for a confirmed prize that the organizer sends
+     * (no letter for a prize sent by a partner company: nothing can be enclosed)
+     * @param Page $draw
+     * @param array $winner
+     * @return bool
+     */
+    public function hasLetter(Page $draw, array $winner): bool
+    {
+        $module = $this->prizeDraw();
+        return $module->sendsLetters() && (int)($winner['is_winner'] ?? 0) && !empty($winner['claimed_at'])
+            && $module->isShippedPlace($draw, (int)$winner['place']) && $module->prizePartner($draw, (int)$winner['place']) === '';
+    }
+
+    /**
+     * Winners with a congratulation letter, in the order of the places
+     * @param Page $draw
+     * @param bool $onlyUnsent only the prizes not marked as sent yet
+     * @return array
+     */
+    public function getLetterWinners(Page $draw, bool $onlyUnsent = false): array
+    {
+        return array_values(array_filter($this->prizeDraw()->participants()->winners((int)$draw->id),
+            fn($winner) => $this->hasLetter($draw, $winner) && (!$onlyUnsent || empty($winner['shipped_at']))));
+    }
+
+    /**
+     * The congratulation letters of these winners as ZIP file, named "01-congratulation-letter-doe.docx" etc.
+     * @param Page $draw
+     * @param array $winners
+     * @return string content of the ZIP file
+     * @throws WireException
+     */
+    public function buildLettersZip(Page $draw, array $winners): string
+    {
+        $module = $this->prizeDraw();
+        if (!class_exists(\ZipArchive::class)) {
+            throw new WireException($this->_('The PHP extension "zip" is missing on the server.'));
+        }
+        $path = tempnam(sys_get_temp_dir(), 'fpd');
+        $zip = new \ZipArchive();
+        if ($zip->open($path, \ZipArchive::OVERWRITE) !== true) {
+            throw new WireException($this->_('The ZIP file could not be created.'));
+        }
+        try {
+            $names = [];
+            foreach ($winners as $winner) {
+                // place in front: sorted like the list of the winners, and no file name twice
+                $name = sprintf('%02d-', (int)$winner['place']) . $module->getLetterFilename($winner);
+                for ($i = 2; isset($names[$name]); $i++) {
+                    $name = sprintf('%02d-%d-', (int)$winner['place'], $i) . $module->getLetterFilename($winner);
+                }
+                $names[$name] = true;
+                $zip->addFromString($name, $module->buildLetter($draw, $winner));
+            }
+            $zip->close();
+            $content = (string)file_get_contents($path);
+        } catch (\RuntimeException $e) {
+            throw new WireException($e->getMessage());
+        } finally {
+            @unlink($path);
+        }
+        return $content;
+    }
+
+    /**
+     * Download of all congratulation letters of a draw as ZIP file (?id=draw, &unsent=1: only the prizes not sent yet)
+     * @return void
+     * @throws WireException
+     */
+    public function ___executeLetters(): void
+    {
+        $draw = $this->getRequestedDraw();
+        $onlyUnsent = (bool)$this->wire('input')->get('unsent');
+        $winners = $this->getLetterWinners($draw, $onlyUnsent);
+        if (!$winners) {
+            throw new Wire404Exception($this->_('There is no confirmed prize with a postal address in this prize draw.'));
+        }
+        $content = $this->buildLettersZip($draw, $winners);
+        $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Draw %d: %d congratulation letters downloaded as ZIP file.', $draw->id, count($winners)));
+        $filename = $this->wire('sanitizer')->pageName($this->_('congratulation-letters') . '-' . (string)$draw->title, true);
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . ($filename !== '' ? $filename : 'letters') . '.zip"');
+        header('Content-Length: ' . strlen($content));
+        header('Cache-Control: no-store');
+        echo $content;
+        exit;
+    }
+
+    /**
+     * Download of the congratulation letter (Word): of a winner who confirmed the prize (?id=draw&participant=id)
+     * or with sample data (?id=draw)
+     * @return void
+     * @throws WireException
+     */
+    public function ___executeLetter(): void
+    {
+        $draw = $this->getRequestedDraw();
+        $module = $this->prizeDraw();
+        $id = (int)$this->wire('input')->get('participant');
+        if ($id) {
+            $winner = $module->participants()->get((int)$draw->id, $id);
+            if (!$winner || !(int)$winner['is_winner'] || empty($winner['claimed_at'])) {
+                throw new Wire404Exception($this->_('There is no confirmed prize with a postal address for this winner.'));
+            }
+        } else {
+            $winner = $module->sampleClaimWinner($draw);
+        }
+        try {
+            $docx = $module->buildLetter($draw, $winner);
+        } catch (\RuntimeException $e) {
+            throw new WireException($e->getMessage());
+        }
+        if ($id) {
+            $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Draw %d: congratulation letter of winner %d downloaded.', $draw->id, $id));
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        header('Content-Disposition: attachment; filename="' . $module->getLetterFilename($winner) . '"');
+        header('Content-Length: ' . strlen($docx));
+        header('Cache-Control: no-store');
+        echo $docx;
         exit;
     }
 

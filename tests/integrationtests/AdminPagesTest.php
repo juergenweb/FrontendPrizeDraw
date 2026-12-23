@@ -36,6 +36,35 @@ final class AdminPagesTest extends TestCase
         $this->assertStringContainsString('FrontendPrizeDraw.css', implode(' ', iterator_to_array($this->api('config')->styles)), 'admin styles are loaded');
     }
 
+    /** The card "To do" on the overview: what the managers have to do, with a link to the place */
+    public function testToDoList(): void
+    {
+        $process = $this->process();
+        $running = $this->createDraw();
+        $this->assertSame([], $process->getTodos($running), 'a running draw: nothing to do');
+        $ended = $this->createDraw(['fpd_start' => time() - 7200, 'fpd_end' => time() - 60]);
+        $this->addParticipant($ended->id, 'todo1@example.com');
+        $this->addParticipant($ended->id, 'todo2@example.com');
+        $todos = $process->getTodos($ended);
+        $this->assertSame(['draw'], array_column($todos, 'key'));
+        $this->assertTrue($todos[0]['action']);
+        $html = $process->execute();
+        $this->assertStringContainsString('./draw/?id=' . $ended->id . '#fpd-card-draw', $html);
+        $this->assertStringContainsString('FpdTodos', $html);
+
+        $hook = $this->api()->addHookBefore('WireMail::send', function (\ProcessWire\HookEvent $event) {
+            $event->replace = true;
+            $event->return = 1;
+        });
+        try {
+            $this->module()->drawWinners($ended);
+        } finally {
+            $this->api()->removeHook($hook);
+        }
+        $keys = array_column($process->getTodos($this->api('pages')->getFresh($ended->id)), 'key');
+        $this->assertNotContains('draw', $keys, 'drawn: nothing more to draw');
+    }
+
     public function testDrawPage(): void
     {
         $draw = $this->createDraw();
@@ -52,7 +81,7 @@ final class AdminPagesTest extends TestCase
         $this->assertMatchesRegularExpression('/FpdSteps Fpd--green.*FpdStep--now" aria-current="step"/s', $html, 'the phases with the current one');
         $this->assertStringContainsString('FpdCheck--warning', $html, 'no participants yet: not enough for the prizes');
         $this->assertStringContainsString('id="fpd-cancel-form"', $html, 'the draw can be cancelled');
-        $this->assertSame(20, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $html), 'a checkbox for every test email, all checked');
+        $this->assertSame(22, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $html), 'a checkbox for every test email, all checked');
         $this->assertStringContainsString('data-fpd-mailpicker-all checked', $html, 'one checkbox for all');
         $this->assertSame(2, substr_count($html, 'data-fpd-mailpicker-groupall checked'), 'one checkbox per group (participants, managers)');
         $this->assertMatchesRegularExpression('/value="cancel" class="FpdBtn Fpd--red" disabled data-confirm="/', $html, 'disabled until a reason has been entered');

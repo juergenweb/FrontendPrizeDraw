@@ -29,7 +29,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertTrue($info['autoload'], 'autoload is needed for the hooks (delete participants, check the places of the prizes)');
         $this->assertTrue($info['singular']);
         $this->assertSame(['ProcessFrontendPrizeDraw'], $info['installs']);
-        $this->assertContains('FrontendForms>=3.1.0', $info['requires'], 'the chart class of FrontendForms 3.1.0');
+        $this->assertContains('FrontendForms>=3.1.1', $info['requires'], 'FrontendForms 3.1.1 or newer');
         $this->assertContains('LazyCron', $info['requires'], 'the scheduled tasks run with LazyCron');
     }
 
@@ -213,8 +213,10 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     public function testPrizeFields(): void
     {
         $definitions = (new \ReflectionMethod(FrontendPrizeDraw::class, 'getPrizeFieldDefinitions'))->invoke(new FrontendPrizeDraw());
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], array_keys($definitions));
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_title', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], array_keys($definitions));
         $this->assertSame('FieldtypeInteger', $definitions['fpd_prize_value']['type'], 'whole euros');
+        $this->assertSame(1, $definitions['fpd_prize_title']['required'], 'the title is required');
+        $this->assertArrayNotHasKey('required', $definitions['fpd_prize_description'], 'the description is optional');
         $this->assertSame(1, $definitions['fpd_prize_value']['required']);
         $this->assertSame(1, $definitions['fpd_prize_value']['min']);
         $this->assertSame('FieldtypeCheckbox', $definitions['fpd_prize_noshipping']['type'], 'unchecked by default: existing prizes are sent by post');
@@ -451,6 +453,9 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertTrue($module->declines(['is_winner' => '1', 'shipped_at' => '']));
         $this->assertFalse($module->declines(['is_winner' => 1, 'shipped_at' => '2026-12-15 10:00:00']), 'prize already sent');
         $this->assertFalse($module->declines(['is_winner' => 0, 'shipped_at' => null]), 'no winner');
+        $this->assertTrue($module->acceptedPrize(['is_winner' => 1, 'claimed_at' => '2026-12-15 10:00:00', 'shipped_at' => null]));
+        $this->assertFalse($module->acceptedPrize(['is_winner' => 1, 'claimed_at' => null, 'shipped_at' => null]), 'not confirmed yet: can be declined');
+        $this->assertFalse($module->acceptedPrize(['is_winner' => 1, 'claimed_at' => '2026-12-15 10:00:00', 'shipped_at' => '2026-12-16 10:00:00']), 'sent: the participation can be withdrawn');
     }
 
     /** The winner email to a participant who moves up gets a paragraph after the greeting */
@@ -535,10 +540,10 @@ final class FrontendPrizeDrawModuleTest extends TestCase
             $this->assertMatchesRegularExpression('/^Fieldtype(Text|Textarea)$/', $definitions[$name]['type'], $name . ': without language support a normal field');
         }
         $this->assertNotContains('fpd_cancel_reason', FrontendPrizeDraw::LANGUAGE_FIELDS, 'the reason is entered once on the management page');
-        foreach (['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_prize_description'] as $name) {
+        foreach (['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_prize_title', 'fpd_prize_description'] as $name) {
             $this->assertContains($name, FrontendPrizeDraw::LANGUAGE_FIELDS, $name . ' per language');
         }
-        $this->assertCount(10, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
+        $this->assertCount(11, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
         $this->assertSame('InputfieldCKEditor', $definitions['fpd_prize_description']['inputfieldClass'], 'the editor of the prizes stays');
         $this->assertNotEmpty($definitions['fpd_answer_options']['notes'], 'hint: same answers in every language');
     }
@@ -577,7 +582,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     {
         $module = new FrontendPrizeDraw();
         $mails = $module->getMailDefinitions();
-        $this->assertSame(['optin', 'reminder', 'winner', 'runnerup', 'loser', 'claimed', 'claimreminder', 'cancel'], array_keys($mails));
+        $this->assertSame(['optin', 'reminder', 'winner', 'runnerup', 'loser', 'claimed', 'shipped', 'claimreminder', 'cancel'], array_keys($mails));
         foreach ($mails as $key => $mail) {
             $this->assertArrayHasKey('subject', $mail['parts'], $key);
             foreach ($mail['parts'] as $part => [$label, $default]) {

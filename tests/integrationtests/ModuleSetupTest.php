@@ -83,7 +83,7 @@ final class ModuleSetupTest extends TestCase
         $this->assertNotNull($template, 'the repeater has its template');
         $names = [];
         foreach ($template->fieldgroup as $subfield) $names[] = $subfield->name;
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], $names);
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_title', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], $names);
     }
 
     /** Date and currency of the configuration: saving it updates the date fields and the label of the prize value */
@@ -109,6 +109,76 @@ final class ModuleSetupTest extends TestCase
             }
         }
         $this->assertSame($this->module()->getDateFormat(), $this->api('fields')->get('fpd_start')->get('dateInputFormat'), 'restored');
+    }
+
+    /** The fields of the module configuration on seven tabs, only the hidden schema version outside */
+    public function testTabsOfTheConfiguration(): void
+    {
+        $inputfields = new \ProcessWire\InputfieldWrapper();
+        $this->api()->wire($inputfields);
+        $module = $this->module();
+        $module->getModuleConfigInputfields($inputfields);
+        $top = [];
+        foreach ($inputfields->children() as $child) {
+            $top[] = $child instanceof \ProcessWire\InputfieldHidden ? 'hidden:' . $child->attr('name')
+                : ($child->attr('name') === 'setupCheck' ? 'setupCheck' : (string)$child->attr('id'));
+        }
+        $this->assertSame(array_merge(['hidden:schemaVersion', 'setupCheck'], array_map(fn($id) => 'FpdCfgTab_' . $id, array_keys($module->getConfigTabs()))), $top);
+        foreach ($module->getConfigTabs() as $id => [$title, $names, $icon]) {
+            $children = [];
+            foreach ($inputfields->children() as $child) {
+                if ((string)$child->attr('id') === 'FpdCfgTab_' . $id) {
+                    $this->assertSame($title, (string)$child->attr('title'));
+                    $this->assertTrue($child->hasClass('WireTab'));
+                    $this->assertTrue($child->hasClass('FpdCfgTabIcon-' . $icon));
+                    foreach ($child->children() as $field) {
+                        $children[] = (string)$field->attr('name');
+                    }
+                }
+            }
+            $this->assertSame($names, $children, "fields of the tab $id, in this order");
+        }
+        $this->assertNotNull($inputfields->getChildByName('carriers'), 'fields on tabs are still found');
+    }
+
+    /** Setup check above the tabs: missing settings as warning or note, each with a link to its tab */
+    public function testSetupCheck(): void
+    {
+        $module = $this->module();
+        $saved = ['organizer' => $module->get('organizer'), 'privacyPage' => $module->get('privacyPage'), 'deleteAfterDays' => $module->get('deleteAfterDays')];
+        try {
+            $module->set('organizer', '');
+            $module->set('privacyPage', 0);
+            $module->set('deleteAfterDays', 0);
+            $checks = $module->getSetupChecks();
+            $tabs = array_keys($module->getConfigTabs());
+            foreach ($checks as $check) {
+                $this->assertContains($check['level'], ['warning', 'info']);
+                $this->assertTrue($check['tab'] === '' ? !empty($check['url']) : in_array($check['tab'], $tabs, true), 'a link to a tab or a page');
+            }
+            $texts = array_column($checks, 'text');
+            foreach (['No organizer entered: the terms of participation and the privacy notice show only the sender name.',
+                         'No page with the privacy policy chosen: the terms of participation cannot link to it.',
+                         'The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'] as $text) {
+                $this->assertContains($this->t($text), $texts);
+            }
+            $inputfields = new \ProcessWire\InputfieldWrapper();
+            $this->api()->wire($inputfields);
+            $module->getModuleConfigInputfields($inputfields);
+            $html = (string)$inputfields->getChildByName('setupCheck')->attr('value');
+            $this->assertStringContainsString('FpdCheck--warning', $html);
+            $this->assertStringContainsString('href="#FpdCfgTab_privacy" data-fpd-tab="privacy"', $html);
+
+            $module->set('organizer', 'Verein Beispiel');
+            $module->set('deleteAfterDays', 30);
+            $texts = array_column($module->getSetupChecks(), 'text');
+            $this->assertNotContains($this->t('No organizer entered: the terms of participation and the privacy notice show only the sender name.'), $texts);
+            $this->assertNotContains($this->t('The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'), $texts);
+        } finally {
+            foreach ($saved as $key => $value) {
+                $module->set($key, $value);
+            }
+        }
     }
 
     /** Below the field of the own terms: every placeholder in an unordered list with an explanation */

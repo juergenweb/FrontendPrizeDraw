@@ -2,7 +2,7 @@
 
 Prize draw module for ProcessWire, based on FrontendForms.
 
-Status: version 1.5.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.6.0, complete from the participation to the shipping of the prizes. Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -31,8 +31,8 @@ Status: version 1.5.0, complete from the participation to the shipping of the pr
 - ProcessWire 3.0.200 or newer (with the core module FieldtypeRepeater, installed automatically)
 - ProcessWire core module LazyCron (scheduled tasks: automatic draws, emails, reports, reminders,
   deletion; also the fallback when the real cron job stops). Install it before this module.
-- PHP 8.1 or newer
-- FrontendForms 3.1.0 or newer (`FrontendForms\Chart` for the statistics)
+- PHP 8.1 or newer (extension zip for the congratulation letter as Word file)
+- FrontendForms 3.1.1 or newer (`FrontendForms\Chart` for the statistics)
 
 ## Installation
 
@@ -45,7 +45,7 @@ If you click install on the admin module first, ProcessWire installs both module
 - Module `FrontendPrizeDraw` (autoload) and admin page `Setup > Prize draws` (`ProcessFrontendPrizeDraw`)
 - Permission `frontend-prizedraw` to access the admin page
 - Template `frontend-prizedraw`: each prize draw is a page below the admin page
-- Fields (prefix `fpd_`): description, start, end, prizes (repeater: place from, place to, image, description as CKEditor, prize value in euros, no shipping; the number of winners is the number of places), minimum age, terms page, email texts, anonymous statistics
+- Fields (prefix `fpd_`): description, start, end, prizes (repeater: place from, place to, image, title (required, used in the emails, the letter, the terms and the lists), description as CKEditor (optional, only on the page), prize value in euros, no shipping; the number of winners is the number of places), minimum age, terms page, email texts, anonymous statistics
 - Table `frontend_prizedraw_participants` for the participants
 - Table `frontend_prizedraw_statistics` for the anonymous statistics kept after the deletion of the participants
 
@@ -67,7 +67,7 @@ otherwise pass the draw (page or id) or a page with the field:
 
 ```php
 $prizeDraw = $modules->get('FrontendPrizeDraw');
-echo $prizeDraw->renderPrizes();  // list of the prizes (image, places, description)
+echo $prizeDraw->renderPrizes();  // list of the prizes (image, places, title, description)
 echo $prizeDraw->render();        // countdown, form, confirmation, winners
 echo $prizeDraw->render(1234);    // a certain draw (page id of the prize draw)
 $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_description (NullPage if none is chosen)
@@ -93,7 +93,9 @@ late. At the draw the personal data of the registrations that were never confirm
 without personal data for the anonymous statistics.
 
 The salutation (select "Gender" of FrontendForms) is asked by default and available as placeholder `{gender}` in all
-emails to the participants. Module configuration **Salutation**: switch it off, then nothing is stored.
+emails to the participants. Module configuration **Salutation**: switch it off, then nothing is stored. Without a
+salutation (empty, "none", or "Diverse"/"Divers" of older versions of FrontendForms) `{gender}` is removed together with the space next to it ("Hello {gender} {lastname}"
+gives "Hello Doe").
 
 One entry per mailbox: variants of an address that already takes part are rejected as well, i.e. a sub-address after
 `+` (`max+2@example.com` = `max@example.com`) and, at Gmail, dots and `googlemail.com`
@@ -261,6 +263,45 @@ The address is passed on by the organizer (list of winners or CSV export); `$mod
 The button **Prize sent** is optional: module configuration **Mark prizes as sent** (off by default). Switched off,
 there is no button, no "Prize sent" column in the CSV export and no hint in the manager email, and the automatic
 deletion does not wait for the shipping.
+With **Mark prizes as sent** on, the second option **Inform the winners about the shipping** (off by default) sends
+the winner an email when **Prize sent** is clicked (only for prizes sent by post): the prize is on its way, with the
+delivery address. Text under "Texts of the emails to participants" (placeholders `{place}`, `{prize}`, `{address}`);
+it is one of the test emails. `$module->sendShippedMail($draw, $winner)` (hookable).
+
+Prizes sent by a partner company (field "Shipping by a partner company"): the button is **Passed on to partner** (with
+date and company name), the email to the managers asks to pass on name and address to the partner, the email to the
+winner says that the shipping details have been passed on (own subject and text, placeholder `{partner}`), and there is
+no congratulation letter (nothing can be enclosed). The automatic deletion waits for the button as for other prizes.
+`$module->prizePartner($draw, $place)`.
+
+With **Mark prizes as sent** on, the email about the confirmation of a prize contains a personal link for each prize
+draw manager ("Prize sent? Mark it with this link", for partner prizes "Passed on to ..."). The page of the link
+(`fpd_shipped`, on the page of the draw) lists all confirmed prizes of the draw that are not marked yet, each with a
+checkbox (the prize of the link is checked) and an optional tracking number (not for partner prizes), and asks once for
+the password of the manager's user account (no captcha, independent of the settings of FrontendForms; nobody is logged
+in). Opening the link changes nothing. After the password, the checked prizes are marked as sent with the date and the
+name of the user (shown on the management page with the tracking number, which is also in the CSV export), and the
+winners get the shipping email if it is switched on (with the tracking number: placeholder `{tracking}`, without it a
+sentence is added at the end). Everybody else then sees "This prize has already been
+sent on ... by ...". After 5 wrong passwords the link is locked for 15 minutes; wrong passwords are logged. The link
+is only valid while the winner's data is stored and the user is still a manager of the draw (with the needed role).
+Only the password is checked, not a two-factor login. Resetting to "not sent" is only possible on the management page.
+
+**Shipping companies** (module configuration, with "Mark prizes as sent"): one per line, `Name | tracking URL`, where
+`{tracking}` stands for the tracking number, for example `GLS | https://gls-group.com/AT/de/paket-verfolgen/?match={tracking}`.
+Österreichische Post, GLS, DPD and DHL are filled in by default. When a prize is marked as sent, the shipping company is
+chosen (the first one is preselected) and the tracking number entered: on the page of the link, and on the management
+page, where "Prize sent" opens a small form (Save / Cancel). "Shipment" changes both later; a new email to the winner
+is only sent with "Inform the winner again by email". The management page shows shipping company and tracking number
+as a link to the tracking page, the CSV export has a column "Shipping company", and the shipping email contains
+"Sent with GLS, tracking number: ..." and the tracking link (placeholders `{carrier}`, `{tracking}`, `{trackinglink}`).
+Partner prizes have neither field.
+
+**Reminder about prizes not sent yet** (module configuration, with "Mark prizes as sent", default 3 days, 0 = off):
+if a confirmed prize has not been marked as sent after this number of days, the managers get an email with all open
+prizes of the draw and their personal link to the page (again every this number of days). The reminder before the
+automatic deletion contains the link too.
+`getLinkType()` returns `shipped` on this page.
 
 Field **Days to confirm the prize** of a draw: empty = 14 days, 0 = no confirmation (no link in the winner email).
 Not confirmed: a reminder 7 days after the winner email and a last one 2 days before the deadline. After the deadline
@@ -269,6 +310,24 @@ managers get an email. The link is the same in every email (signed, nothing is s
 email: `{claimlink}`, `{claimdeadline}`; without `{claimlink}` the text about the confirmation is added at the end.
 Mention the deadline in the terms of participation. CSS: `div.fpd-claim`, `div.fpd-claim-intro`, `div.fpd-claim-prize`.
 Hookable: `renderClaim()`, `claimPrize()`, `processClaims()`, `sendClaimReminderMail()`, `sendClaimConfirmationMail()`.
+
+#### Congratulation letter (Word)
+
+Module configuration > **Congratulation letter (Word)** (off by default): when a winner confirms a prize that is sent
+by post, the email to the managers contains a letter to the winner as Word file (.docx): logo (uploaded in the
+configuration, PNG or JPEG up to 2 MB, stored in `site/assets/FrontendPrizeDraw/`) at the top left, name and address of the sender
+at the top right next to it, its email address, phone and web address next to the address field (sender empty:
+the organizer), the postal address of the winner in the address field of DIN 5008 form B for window envelopes (DL and
+C5/6, 45 mm from the top, 25 mm from the left, with a return address line from the sender), place and date, subject,
+text and closing (own texts per language with `{gender}`, `{firstname}`, `{lastname}`, `{title}`, `{place}`, `{prize}`;
+empty: the texts of the module). If `{prize}` stands alone in a paragraph, the prize is shown centered, bold and large
+in a highlighted box with a small label above ("Your prize", configurable) and the description of the prize below it (if any). Only name, postal address and prize, no email address or phone.
+The file is created only for the email and deleted on the server afterwards. On the management page each winner with a
+confirmed shipped prize has the button **Letter (Word)**; below the list of the winners **All letters (ZIP)**
+downloads all of them at once (and, once some prizes are sent, a button for only the letters of the prizes not sent yet).
+The draw card has **Sample letter (Word)** with sample data
+to check the layout. With the letter, the privacy notice says that the postal address is also used for it. Needs the
+PHP extension zip. Hookable: `buildLetter()`; class `src/WordLetter.php`.
 
 ### Withdraw the participation, decline the prize
 
@@ -594,6 +653,26 @@ The page of the draw shows the date of the deletion. In code: `$module->runAutom
 Modules > FrontendPrizeDraw: sender email address (default: admin email of the site), sender name and email template
 (default: the template of FrontendForms).
 
+Above the tabs a setup check lists settings that are missing or may cause problems (e.g. a sender address of another
+domain, no privacy page, no cron job), each with a link to its tab. The overview of the prize draws starts with a card
+"To do": what the managers have to do for each draw, with a button to the place.
+
+The settings are grouped on seven tabs:
+
+| Tab | Settings |
+|---|---|
+| General | sender, email address for questions, organizer, roles of the managers, date, time and currency |
+| Participation | salutation, logged-in users, reminder to confirm, terms of participation, showing a draw on a page |
+| Drawing | reminder to draw, informing the superusers, automatic draw |
+| Prizes and shipping | mark prizes as sent, shipping email, reminder, shipping companies, congratulation letter |
+| Emails | email template, jump mark of the links, texts of the emails, batches and cron job |
+| Privacy and deletion | automatic deletion, privacy policy |
+| Reports and limits | PDF reports by email, warning threshold for the drawn prizes |
+
+The tabs look like a segmented control with an icon per group, always in one row (on narrow screens the other tabs
+show only their icon). A tab with an error is marked with a red "!" and
+opened; after saving, the last open tab is shown again.
+
 ## Translations
 
 German translations are included, in two formats with the same content:
@@ -623,7 +702,7 @@ Links that are missing in an own text are added (withdraw; confirm and decline t
 
 - **Texts of a draw** in the page editor have one tab per language as soon as the module LanguageSupportFields is
   installed (existing fields are converted, the texts of the default language are kept): description, prize question,
-  answer options, correct answers, description of the prizes (repeater) and subject and text of the winner and
+  answer options, correct answers, title and description of the prizes (repeater) and subject and text of the winner and
   "not won" email. An empty language uses the text of the default language; an empty email text in the
   default language the text of the module in the language of the participant.
 - **Prize question**: visitors see question and answers in their language and are checked against the answers of their

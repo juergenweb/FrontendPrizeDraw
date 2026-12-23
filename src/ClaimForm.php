@@ -122,6 +122,7 @@ class ClaimForm extends Form
             $this->claimed = $this->module->claimPrize($this->draw, $this->winner, $data);
             if (!$this->claimed) {
                 $this->setSuccessMsg($this->_('Sorry, your prize could not be confirmed. The link may have expired.'));
+                $this->alert->setText($this->getSuccessMsg()); // the alert got its text in isValid()
             }
         }
         return parent::render();

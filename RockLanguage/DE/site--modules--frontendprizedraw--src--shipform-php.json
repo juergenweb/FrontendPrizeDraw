@@ -1,0 +1,39 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/ShipForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--shipform-php",
+    "translations": {
+        "9b361f9282a79ff32b428bbc15988e10": {
+            "text": "Welche Preise wurden versendet?"
+        },
+        "36b3dcbf95835ce20769c4eaa950aba2": {
+            "text": "Versanddienst für %s"
+        },
+        "9d03409cb14eaf50c9d2c5d769a003f9": {
+            "text": "Sendungsnummer für %s (freiwillig)"
+        },
+        "45e37dc42e288221084fc298cd93c8bb": {
+            "text": "Dein Passwort"
+        },
+        "e58511c4d70e26627e9b8e7d10c4a20d": {
+            "text": "Das Passwort des Benutzerkontos „%s“."
+        },
+        "eeb041f03998f8bed207810b9d3ae0d1": {
+            "text": "Als versendet markieren"
+        },
+        "88eb552258d1cbb74229503cffa5d597": {
+            "text": "kann gerade nicht geprüft werden: zu viele falsche Passwörter. Bitte versuche es in 15 Minuten wieder."
+        },
+        "2f7e4c69803bcbdc44e9404b3e3ac19b": {
+            "text": "ist nicht korrekt."
+        },
+        "60ec436cdb694f7d4d44d9b0299c66e6": {
+            "text": "Diese Preise sind jetzt als versendet markiert:"
+        },
+        "5788fbe7ad5cc46729f4341b5edb91a2": {
+            "text": "Die Gewinner wurden per E-Mail informiert."
+        },
+        "b49bc212bda6842bb019dfadc89dcf0f": {
+            "text": "Die Preise konnten nicht als versendet markiert werden. Vielleicht hat sie inzwischen jemand anderer markiert."
+        }
+    }
+}

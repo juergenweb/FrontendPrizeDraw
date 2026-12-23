@@ -434,6 +434,16 @@
 .FpdAddress { margin-top: .35em; font-size: .9em; line-height: 1.4; }
 .FpdWinnerActions { display: flex; flex-wrap: wrap; gap: .35em; align-items: center; }
 .FpdWinnerActions form { margin: 0; }
+.FpdShipBox > summary { list-style: none; }
+.FpdShipBox > summary::-webkit-details-marker { display: none; }
+.FpdShipBox[open] { flex-basis: 100%; }
+.FpdShipBox[open] > summary { margin-bottom: .45em; }
+.FpdShipBox__panel { display: grid; gap: .35em; max-width: 22em; padding: .75em .9em; border: 1px solid #d6dae0; border-radius: 10px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+.FpdShipBox__panel label { font-weight: 600; font-size: .92em; }
+.FpdShipBox__panel .FpdShipBox__check { font-weight: normal; display: flex; gap: .4em; align-items: center; }
+.FpdShipBox__buttons { display: flex; gap: .4em; margin-top: .35em; }
+.FpdTrackingLink { text-decoration: none !important; }
+.FpdTrackingLink:hover .FpdBadge { text-decoration: underline; }
 
 /* choice of the test emails: one checkbox for all, two groups (participants, managers) */
 .FpdActions--testmails form { display: flex; flex-direction: column; align-items: flex-start; gap: .9em; width: 100%; }
@@ -464,3 +474,57 @@
 	padding-top: 1.2em;
 	border-top: 1px solid #e2e8f0;
 }
+
+/* module configuration: groups as tabs (assets/admin/config-tabs.js) */
+#FpdCfgTabs.FpdSegmented { width: 100%; box-sizing: border-box; display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 1em; padding: 5px; list-style: none; background: #dde1e6; border: 0; border-radius: 12px; }
+#FpdCfgTabs.FpdSegmented::before { display: none; }
+#FpdCfgTabs.FpdSegmented > li { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; }
+#FpdCfgTabs.FpdSegmented > li > a { width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .5em; min-height: 44px; padding: 0 12px; border: 0 !important; border-radius: 9px; background: #eef0f3 !important; color: #475569 !important; font-size: 14px; font-weight: 600; line-height: 1.2; text-transform: none; text-decoration: none !important; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s; }
+#FpdCfgTabs.FpdSegmented > li > a::after { display: none; }
+#FpdCfgTabs .FpdCfgTabLabel { overflow: hidden; text-overflow: ellipsis; }
+#FpdCfgTabs.FpdSegmented > li > a:hover { background: #f6f7f9 !important; color: #111827 !important; }
+#FpdCfgTabs.FpdSegmented > li > a:focus-visible { outline: 2px solid var(--fpd-tab, #2a6ebb); outline-offset: 2px; }
+#FpdCfgTabs.FpdSegmented > li.uk-active > a,
+#FpdCfgTabs.FpdSegmented > li > a.pw-active,
+#FpdCfgTabs.FpdSegmented > li > a.on { background: #fff !important; color: #111827 !important; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+#FpdCfgTabs.FpdSegmented > li > a .fa { color: #64748b; }
+#FpdCfgTabs.FpdSegmented > li.uk-active > a .fa,
+#FpdCfgTabs.FpdSegmented > li > a.pw-active .fa,
+#FpdCfgTabs.FpdSegmented > li > a.on .fa { color: var(--fpd-tab, #2a6ebb); }
+#_FpdCfgTab_general { --fpd-tab: #2a6ebb; }
+#_FpdCfgTab_participation { --fpd-tab: #0d9488; }
+#_FpdCfgTab_draw { --fpd-tab: #4f46e5; }
+#_FpdCfgTab_shipping { --fpd-tab: #b3283a; }
+#_FpdCfgTab_mails { --fpd-tab: #d97706; }
+#_FpdCfgTab_privacy { --fpd-tab: #475569; }
+#_FpdCfgTab_reports { --fpd-tab: #0891b2; }
+#FpdCfgTabs.FpdSegmented > li > a.FpdCfgTabError { color: #b3283a !important; }
+#FpdCfgTabs.FpdSegmented > li > a.FpdCfgTabError::after { content: "!"; display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; margin-left: .45em; border-radius: 50%; background: #b3283a; color: #fff; font-size: .75em; font-weight: 700; }
+.FpdCfgTabsWrap { width: 100%; flex: 0 0 100%; box-sizing: border-box; list-style: none; margin: 1.2em 0 0; padding: 0; border: 0 !important; background: none !important; }
+@media (max-width: 1440px) {
+	#FpdCfgTabs.FpdSegmented > li > a { padding: 0 8px; gap: .4em; font-size: 13px; }
+}
+/* narrow: the open tab with its name, the others only with their icon (name as tooltip) */
+@media (max-width: 1240px) {
+	#FpdCfgTabs.FpdSegmented > li:not(.uk-active) > a:not(.pw-active):not(.on) { padding: 0 14px; }
+	#FpdCfgTabs.FpdSegmented > li:not(.uk-active) > a:not(.pw-active):not(.on) .FpdCfgTabLabel { display: none; }
+}
+
+/* overview: card "To do" */
+.FpdTodos { list-style: none; margin: 0; padding: 0; }
+.FpdTodo { display: flex; align-items: center; gap: .8em; padding: .65em 0; border-top: 1px solid rgba(0, 0, 0, .07); }
+.FpdTodo:first-child { border-top: 0; padding-top: 0; }
+.FpdTodo:last-child { padding-bottom: 0; }
+.FpdTodo__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1em; }
+.FpdTodo__text span { color: #475569; }
+.FpdTodo .FpdBtn { flex: none; }
+.FpdCard--compact .FpdCard__text { margin: 0; }
+
+/* module configuration: setup check above the tabs */
+.FpdChecks { list-style: none; margin: 0; padding: 0; }
+.FpdChecks .FpdCheck { margin: 0.6em 0 0; padding: 0.6em 1em; align-items: center; }
+.FpdChecks .FpdCheck:first-child { margin-top: 0; }
+.FpdCheck--info { border-color: #93c5fd; background: #eff6ff; }
+.FpdCheck--info > .fa { color: #2563eb; }
+.FpdChecks .FpdCheck__text { flex: 1; }
+.FpdChecks .FpdCheck__text a { white-space: nowrap; margin-left: 0.4em; font-weight: 600; }

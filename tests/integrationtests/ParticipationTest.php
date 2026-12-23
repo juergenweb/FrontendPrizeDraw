@@ -70,6 +70,35 @@ final class ParticipationTest extends TestCase
         $this->assertStringContainsString('<div class="fpd-form" id="fpd-form-' . $draw->id . '">', $html, 'the form the countdown hides at the end');
     }
 
+    public function testPrizesWithTitleAndDescription(): void
+    {
+        $module = $this->module();
+        $draw = $this->createDraw([], [[1, null, '<p>Thermomix TM7</p>'], [2, null, '<p>Kochbuch</p><p>Mit Widmung des Autors</p>']]);
+        $items = $draw->get('fpd_prizes');
+        [$single, $long] = [$items->eq(0), $items->eq(1)];
+        foreach ([$single, $long] as $item) {
+            $item->of(false);
+            $item->set('fpd_prize_title', '');
+            $item->save();
+        }
+        // the update fills the title from the description; a description of only this line is emptied
+        (new \ReflectionMethod($module, 'prefillPrizeTitles'))->invoke($module);
+        $single = $this->api('pages')->getFresh($single->id);
+        $long = $this->api('pages')->getFresh($long->id);
+        $this->assertSame('Thermomix TM7', (string)$single->getUnformatted('fpd_prize_title'));
+        $this->assertSame('', trim((string)$single->getUnformatted('fpd_prize_description')), 'not twice on the page');
+        $this->assertSame('Kochbuch', (string)$long->getUnformatted('fpd_prize_title'));
+        $this->assertStringContainsString('Mit Widmung des Autors', (string)$long->getUnformatted('fpd_prize_description'), 'the rest of the description stays');
+
+        $draw = $this->api('pages')->getFresh($draw->id);
+        $html = $module->renderPrizes($draw);
+        $this->assertStringContainsString('<div class="fpd-prize-title">Thermomix TM7</div>', $html);
+        $this->assertStringContainsString('<div class="fpd-prize-title">Kochbuch</div>', $html);
+        $this->assertSame(1, substr_count($html, 'fpd-prize-description'), 'only the prize with a description');
+        $this->assertStringContainsString('Kochbuch', $module->renderTerms($draw), 'the title in the terms');
+        $this->assertStringNotContainsString('Widmung', $module->renderTerms($draw), 'without the description');
+    }
+
     public function testEmailOfALoggedInUserIsPrefilledAndReadonly(): void
     {
         $users = $this->api('users');
@@ -805,6 +834,15 @@ final class ParticipationTest extends TestCase
         $this->withConfig(['mailOptinBody' => "Hallo {gender} {lastname},\n\n{confirmlink}"], function () use ($draw) {
             $this->assertTrue($this->module()->registerParticipant($draw, ['gender' => 'Frau', 'firstname' => 'Eva', 'lastname' => 'Anrede', 'email' => 'eva-anrede@example.com']));
             $this->assertStringContainsString('Hallo Frau Anrede', $this->mails[0]->body);
+            // "none" (no salutation): not shown, not stored
+            $this->assertTrue($this->module()->registerParticipant($draw, ['gender' => 'none', 'firstname' => 'Ola', 'lastname' => 'Ohne', 'email' => 'ola-ohne@example.com']));
+            $this->assertStringContainsString('Hallo Ohne,', $this->mails[1]->body);
+            $this->assertStringContainsString('Hallo Ohne,', $this->mails[1]->bodyHTML);
+            $query = $this->api('database')->prepare('SELECT `gender` FROM `' . ParticipantRepository::TABLE . '` WHERE draw_id = :draw AND email = :email');
+            $query->execute([':draw' => $draw->id, ':email' => 'ola-ohne@example.com']);
+            $this->assertNull($query->fetchColumn(), 'nothing stored');
+            $this->assertTrue($this->module()->registerParticipant($draw, ['gender' => 'Divers', 'firstname' => 'Dana', 'lastname' => 'Divi', 'email' => 'dana-divi@example.com']));
+            $this->assertStringContainsString('Hallo Divi,', $this->mails[2]->body, 'Divers: no salutation');
         });
         $prefix = 'fpd-' . $draw->id . '-';
         $this->assertStringContainsString('name="' . $prefix . 'gender"', $this->module()->render($draw), 'on by default');

@@ -191,6 +191,69 @@
         "d10282517c3e217e03774721df39ae89": {
             "text": "LazyCron (kein Cronjob eingerichtet)"
         },
+        "071985b5e415c2e4b523cdb623446a00": {
+            "text": "Jetzt ziehen"
+        },
+        "81c561945e860c75b77c8bf8fd759c96": {
+            "text": "Die Gewinner werden in Kürze automatisch gezogen."
+        },
+        "a7cbd4e5440f7b69b847e3e21cf9d3dd": {
+            "text": "Ziehe die Gewinner (sonst zieht das Modul sie am %s)."
+        },
+        "8afac17681107216440a5968ac492acd": {
+            "text": "Ziehe die Gewinner."
+        },
+        "c3bf447eabe632720a3aa1a7ce401274": {
+            "text": "Öffnen"
+        },
+        "aaf9ed605d0193362321ba0def15c9b7": {
+            "text": "Benachrichtigen"
+        },
+        "9c9d651bca56abf3cf170cd1164f6d09": {
+            "text": "%d Gewinner wurde noch nicht benachrichtigt."
+        },
+        "66feae9b5e2132ff0bf88a9b883b8271": {
+            "text": "%d Gewinner wurden noch nicht benachrichtigt."
+        },
+        "060bf2d587991d8f090a1309b285291c": {
+            "text": "Prüfen"
+        },
+        "5d003270e88ffda382e99a261247304e": {
+            "text": "%d Gewinner-E-Mail konnte nicht gesendet werden."
+        },
+        "6b7bcc10188dbe29962ba4293e45a4c4": {
+            "text": "%d Gewinner-E-Mails konnten nicht gesendet werden."
+        },
+        "94966d90747b97d1f0f206c98a8b1ac3": {
+            "text": "Versenden"
+        },
+        "c61edb787bed73bd332825ff9215d6bc": {
+            "text": "%d bestätigter Preis ist noch nicht als versendet markiert."
+        },
+        "f0dd1e79090d48880d422a392693a58b": {
+            "text": "%d bestätigte Preise sind noch nicht als versendet markiert."
+        },
+        "ca29c2fb36bc114ffa4cea57c37d580a": {
+            "text": "%1$d Gewinner hat den Preis noch nicht bestätigt (nächste Frist %2$s)."
+        },
+        "ec60e7fec29eed7cef81c76118734584": {
+            "text": "%1$d Gewinner haben ihren Preis noch nicht bestätigt (nächste Frist %2$s)."
+        },
+        "48cb26d0317cc6502b2738e76af8d108": {
+            "text": "Die automatische Löschung der personenbezogenen Daten wartet:"
+        },
+        "c7de19b002241e16e83c8e18eae77dfa": {
+            "text": "Zu erledigen"
+        },
+        "8401b62f6c3cd4f3d45284ca8c941d24": {
+            "text": "Im Moment gibt es nichts zu tun: Kein Gewinnspiel wartet auf dich."
+        },
+        "3db533ff8ff7eca1f1ab31f5694df91b": {
+            "text": "%d Aufgabe"
+        },
+        "de9a5fd2242997c35880e9f00d314c53": {
+            "text": "%d Aufgaben"
+        },
         "431de92ade7b5fea672e06050054ca37": {
             "text": "Neues Gewinnspiel anlegen"
         },
@@ -287,11 +350,23 @@
         "eaac0c200433e090e6a4c96b4958c30b": {
             "text": "Für diesen Platz ist kein veröffentlichter Name (mehr) vorhanden."
         },
+        "a117f8e0946f5edcda50159352ff454c": {
+            "text": "Der Preis wurde als an %s weitergegeben markiert."
+        },
         "13619708bc3cc65aed2844040469d3da": {
             "text": "Der Preis wurde als versendet markiert."
         },
+        "ae5397b0c4eae16619906995d18986ab": {
+            "text": "Der Gewinner wurde per E-Mail informiert."
+        },
         "9b6f18886605ced733a49388c259a445": {
             "text": "Der Preis wurde als nicht versendet markiert."
+        },
+        "45e439e7145763296d8b7c624fd67134": {
+            "text": "Dieser Preis ist nicht (mehr) als versendet markiert."
+        },
+        "dbfed0081e908f2debdd542f09ed88fc": {
+            "text": "Versanddienst und Sendungsnummer wurden gespeichert."
         },
         "df0b9be42b66296b3988536f661a63bf": {
             "text": "Bitte wähle mindestens eine E-Mail aus."
@@ -431,17 +506,56 @@
         "4f26be987087dec0606184890936a7b6": {
             "text": "Gewinner auf der Seite"
         },
+        "e70f6a4fb0e336a0928db2c2e60b85eb": {
+            "text": "Brief (Word)"
+        },
+        "f3cbf3b9184ea0b009bf7ce3aa57dd11": {
+            "text": "Sendungsnummer: %s"
+        },
+        "52bd81697b708bb1dffbd4bd4db071c4": {
+            "text": "markiert von %s"
+        },
+        "47b648ccbcab62ebedeef9ae549cf072": {
+            "text": "am %2$s an %1$s weitergegeben"
+        },
         "3f546385e561eec1662748cc1be648f9": {
             "text": "versendet am %s"
         },
+        "6bb311efd788bb4b3123896667e767a7": {
+            "text": "Sendung"
+        },
         "3c8d5a29d8493af7344222d7767eb978": {
             "text": "Nicht versendet"
+        },
+        "0347342293311a8e7b50fd8e1e1ee7af": {
+            "text": "An Partner weitergegeben"
         },
         "1749bb873c22bc769cb2d4cd4f95426a": {
             "text": "Preis versendet"
         },
         "c9662172de4c9bb510b95423a46f903c": {
             "text": "Ersatz auslosen"
+        },
+        "4422db6dbadf8e15dec32da8bc2e885f": {
+            "text": "Sendung verfolgen"
+        },
+        "97139627c126d86a74d8ab820ad756d6": {
+            "text": "(keiner)"
+        },
+        "3d51ce233c786472947b13df10336a5b": {
+            "text": "Versanddienst"
+        },
+        "708f2e20d690728b688e090457d265c8": {
+            "text": "Sendungsnummer (freiwillig)"
+        },
+        "1e1b85afc845386f4abd20b1aa1329a3": {
+            "text": "Gewinner erneut per E-Mail informieren"
+        },
+        "c9cc8cce247e49bae79f15173ce97354": {
+            "text": "Speichern"
+        },
+        "ea4788705e6873b424c65e91c2846b19": {
+            "text": "Abbrechen"
         },
         "67cdc683e313ab72ec4d0d90f83ee13c": {
             "text": "Dieses Gewinnspiel ist ein Entwurf: Besucher sehen es nicht, es werden keine E-Mails verschickt und nichts ausgelost. Angemeldete Gewinnspiel-Verantwortliche sehen auf der Seite eine Vorschau; Teilnahmen werden dort nicht gespeichert. Veröffentliche die Seite im Seiteneditor, um das Gewinnspiel zu starten. Sobald jemand teilgenommen hat, kann es nicht mehr auf Entwurf gesetzt werden."
@@ -503,6 +617,9 @@
         "fea96a92b2ea9410f20fec63a6935fcc": {
             "text": "Gewinner herunterladen (CSV)"
         },
+        "bd612ea41e43bcd13ec3ddbebcceda7a": {
+            "text": "Musterbrief (Word)"
+        },
         "2d03c2d5a7ec65ef4619e0582c272ec2": {
             "text": "Auslosung"
         },
@@ -556,6 +673,18 @@
         },
         "7cef8a734855777c2a9d0caf42666e69": {
             "text": "offen"
+        },
+        "37bdd2fb56b5b99235fc1a56043b1b53": {
+            "text": "Brief zum noch nicht versendeten Preis (ZIP)"
+        },
+        "840da1a5a001415f2ded458a5d433443": {
+            "text": "Briefe der %d noch nicht versendeten Preise (ZIP)"
+        },
+        "5cb9d37c4b68faefafa11e5e61933fa3": {
+            "text": "%d Brief (ZIP)"
+        },
+        "ab18c9fa0f138d5b3b488bd03c599fbd": {
+            "text": "Alle %d Briefe (ZIP)"
         },
         "5daefcc21af5d1f31080a840f6295fb4": {
             "text": "„Ersatz auslosen“: Der Gewinner wird ausgeschlossen (z. B. keine Rückmeldung) und für denselben Platz wird ein neuer Gewinner ausgelost."
@@ -793,6 +922,21 @@
         },
         "3a1ed905045e5cf29efec452131f9403": {
             "text": "Seite %1$d von %2$d"
+        },
+        "613f139db49308460c34ef68c31e4813": {
+            "text": "Auf dem Server fehlt die PHP-Erweiterung „zip“."
+        },
+        "0a25da151d85601952e69a4f6452d977": {
+            "text": "Die ZIP-Datei konnte nicht erstellt werden."
+        },
+        "f07ed49a31ab6aced4eeda8155200952": {
+            "text": "In diesem Gewinnspiel gibt es keinen bestätigten Preis mit Postadresse."
+        },
+        "62a6c9261d98e16edc8bb4b12e3d061d": {
+            "text": "glueckwunschbriefe"
+        },
+        "7f242e9a69da2ced7380700306daaad1": {
+            "text": "Für diesen Gewinner gibt es keinen bestätigten Gewinn mit Postanschrift."
         }
     }
 }

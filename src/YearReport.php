@@ -99,7 +99,7 @@ final class YearReport
             for ($place = $from; $place <= min($to, $drawnPlaces); $place++) {
                 $items[$place] = [
                     'place' => $place,
-                    'description' => self::plainText((string)($prize['description'] ?? '')),
+                    'description' => self::plainText((string)(($prize['title'] ?? '') !== '' ? $prize['title'] : ($prize['description'] ?? ''))),
                     'value' => max(0, (int)($prize['value'] ?? 0)),
                 ];
             }
