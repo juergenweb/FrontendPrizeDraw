@@ -156,6 +156,9 @@ final class ModuleSetupTest extends TestCase
             foreach ($checks as $check) {
                 $this->assertContains($check['level'], ['warning', 'info']);
                 $this->assertTrue($check['tab'] === '' ? !empty($check['url']) : in_array($check['tab'], $tabs, true), 'a link to a tab or a page');
+                if ($check['tab'] === '') {
+                    $this->assertStringEndsWith('#find-fpd_admin', $check['url'], 'to the field of the managers in the page editor');
+                }
             }
             $texts = array_column($checks, 'text');
             $this->assertNotContains($this->t('No page with the privacy policy chosen: the terms of participation cannot link to it.'), $texts);
@@ -167,7 +170,12 @@ final class ModuleSetupTest extends TestCase
             $this->api()->wire($inputfields);
             $module->getModuleConfigInputfields($inputfields);
             $html = (string)$inputfields->getChildByName('setupCheck')->attr('value');
-            $this->assertStringContainsString('href="#FpdCfgTab_privacy" data-fpd-tab="privacy"', $html);
+            $this->assertStringContainsString('href="#FpdCfgTab_privacy" data-fpd-tab="privacy" data-fpd-field="deleteAfterDays"', $html, 'the link goes to the field');
+            foreach ($checks as $check) {
+                if (!empty($check['field'])) {
+                    $this->assertNotNull($inputfields->getChildByName($check['field']), "the field {$check['field']} exists");
+                }
+            }
 
             $module->set('organizer', 'Verein Beispiel');
             $module->set('deleteAfterDays', 30);

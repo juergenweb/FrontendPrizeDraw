@@ -528,3 +528,6 @@
 .FpdCheck--info > .fa { color: #2563eb; }
 .FpdChecks .FpdCheck__text { flex: 1; }
 .FpdChecks .FpdCheck__text a { white-space: nowrap; margin-left: 0.4em; font-weight: 600; }
+/* field shown by a link of the setup check */
+#ModuleEditForm .Inputfield { transition: box-shadow 3s ease-out; }
+#ModuleEditForm .Inputfield.FpdFieldHighlight { box-shadow: 0 0 0 3px #f59e0b; transition: box-shadow .3s; position: relative; z-index: 1; }

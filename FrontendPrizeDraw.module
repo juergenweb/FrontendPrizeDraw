@@ -217,7 +217,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.6.0',
+            'version' => '1.6.1',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -8190,6 +8190,7 @@ JS;
         $script = $this->wire('config')->paths->get($this->className()) . 'cron.php';
         /** @var InputfieldMarkup $f */
         $f = $modules->get('InputfieldMarkup');
+        $f->attr('name', 'cronState');
         $f->label = $this->_('Cron job');
         $f->icon = 'heartbeat';
         $f->value = '<p><span class="FpdBadge Fpd--' . ($state === Rules::CRON_ACTIVE ? 'green' : ($state === Rules::CRON_FALLBACK ? 'amber' : 'slate')) . '">'
@@ -8235,7 +8236,8 @@ JS;
 
     /**
      * Setup check of the module configuration: settings that are missing or may cause problems
-     * @return array list of ['level' => warning|info, 'text' => string, 'tab' => id of the tab (getConfigTabs()), 'url' => optional link]
+     * @return array list of ['level' => warning|info, 'text' => string, 'tab' => id of the tab (getConfigTabs()),
+     *     'field' => name of the field to show (optional), 'url' => optional link to another page]
      */
     public function ___getSetupChecks(): array
     {
@@ -8245,12 +8247,13 @@ JS;
         $host = strtolower(preg_replace('/:\d+$/', '', (string)$config->httpHost));
         $host = preg_replace('/^www\./', '', $host);
         if ($host !== '' && $host !== 'localhost' && !filter_var($host, FILTER_VALIDATE_IP) && str_contains($host, '.')) {
+            $fields = [$this->getSenderEmail() => 'senderEmail', $this->getReturnEmail() => 'returnEmail'];
             $addresses = [$this->getSenderEmail() => $this->_('The sender email address %1$s does not belong to the domain of the site (%2$s): the emails may land in spam.'),
                 $this->getReturnEmail() => $this->_('The email address for returns and questions %1$s does not belong to the domain of the site (%2$s): undeliverable emails may not come back.')];
             foreach ($addresses as $email => $text) {
                 $domain = strtolower((string)substr((string)strrchr($email, '@'), 1));
                 if ($domain !== '' && $domain !== $host && !str_ends_with($domain, '.' . $host) && !str_ends_with($host, '.' . $domain)) {
-                    $checks[] = ['level' => 'warning', 'text' => sprintf($text, $email, $host), 'tab' => 'general'];
+                    $checks[] = ['level' => 'warning', 'text' => sprintf($text, $email, $host), 'tab' => 'general', 'field' => $fields[$email]];
                 }
             }
         }
@@ -8258,26 +8261,27 @@ JS;
         $roles = $this->getManagerRoles();
         $users = $roles ? $this->wire('users')->count('roles=' . implode('|', array_map(fn($role) => $this->wire('sanitizer')->selectorValue($role), $roles)) . ', email!=""') : 0;
         if (!$users) {
-            $checks[] = ['level' => 'warning', 'text' => $this->_('No user with the role of a prize draw manager has an email address: nobody gets the emails to the managers.'), 'tab' => 'general'];
+            $checks[] = ['level' => 'warning', 'text' => $this->_('No user with the role of a prize draw manager has an email address: nobody gets the emails to the managers.'), 'tab' => 'general', 'field' => 'adminRoles'];
         }
         foreach ($this->getDraws() as $draw) {
             if ($draw->getUnformatted('fpd_deleted_at') || $this->isCancelled($draw) || $this->getManagers($draw)) {
                 continue;
             }
             $checks[] = ['level' => 'warning', 'text' => sprintf($this->_('The prize draw "%s" has no prize draw manager with an email address.'), (string)$draw->title),
-                'tab' => '', 'url' => $draw->editUrl()];
+                // #find-: ProcessWire opens the tab of the field in the page editor and goes to it
+                'tab' => '', 'url' => $draw->editUrl() . '#find-fpd_admin'];
         }
         if (trim((string)$this->get('organizer')) === '') {
-            $checks[] = ['level' => 'info', 'text' => $this->_('No organizer entered: the terms of participation and the privacy notice show only the sender name.'), 'tab' => 'general'];
+            $checks[] = ['level' => 'info', 'text' => $this->_('No organizer entered: the terms of participation and the privacy notice show only the sender name.'), 'tab' => 'general', 'field' => 'organizer'];
         }
         if ($this->getCronState() !== Rules::CRON_ACTIVE) {
-            $checks[] = ['level' => 'info', 'text' => $this->_('No cron job runs: LazyCron does the work on page views, so emails, reminders and the automatic draw can be late on a site with few visitors.'), 'tab' => 'mails'];
+            $checks[] = ['level' => 'info', 'text' => $this->_('No cron job runs: LazyCron does the work on page views, so emails, reminders and the automatic draw can be late on a site with few visitors.'), 'tab' => 'mails', 'field' => 'cronState'];
         }
         if (!$this->getDeleteAfterDays()) {
-            $checks[] = ['level' => 'info', 'text' => $this->_('The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'), 'tab' => 'privacy'];
+            $checks[] = ['level' => 'info', 'text' => $this->_('The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'), 'tab' => 'privacy', 'field' => 'deleteAfterDays'];
         }
         if ($this->get('letterOn') && !WordLetter::available()) {
-            $checks[] = ['level' => 'warning', 'text' => $this->_('The congratulation letter is switched on, but the PHP extension "zip" is missing on the server: no letter can be created.'), 'tab' => 'shipping'];
+            $checks[] = ['level' => 'warning', 'text' => $this->_('The congratulation letter is switched on, but the PHP extension "zip" is missing on the server: no letter can be created.'), 'tab' => 'shipping', 'field' => 'letterOn'];
         }
         return $checks;
     }
@@ -8310,7 +8314,9 @@ JS;
             if (!empty($check['url'])) {
                 $link = '<a href="' . $sanitizer->entities($check['url']) . '">' . $sanitizer->entities($this->_('Edit')) . ' <i class="fa fa-angle-right" aria-hidden="true"></i></a>';
             } elseif (isset($tabs[$check['tab']])) {
-                $link = '<a href="#FpdCfgTab_' . $check['tab'] . '" data-fpd-tab="' . $check['tab'] . '">' . $sanitizer->entities(sprintf($this->_('to "%s"'), $tabs[$check['tab']][0]))
+                $field = $sanitizer->name((string)($check['field'] ?? ''));
+                $link = '<a href="#FpdCfgTab_' . $check['tab'] . '" data-fpd-tab="' . $check['tab'] . '"' . ($field !== '' ? ' data-fpd-field="' . $field . '"' : '') . '>'
+                    . $sanitizer->entities(sprintf($this->_('to "%s"'), $tabs[$check['tab']][0]))
                     . ' <i class="fa fa-angle-right" aria-hidden="true"></i></a>';
             }
             $items .= '<li class="FpdCheck FpdCheck--' . $check['level'] . '"><i class="fa fa-fw fa-' . ($check['level'] === 'warning' ? 'exclamation-triangle' : 'info-circle') . '" aria-hidden="true"></i>'

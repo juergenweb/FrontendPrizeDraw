@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 (2026-12-23)
+
+### Changed
+- The links of the setup check open the tab and go straight to the field: collapsed fieldsets around it are opened,
+  the cursor is put into it and the field is marked with an orange frame for 10 seconds, which then fades out. The
+  link of a draw without a manager goes to the field "Prize draw managers" in the page editor (`#find-fpd_admin`).
+
 ## 1.6.0 (2026-12-23)
 
 ### Changed

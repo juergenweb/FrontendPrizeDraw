@@ -24,14 +24,31 @@
                 $link.prepend($('<i class="fa fa-fw" aria-hidden="true"></i>').addClass('fa-' + icon[1]));
             }
         });
-        // links of the setup check: open the tab
+        // links of the setup check: open the tab and go to the field (opens collapsed fieldsets around it)
         $(document).on('click', 'a[data-fpd-tab]', function (event) {
             var $link = $('#_FpdCfgTab_' + $(this).attr('data-fpd-tab'));
-            if ($link.length) {
-                event.preventDefault();
-                $link.trigger('click');
-                $('html, body').animate({scrollTop: $('#FpdCfgTabs').offset().top - 20}, 200);
+            if (!$link.length) {
+                return;
             }
+            event.preventDefault();
+            $link.trigger('click');
+            var name = $(this).attr('data-fpd-field');
+            // the wrapper of a field, of a markup field the element itself
+            var $field = name ? $('#wrap_Inputfield_' + name + ', li.Inputfield#Inputfield_' + name).first() : $();
+            if (!$field.length) {
+                $('html, body').animate({scrollTop: $('#FpdCfgTabs').offset().top - 20}, 200);
+                return;
+            }
+            setTimeout(function () {
+                if (typeof Inputfields !== 'undefined') {
+                    Inputfields.open($field);
+                }
+                $('html, body').animate({scrollTop: $field.offset().top - 80}, 250, function () {
+                    $field.find(':input:visible').first().trigger('focus');
+                    $field.addClass('FpdFieldHighlight');
+                    setTimeout(function () { $field.removeClass('FpdFieldHighlight'); }, 10000); // then fades out in 3 s (CSS)
+                });
+            }, 50);
         });
         var $first = null;
         $tabs.each(function () {
