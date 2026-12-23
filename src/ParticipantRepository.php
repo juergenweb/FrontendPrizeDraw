@@ -75,6 +75,7 @@ class ParticipantRepository extends Wire
             `tracking_number` VARCHAR(128) NULL DEFAULT NULL,
             `carrier` VARCHAR(64) NULL DEFAULT NULL,
             `forfeited_at` DATETIME NULL DEFAULT NULL,
+            `erase_requested_at` DATETIME NULL DEFAULT NULL,
             `anonymized_at` DATETIME NULL DEFAULT NULL,
             `message_queued_at` DATETIME NULL DEFAULT NULL,
             `created` DATETIME NOT NULL,
@@ -152,6 +153,7 @@ class ParticipantRepository extends Wire
             'tracking_number' => "VARCHAR(128) NULL DEFAULT NULL AFTER `shipped_by`",
             // shipping company of the shipment (name from the module configuration, for the tracking link)
             'carrier' => "VARCHAR(64) NULL DEFAULT NULL AFTER `tracking_number`",
+            'erase_requested_at' => "DATETIME NULL DEFAULT NULL AFTER `forfeited_at`",
         ];
     }
 
@@ -1143,6 +1145,67 @@ class ParticipantRepository extends Wire
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->execute();
         return $query->rowCount();
+    }
+
+    // ------------------------------------------------------------------ data protection requests
+
+    /**
+     * All entries of an email address in all prize draws (also variants of the address, e.g. with "+..." or dots
+     * at Gmail, as the check for double entries), without anonymized ones
+     * @param string $email
+     * @return array rows, sorted by draw and id
+     */
+    public function findByEmail(string $email): array
+    {
+        $email = mb_strtolower(trim($email));
+        if ($email === '') {
+            return [];
+        }
+        $query = $this->wire('database')->prepare('SELECT * FROM `' . self::TABLE . '` WHERE (`email` = :email OR `email_key` = :key)
+            AND `anonymized_at` IS NULL ORDER BY `draw_id`, `id`');
+        $query->bindValue(':email', $email);
+        $query->bindValue(':key', Rules::emailKey($email));
+        $query->execute();
+        return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Remove the personal data of one participant who is not a winner (data protection request). The row stays
+     * without personal data for the anonymous statistics, but cannot be drawn any more.
+     * @param int $drawId
+     * @param int $participantId
+     * @param int|null $now
+     * @return bool false if there is no such participant (or it is a winner)
+     */
+    public function anonymizeParticipant(int $drawId, int $participantId, ?int $now = null): bool
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `email` = CONCAT(\'anonymized-\', `id`, \'@invalid\'), `email_key` = NULL,
+            `message_queued_at` = NULL, `consolation_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL, `birthdate` = NULL,
+            `answer` = NULL, `token` = NULL, `reminder_token` = NULL, `street` = NULL, `zip` = NULL, `city` = NULL, `country` = NULL, `phone` = NULL,
+            `anonymized_at` = :now WHERE `draw_id` = :draw AND `id` = :id AND `is_winner` = 0 AND `anonymized_at` IS NULL');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
+    }
+
+    /**
+     * A winner asked for the deletion: the data is deleted as soon as the prize has been sent
+     * @param int $drawId
+     * @param int $participantId
+     * @param int|null $now
+     * @return bool
+     */
+    public function requestErase(int $drawId, int $participantId, ?int $now = null): bool
+    {
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `erase_requested_at` = :now
+            WHERE `draw_id` = :draw AND `id` = :id AND `is_winner` = 1');
+        $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
+        $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
+        $query->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $query->execute();
+        return $query->rowCount() === 1;
     }
 
     /**

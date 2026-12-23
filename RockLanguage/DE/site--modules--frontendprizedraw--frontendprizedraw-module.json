@@ -647,8 +647,8 @@
         "971414576b5a7069d72b775f5131192a": {
             "text": "Kann eine Gewinnbenachrichtigung aufgrund einer fehlerhaften oder nicht erreichbaren E-Mail-Adresse oder aufgrund einer vom E-Mail-System gemeldeten Unzustellbarkeit nicht zugestellt werden, kann der Veranstalter nach eigenem Ermessen einen weiteren Zustellversuch unternehmen; eine Verpflichtung dazu besteht nicht. Bleibt die Gewinnbenachrichtigung unzustellbar, ist der Veranstalter berechtigt, den betreffenden Teilnehmer vom Gewinnspiel auszuschließen und einen Ersatzgewinner nach dem Zufallsprinzip zu ermitteln. Der Teilnehmer ist selbst dafür verantwortlich, eine gültige und erreichbare E-Mail-Adresse anzugeben."
         },
-        "a35584d9906b52e8f5a08d4dce9fc05a": {
-            "text": "Gewinner können ihren Gewinn mit dem Link in der Gewinnbenachrichtigung ablehnen. In diesem Fall wird unter den übrigen teilnahmeberechtigten Personen ein Ersatzgewinner nach dem Zufallsprinzip ermittelt."
+        "a3c4e431f1862ab416a69c180a2134b8": {
+            "text": "Gewinner können ihren Gewinn mit dem Link in der Gewinnbenachrichtigung ablehnen, solange sie ihn noch nicht bestätigt haben. In diesem Fall wird unter den übrigen teilnahmeberechtigten Personen ein Ersatzgewinner nach dem Zufallsprinzip ermittelt."
         },
         "8f22b422316ab24d96f7873b543c3299": {
             "text": "Sofern der Teilnehmer der Veröffentlichung freiwillig zugestimmt hat, werden im Gewinnfall ausschließlich sein Vorname und der erste Buchstabe seines Nachnamens (zum Beispiel „Max M.“) auf der Gewinnspielseite veröffentlicht. Die Veröffentlichung bleibt grundsätzlich so lange sichtbar, wie die Gewinnspielseite online betrieben wird. Eine bereits veröffentlichte Gewinnerbekanntgabe wird jedoch auf Wunsch des Gewinners oder nach Widerruf der Einwilligung entfernt. Die Einwilligung kann jederzeit mit dem Link in den E-Mails des Gewinnspiels oder per E-Mail an den Veranstalter widerrufen werden. Ohne Einwilligung wird der Gewinner anonym als „Gewinner/in (anonym)“ bekannt gegeben."
@@ -1025,6 +1025,15 @@
         "0c47353009b35c1dfc2a26c0a183f9bf": {
             "text": "Ihre Antwort auf die Gewinnfrage, wenn das Gewinnspiel eine hat"
         },
+        "17d7661607c90a25288055849e52e1b3": {
+            "text": "Im Gewinnfall: Postadresse für Gewinne, die per Post versendet werden, und freiwillig eine Telefonnummer"
+        },
+        "5399f059991112991f6e5743aee59715": {
+            "text": "Im Gewinnfall freiwillig: eine Telefonnummer"
+        },
+        "5c82b1060981a2d6920847d2cc0d06eb": {
+            "text": "Wird ein Gewinn versendet, speichern wir das Versandunternehmen, die Sendungsnummer und das Versanddatum, um Sie über den Versand zu informieren und Rückfragen zur Zustellung zu klären. Der Link zur Sendungsverfolgung führt auf die Website des Versandunternehmens; dort gilt dessen Datenschutzerklärung."
+        },
         "08838ba7085cd8f23f2ac4d470fb946c": {
             "text": "Wird der Gewinn per Post versendet, wird die Postanschrift ausschließlich zur Zustellung des Gewinns verarbeitet, einschließlich eines Glückwunschschreibens, das dem Gewinn beiliegt. Die Angabe einer Telefonnummer durch den Gewinner ist freiwillig. Sofern eine Telefonnummer angegeben wird, erfolgt deren Verarbeitung auf Grundlage der Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO. Sie wird ausschließlich für Rückfragen zur Gewinnübergabe, zur Klärung allfälliger Versandprobleme und zur Abstimmung der Zustellung verwendet. Die Einwilligung kann jederzeit mit Wirkung für die Zukunft widerrufen werden. Die Nichtangabe oder der Widerruf hat keinen Einfluss auf den Gewinnanspruch."
         },
@@ -1054,6 +1063,117 @@
         },
         "1b2d82db02998da717193eba17ae6f18": {
             "text": "Zuständige Datenschutzbehörde:"
+        },
+        "69bf324d1b86e106ca2b97011304dc34": {
+            "text": "Datenschutz-Anfragen zu Gewinnspielen beantworten (FrontendPrizeDraw)"
+        },
+        "d1d2558abbc3067310d82d4381051d4d": {
+            "text": "Gewinnspiel %d (Seite gelöscht)"
+        },
+        "a6105c0a611b41b08f1209506350279e": {
+            "text": "ja"
+        },
+        "7fa3b767c460b54a2be4d49030b349c7": {
+            "text": "nein"
+        },
+        "b357b524e740bc85b9790a0712d84a30": {
+            "text": "E-Mail-Adresse"
+        },
+        "c69a98e13eae87bc0ca8735329bf3a5d": {
+            "text": "Anrede"
+        },
+        "20db0bfeecd8fe60533206a2b5e9891a": {
+            "text": "Vorname"
+        },
+        "8d3f5eff9c40ee315d452392bed5309b": {
+            "text": "Nachname"
+        },
+        "4965e9e891c3381d1ec7379f036131de": {
+            "text": "Geburtsdatum"
+        },
+        "6898bea15d9f33eef16c35dfd15202af": {
+            "text": "Antwort auf die Gewinnfrage"
+        },
+        "4994a8ffeba4ac3140beb89e8d41f174": {
+            "text": "Sprache"
+        },
+        "8847f583c605233f07204980addfd552": {
+            "text": "Angemeldet am"
+        },
+        "a9599d1152c8839cc157b3806db9b64e": {
+            "text": "E-Mail-Adresse bestätigt am"
+        },
+        "92b45f60f6df88b13813d66641bb8bc3": {
+            "text": "nicht bestätigt"
+        },
+        "a3afdd2d7c78fdd52c88c77e1878187a": {
+            "text": "Erinnerung gesendet am"
+        },
+        "0a023c667ba8390096855f60867296b6": {
+            "text": "Einwilligung zur Veröffentlichung des Namens"
+        },
+        "85144ab5880edc8513c39cfeb1bd5a5e": {
+            "text": "Gewinner"
+        },
+        "d597149a23f1953a5df716313a1dcc09": {
+            "text": "ja, Platz %d"
+        },
+        "ecdf302c3e3b024913f3597e8176e355": {
+            "text": "Gewinn verfallen am"
+        },
+        "4398802b716b60f18f7c92f2fdb62d1e": {
+            "text": "Benachrichtigt am"
+        },
+        "f6f03c62daaaa617fac59fd6fa0529ce": {
+            "text": "Gewinn bestätigt am"
+        },
+        "7419be813f108ea3d85debddf259e0c8": {
+            "text": "Postadresse"
+        },
+        "bcc254b55c4a1babdf1dcb82c207506b": {
+            "text": "Telefon"
+        },
+        "62e28e273d689660c0f4d4df0d7505f3": {
+            "text": "Gewinn versendet am"
+        },
+        "3d51ce233c786472947b13df10336a5b": {
+            "text": "Versanddienst"
+        },
+        "5068c162a60b5859f973f701333f45c5": {
+            "text": "Sendungsnummer"
+        },
+        "32aa1c925e22ef888c9641e251462999": {
+            "text": "Auskunft über die gespeicherten Daten"
+        },
+        "0f5c5f68c808ad183a70e32fa5db77ec": {
+            "text": "Gewinnspiele von %s: gespeicherte Daten"
+        },
+        "d90a139053cc009f4c4237c63681f1d5": {
+            "text": "Sie haben angefragt, welche personenbezogenen Daten wir über Sie speichern. Unten finden Sie alle Daten zu Ihrer E-Mail-Adresse aus unseren Gewinnspielen und danach den Datenschutzhinweis mit den Zwecken, den Rechtsgrundlagen, den Empfängern, der Speicherdauer und Ihren Rechten."
+        },
+        "0eceeb45861f9585dd7a97a3e36f85c6": {
+            "text": "Erstellt"
+        },
+        "b05df16252e4639ccbcbda39c306e997": {
+            "text": "Ihre Daten je Gewinnspiel"
+        },
+        "56991cac3c515a23176b9afc5da3b3a4": {
+            "text": "Zu dieser E-Mail-Adresse sind keine Daten gespeichert."
+        },
+        "3a1ed905045e5cf29efec452131f9403": {
+            "text": "Seite %1$d von %2$d"
+        },
+        "61ba889fb68e1b7d4fa613a070f5c536": {
+            "text": "Ihre Anfrage: Ihre Daten aus unseren Gewinnspielen"
+        },
+        "c4734475d84deb7530fe68b71cd99d10": {
+            "text": "Guten Tag,\n\nwie gewünscht finden Sie im Anhang alle personenbezogenen Daten, die wir zu Ihrer E-Mail-Adresse aus unseren Gewinnspielen speichern, als PDF-Datei und als JSON-Datei (maschinenlesbar).\n\nDas PDF enthält außerdem den Datenschutzhinweis mit den Zwecken, den Rechtsgrundlagen, den Empfängern, der Speicherdauer und Ihren Rechten.\n\nWenn Sie Fragen haben oder Ihre Daten gelöscht haben möchten, antworten Sie einfach auf diese E-Mail.\n\nMit freundlichen Grüßen"
+        },
+        "1bafb2e6e3ff4389a341dcbc47c96d09": {
+            "text": "daten-gewinnspiele"
+        },
+        "e4c59d4886a08fc06a4f37face87a26c": {
+            "text": "Ihre Daten"
         },
         "e0a5ee0e0a74e73764f1570bf9bc48c8": {
             "text": "Dieser Link ist nicht (mehr) gültig."
@@ -1370,26 +1490,11 @@
         "61409aa1fd47d4a5332de23cbf59a36f": {
             "text": "Max"
         },
-        "a6105c0a611b41b08f1209506350279e": {
-            "text": "ja"
-        },
-        "7fa3b767c460b54a2be4d49030b349c7": {
-            "text": "nein"
-        },
         "7b9cf007806ed854cd12ab800c8a982b": {
             "text": "Platz"
         },
         "f3c211a1ef557b0560501bc765c84fea": {
             "text": "Preis"
-        },
-        "c69a98e13eae87bc0ca8735329bf3a5d": {
-            "text": "Anrede"
-        },
-        "20db0bfeecd8fe60533206a2b5e9891a": {
-            "text": "Vorname"
-        },
-        "8d3f5eff9c40ee315d452392bed5309b": {
-            "text": "Nachname"
         },
         "ce8ae9da5b7cd6c3df2929543a9af92d": {
             "text": "E-Mail"
@@ -1414,12 +1519,6 @@
         },
         "1f8261d17452a959e013666c5df45e07": {
             "text": "Telefonnummer"
-        },
-        "3d51ce233c786472947b13df10336a5b": {
-            "text": "Versanddienst"
-        },
-        "5068c162a60b5859f973f701333f45c5": {
-            "text": "Sendungsnummer"
         },
         "aacf57263fb4a0f46a2211534ffdc5d1": {
             "text": "Name darf veröffentlicht werden"
@@ -1637,8 +1736,8 @@
         "1acd252bd657e6049aa688279e9d428f": {
             "text": "Eigener Text für die Datenschutzerklärung"
         },
-        "2c9893ca86044876d40e6a1be964561e": {
-            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {winnerrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt."
+        "5c0c785875355531c3f10ab6e16d2df6": {
+            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt."
         },
         "ae4709331af5f20cefebd3d1e658c73c": {
             "text": "Zuständige Datenschutzbehörde"

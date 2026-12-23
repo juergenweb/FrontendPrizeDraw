@@ -531,3 +531,18 @@
 /* field shown by a link of the setup check */
 #ModuleEditForm .Inputfield { transition: box-shadow 3s ease-out; }
 #ModuleEditForm .Inputfield.FpdFieldHighlight { box-shadow: 0 0 0 3px #f59e0b; transition: box-shadow .3s; position: relative; z-index: 1; }
+
+/* data protection requests */
+.FpdPrivacySearch { display: flex; gap: .6em; flex-wrap: wrap; align-items: center; }
+.FpdPrivacySearch input[type=email] { flex: 1 1 280px; max-width: 420px; }
+.FpdPrivacyData { width: 100%; border-collapse: collapse; }
+.FpdPrivacyData th, .FpdPrivacyData td { text-align: left; vertical-align: top; padding: .45em .6em; border-top: 1px solid rgba(0, 0, 0, .07); }
+.FpdPrivacyData tr:first-child th, .FpdPrivacyData tr:first-child td { border-top: 0; }
+.FpdPrivacyData th { width: 32%; font-weight: 600; color: #64748b; }
+.FpdPrivacyErase { list-style: none; margin: 0 0 1em; padding: 0; }
+.FpdPrivacyErase li { padding: .6em 0; border-top: 1px solid rgba(0, 0, 0, .07); }
+.FpdPrivacyErase li:first-child { border-top: 0; }
+.FpdPrivacyErase__choice { margin: .3em 0 0 1.7em; display: flex; flex-direction: column; gap: .25em; }
+.FpdPrivacyPreview { margin-top: 1em; padding: 1em 1.2em; border: 1px solid #99f6e4; border-radius: 10px; background: #f0fdfa; }
+.FpdPrivacyPreview__body { padding: .8em 1em; background: #fff; border-radius: 8px; margin: .6em 0; }
+.FpdActions form { display: inline-block; margin: 0; }

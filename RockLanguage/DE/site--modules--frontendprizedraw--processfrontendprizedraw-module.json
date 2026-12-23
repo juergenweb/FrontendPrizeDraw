@@ -293,6 +293,9 @@
         "96b0141273eabab320119c467cdcaf17": {
             "text": "Gesamt"
         },
+        "9ebf39ebabe51e132641be801079a49f": {
+            "text": "Datenschutz-Anfragen"
+        },
         "b0ab781ddd21a9d0e707759740c652d4": {
             "text": "%d Gewinnspiel"
         },
@@ -922,6 +925,144 @@
         },
         "3a1ed905045e5cf29efec452131f9403": {
             "text": "Seite %1$d von %2$d"
+        },
+        "e3bb692611369d787b3e189b229de94e": {
+            "text": "Du darfst keine Datenschutz-Anfragen beantworten."
+        },
+        "3e48a20cb85c340afdce420bcacdae68": {
+            "text": "Gib die E-Mail-Adresse der Person ein, die Auskunft über ihre Daten oder deren Löschung verlangt. Varianten der Adresse (z. B. mit „+…“ oder Punkten bei Gmail) werden ebenfalls gefunden."
+        },
+        "b357b524e740bc85b9790a0712d84a30": {
+            "text": "E-Mail-Adresse"
+        },
+        "13348442cc6a27032d2b4aa28b75a5d3": {
+            "text": "Suchen"
+        },
+        "ab712d76889951d27f18536dc7c1a4fb": {
+            "text": "Neue Suche"
+        },
+        "bbdd8007a268d41cd71cef509f0c230d": {
+            "text": "Suche nach E-Mail-Adresse"
+        },
+        "084d513c7961d3e39ae78241b02bfd4c": {
+            "text": "Suche, Auskunft und Löschung werden im Log des Moduls festgehalten, mit einem Code statt der E-Mail-Adresse: So kannst du nachweisen, dass eine Anfrage erledigt wurde, ohne die Adresse weiter zu speichern."
+        },
+        "8eea62084ca7e541d918e823422bd82e": {
+            "text": "Ergebnis"
+        },
+        "67d191a516e6b1548b824c3e2f900f45": {
+            "text": "Zu %s sind in keinem Gewinnspiel Daten gespeichert (auch nicht in Gewinnspielen, deren Daten bereits gelöscht wurden)."
+        },
+        "a219ca733fcd5a4a194593cb2b9a4263": {
+            "text": "Antwort als PDF"
+        },
+        "f742642b2e9d5a5d9e0bceab25b475a8": {
+            "text": "wird nach dem Versand gelöscht"
+        },
+        "0c57ddf3628fa9a97483403dc4fd462f": {
+            "text": "Gewinner, Preis noch nicht versendet"
+        },
+        "5de1984fc629a8e798f7ebb381d9ccbb": {
+            "text": "Gewinner, Preis versendet"
+        },
+        "e42db0f9a183ac066bdec45b0c0cf2c7": {
+            "text": "Teilnehmer"
+        },
+        "e8e3327a9fc1d0331270342617e4e4dc": {
+            "text": "Die Daten werden gelöscht, sobald der Preis als versendet markiert ist."
+        },
+        "58674dc47b9b0106f31d2209e192ff48": {
+            "text": "Der Gewinn verfällt: jetzt löschen und den Platz neu ziehen"
+        },
+        "4f5b01177b3ba2602eb21ce813c03da7": {
+            "text": "Bis zum Versand behalten, danach automatisch löschen"
+        },
+        "2e698564d81ac6654ca5ca775808f604": {
+            "text": "Die Daten werden gelöscht; der Gewinner wird auf der Seite nicht mehr aufgeführt."
+        },
+        "a1dc26577c7c855676aa27b9d83aa983": {
+            "text": "Die personenbezogenen Daten werden gelöscht; nur die anonyme Zählung bleibt für die Statistik."
+        },
+        "1fc52f8cddc369e0bd8445c5d0de766b": {
+            "text": "Das PDF enthält die Daten oben und den Datenschutzhinweis mit Zwecken, Rechtsgrundlagen, Empfängern, Speicherdauer und Rechten. Die JSON-Datei enthält dieselben Daten maschinenlesbar (Datenübertragbarkeit)."
+        },
+        "2607298669ace2fc910321afeb9f8a84": {
+            "text": "PDF herunterladen"
+        },
+        "11d52919ac14e3903e6a263f4f3b233a": {
+            "text": "JSON herunterladen"
+        },
+        "e465196b49c59ff799fa235e1456839f": {
+            "text": "Per E-Mail an die Person senden"
+        },
+        "e12167aa0a7698e6ebc92b4ce3909b53": {
+            "text": "An"
+        },
+        "7e2708aeb65763c54052f57ed1a1ec1d": {
+            "text": "Anhänge"
+        },
+        "1bafb2e6e3ff4389a341dcbc47c96d09": {
+            "text": "daten-gewinnspiele"
+        },
+        "669a651b147e71310d63ab031e5aa99b": {
+            "text": "Die E-Mail wird in der Sprache der Anmeldung gesendet."
+        },
+        "9f12e1bfb98bb9e5b05b12f758333056": {
+            "text": "Jetzt senden"
+        },
+        "ad1692fda11e62761d229470398ebeae": {
+            "text": "Auskunft (Art. 15 DSGVO)"
+        },
+        "8371f66861049bc9b46849e29d33e7dc": {
+            "text": "Wähle die Gewinnspiele, deren Daten gelöscht werden. Ein Gewinner, dessen Preis noch nicht versendet ist, kann den Preis verlieren (der Platz wird neu gezogen) oder ihn bis zum Versand behalten."
+        },
+        "1a26df98d7eaa2872daebcb0d9b4226f": {
+            "text": "Ich habe die Anfrage geprüft: Daten jetzt löschen. Das kann nicht rückgängig gemacht werden."
+        },
+        "75a4fd4ec6aeb66ca9498ba807662097": {
+            "text": "Daten löschen"
+        },
+        "a01d4ce9d3fa13b29108b59cd196cc2a": {
+            "text": "Löschung (Art. 17 DSGVO)"
+        },
+        "b5bccda6d3a04e1d8f79846355290435": {
+            "text": "Bitte gib eine gültige E-Mail-Adresse ein."
+        },
+        "b8980ee8644e5209a36e53dd87dd2c2b": {
+            "text": "Die Daten wurden an %s gesendet."
+        },
+        "7149655f83d5f6025f1498eba300b817": {
+            "text": "Die E-Mail konnte nicht gesendet werden."
+        },
+        "b89ec3595fc494036ecb74801bfdc601": {
+            "text": "Bitte wähle mindestens ein Gewinnspiel."
+        },
+        "b0838260f79cfba39da39d6b32f1fe80": {
+            "text": "%d Eintrag anonymisiert"
+        },
+        "d26f538766448bceb83f8a262abc8066": {
+            "text": "%d Einträge anonymisiert"
+        },
+        "14df9ed0cfb7383ef124eda90be5cb62": {
+            "text": "%d Eintrag gelöscht"
+        },
+        "419b91c5684d8c9683562e1966cf1256": {
+            "text": "%d Einträge gelöscht"
+        },
+        "6da87fcee5661f699c7e50332aedd0ba": {
+            "text": "%d Preis neu gezogen"
+        },
+        "fce09bd6867f82882451c8446c5b088c": {
+            "text": "%d Preise neu gezogen"
+        },
+        "3f3e1497935144198b29bea05eba727d": {
+            "text": "%d Eintrag wird nach dem Versand gelöscht"
+        },
+        "6359dae5a4475f6905178d7c7d372915": {
+            "text": "%d Einträge werden nach dem Versand gelöscht"
+        },
+        "9871f816e76df3013fa2978fd1e065a1": {
+            "text": "Daten gelöscht:"
         },
         "613f139db49308460c34ef68c31e4813": {
             "text": "Auf dem Server fehlt die PHP-Erweiterung „zip“."

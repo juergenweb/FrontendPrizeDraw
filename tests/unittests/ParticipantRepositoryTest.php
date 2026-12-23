@@ -62,6 +62,7 @@ final class ParticipantRepositoryTest extends TestCase
             shipped_by TEXT NULL,
             tracking_number TEXT NULL,
             carrier TEXT NULL,
+            erase_requested_at TEXT NULL,
             forfeited_at TEXT NULL,
             anonymized_at TEXT NULL,
             message_queued_at TEXT NULL,

@@ -709,6 +709,20 @@ final class DrawingTest extends TestCase
             // the whole sentence: only it is translated (the test also runs in other languages)
             $this->assertSame($this->t('If the prize is sent by post, the postal address is processed exclusively to deliver the prize, including a congratulation letter that is enclosed with the prize. Giving a phone number is voluntary for the winner. If a phone number is given, it is processed on the basis of consent according to Art. 6 (1) (a) GDPR. It is used exclusively for questions about the handover of the prize, to clarify any shipping problems and to coordinate the delivery. The consent can be withdrawn at any time with effect for the future. Not giving the phone number or withdrawing the consent has no influence on the claim to the prize.'),
                 html_entity_decode($module->getPrivacyPlaceholders($draw)['winnerrule'], ENT_QUOTES, 'UTF-8'));
+
+            // the postal address in the list of the data, the shipping data only with "Mark prizes as sent"
+            $placeholders = $module->getPrivacyPlaceholders($draw);
+            $this->assertSame($this->t('In case of a win: postal address for prizes sent by post and, voluntarily, a phone number'), html_entity_decode($placeholders['winneritem'], ENT_QUOTES, 'UTF-8'));
+            $trackShipping = $module->get('trackShipping');
+            try {
+                $module->set('trackShipping', 0);
+                $this->assertSame('', $module->getPrivacyPlaceholders($draw)['shippingrule']);
+                $module->set('trackShipping', 1);
+                $this->assertStringContainsString($this->t('If a prize is sent, we store the shipping company, the tracking number and the date of shipping to inform you about the shipping and to clarify questions about the delivery. The link to track the shipment leads to the website of the shipping company; its privacy policy applies there.'),
+                    html_entity_decode($module->renderDataPrivacy($draw), ENT_QUOTES, 'UTF-8'));
+            } finally {
+                $module->set('trackShipping', $trackShipping);
+            }
         } finally {
             $this->api()->removeHook($hook);
             foreach ($before as $name => $value) {

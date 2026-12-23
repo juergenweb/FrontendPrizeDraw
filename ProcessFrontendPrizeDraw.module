@@ -55,7 +55,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.6.1',
+            'version' => '1.7.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             'permission' => self::PERMISSION,
@@ -799,8 +799,9 @@ class ProcessFrontendPrizeDraw extends Process
             . $this->badge($this->_('Confirmed'), 'blue', 'check') . ' '
             . $this->badge($this->_('Total'), 'slate', 'users') . '</p>';
 
+        $privacyButton = $module->canHandlePrivacyRequests() ? $this->linkButton('./privacy/', $this->_('Data protection requests'), 'shield', 'slate', true) : '';
         return $this->renderTodos($draws)
-            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . '</div>',
+            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . $privacyButton . '</div>',
             $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'))
             . $this->renderComparison($draws, $stats)
             . $this->renderPrizeValues($draws);
@@ -2099,6 +2100,222 @@ class ProcessFrontendPrizeDraw extends Process
         header('Content-Disposition: attachment; filename="' . $built['filename'] . '.pdf"');
         header('Content-Length: ' . strlen($pdf));
         echo $pdf;
+        exit;
+    }
+
+    // ------------------------------------------------------------------ data protection requests
+
+    /**
+     * Data protection requests: all data of an email address in all prize draws, answer (PDF, JSON, email) and
+     * deletion. Only superusers and users with the permission fpd-privacy.
+     * @return string
+     * @throws WirePermissionException
+     */
+    public function ___executePrivacy(): string
+    {
+        $module = $this->prizeDraw();
+        if (!$module->canHandlePrivacyRequests()) {
+            throw new WirePermissionException($this->_('You may not answer data protection requests.'));
+        }
+        $this->processPrivacyActions();
+        $this->headline($this->_('Data protection requests'));
+        if ($this->wire('breadcrumbs')) {
+            $this->breadcrumb('../', $this->_('Prize draws'));
+        }
+        return $this->renderPrivacyPage((string)$this->wire('session')->getFor($this, 'privacyEmail'),
+            (bool)$this->wire('session')->getFor($this, 'privacyPreview'));
+    }
+
+    /**
+     * The page of the data protection requests: search, data per prize draw, answer and deletion
+     * @param string $email the searched email address ('' = none yet)
+     * @param bool $preview show the email to the person before it is sent
+     * @return string
+     */
+    public function renderPrivacyPage(string $email, bool $preview = false): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $module = $this->prizeDraw();
+        $csrf = $this->wire('session')->CSRF->renderInput();
+        $form = fn(string $content, string $class = '') => '<form method="post" action="./"' . ($class !== '' ? ' class="' . $class . '"' : '') . '>' . $csrf . $content . '</form>';
+        $button = fn(string $action, string $label, string $icon, string $color = 'blue', bool $outline = false, string $extra = '') =>
+            '<button type="submit" name="fpd_action" value="' . $action . '" class="FpdBtn Fpd--' . $color . ($outline ? ' FpdBtn--outline' : '') . '"' . $extra . '>'
+            . '<i class="fa fa-' . $icon . '" aria-hidden="true"></i> ' . $sanitizer->entities($label) . '</button>';
+
+        // search
+        $search = '<p class="FpdCard__text">' . $sanitizer->entities($this->_('Enter the email address of the person who asks for access to or the deletion of their data. Variants of the address (e.g. with "+..." or dots at Gmail) are found too.')) . '</p>'
+            . $form('<div class="FpdPrivacySearch"><input type="email" name="fpd_email" required class="uk-input" value="' . $sanitizer->entities($email) . '" placeholder="name@example.com" aria-label="' . $sanitizer->entities($this->_('Email address')) . '">'
+                . $button('search', $this->_('Search'), 'search') . ($email !== '' ? $button('reset', $this->_('New search'), 'times', 'slate', true) : '') . '</div>');
+        $out = $this->card($this->_('Search by email address'), 'search', 'blue', $search);
+        if ($email === '') {
+            return $out . $this->note($sanitizer->entities($this->_('The search, the answer and the deletion are recorded in the log of the module, with a code instead of the email address: so you can prove that a request was answered without storing the address any longer.')), 'blue', 'info-circle');
+        }
+
+        $entries = $module->getPrivacyRequestData($email);
+        if (!$entries) {
+            return $out . $this->card($this->_('Result'), 'check', 'green', '<p class="FpdCard__text">'
+                . $sanitizer->entities(sprintf($this->_('No data is stored for %s in any prize draw (also not in prize draws whose data has already been deleted).'), $email)) . '</p>'
+                . '<div class="FpdActions">' . $form($button('pdf', $this->_('Answer as PDF'), 'file-pdf-o', 'blue', true)) . '</div>');
+        }
+
+        // data per prize draw, with the choice of the deletion
+        $eraseRows = '';
+        foreach ($entries as $entry) {
+            $row = $entry['row'];
+            $id = (int)$row['id'];
+            $table = '<table class="FpdPrivacyData">';
+            foreach ($entry['rows'] as [$label, $value]) {
+                $table .= '<tr><th scope="row">' . $sanitizer->entities($label) . '</th><td>' . nl2br($sanitizer->entities($value), false) . '</td></tr>';
+            }
+            $table .= '</table>';
+            $winner = (int)$row['is_winner'];
+            $badge = match (true) {
+                !empty($row['erase_requested_at']) => $this->badge($this->_('deleted after the shipping'), 'amber', 'clock-o'),
+                $winner && empty($row['shipped_at']) => $this->badge($this->_('winner, prize not sent yet'), 'orange', 'trophy'),
+                (bool)$winner => $this->badge($this->_('winner, prize sent'), 'green', 'trophy'),
+                default => $this->badge($this->_('participant'), 'slate', 'user'),
+            };
+            $link = $entry['draw']->id ? ' ' . $this->linkButton('../draw/?id=' . $entry['draw']->id, $this->_('Open'), 'arrow-right', 'slate', true) : '';
+            $out .= $this->card($entry['title'], 'gift', 'blue', $table, $badge . $link);
+
+            // deletion of this entry
+            $choice = '';
+            if (!empty($row['erase_requested_at'])) {
+                $choice = '<span class="detail">' . $sanitizer->entities($this->_('The data is deleted as soon as the prize is marked as sent.')) . '</span>';
+            } elseif ($winner && $module->declines($row)) {
+                $choice = '<label><input type="radio" class="uk-radio" name="fpd_mode[' . $id . ']" value="forfeit"' . ($module->acceptedPrize($row) ? '' : ' checked') . '> '
+                    . $sanitizer->entities($this->_('The prize is forfeited: delete now and draw the place again')) . '</label>';
+                if ($module->acceptedPrize($row)) {
+                    $choice .= '<label><input type="radio" class="uk-radio" name="fpd_mode[' . $id . ']" value="aftershipping" checked> '
+                        . $sanitizer->entities($this->_('Keep until the prize is sent, then delete automatically')) . '</label>';
+                }
+            } else {
+                $choice = '<span class="detail">' . $sanitizer->entities($winner ? $this->_('The data is deleted; the winner is no longer listed on the page.')
+                    : $this->_('The personal data is deleted; only the anonymous count stays for the statistics.')) . '</span>';
+            }
+            $eraseRows .= '<li><label class="FpdPrivacyErase__entry"><input type="checkbox" class="uk-checkbox" name="fpd_erase[]" value="' . $id . '"'
+                . (!empty($row['erase_requested_at']) ? ' disabled' : ' checked') . '> <strong>' . $sanitizer->entities($entry['title']) . '</strong></label>'
+                . '<div class="FpdPrivacyErase__choice">' . $choice . '</div></li>';
+        }
+
+        // answer (Art. 15)
+        [$subject, $body] = $module->getPrivacyMailTexts();
+        $answer = '<p class="FpdCard__text">' . $sanitizer->entities($this->_('The PDF contains the data above and the data protection notice with the purposes, the legal bases, the recipients, the storage period and the rights. The JSON file contains the same data in a machine-readable form (data portability).')) . '</p>'
+            . '<div class="FpdActions">' . $form($button('pdf', $this->_('Download PDF'), 'file-pdf-o')) . $form($button('json', $this->_('Download JSON'), 'file-code-o', 'blue', true))
+            . ($preview ? '' : $form($button('preview', $this->_('Send to the person by email'), 'envelope', 'teal'))) . '</div>';
+        if ($preview) {
+            $answer .= '<div class="FpdPrivacyPreview"><p><strong>' . $sanitizer->entities($this->_('To')) . ':</strong> ' . $sanitizer->entities($email) . '<br>'
+                . '<strong>' . $sanitizer->entities($this->_('Subject')) . ':</strong> ' . $sanitizer->entities($subject) . '<br>'
+                . '<strong>' . $sanitizer->entities($this->_('Attachments')) . ':</strong> ' . $sanitizer->entities($this->_('data-prize-draws') . '.pdf, ' . $this->_('data-prize-draws') . '.json') . '</p>'
+                . '<div class="FpdPrivacyPreview__body">' . nl2br($sanitizer->entities($body), false) . '</div>'
+                . '<p class="detail">' . $sanitizer->entities($this->_('The email is sent in the language of the registration.')) . '</p>'
+                . '<div class="FpdActions">' . $form($button('send', $this->_('Send now'), 'paper-plane', 'teal')) . $form($button('cancelpreview', $this->_('Cancel'), 'times', 'slate', true)) . '</div></div>';
+        }
+        $out .= $this->card($this->_('Access (Art. 15 GDPR)'), 'file-text-o', 'teal', $answer);
+
+        // deletion (Art. 17)
+        $erase = '<p class="FpdCard__text">' . $sanitizer->entities($this->_('Choose the prize draws whose data is deleted. A winner whose prize has not been sent yet can lose the prize (the place is drawn again) or keep it until it is sent.')) . '</p>'
+            . $form('<ul class="FpdPrivacyErase">' . $eraseRows . '</ul>'
+                . '<p><label><input type="checkbox" class="uk-checkbox" name="fpd_confirm_erase" value="1" required> ' . $sanitizer->entities($this->_('I have checked the request: delete the data now. This cannot be undone.')) . '</label></p>'
+                . '<div class="FpdActions">' . $button('erase', $this->_('Delete data'), 'trash', 'red') . '</div>');
+        $out .= $this->card($this->_('Deletion (Art. 17 GDPR)'), 'trash', 'red', $erase, '', 'FpdCard--danger');
+        return $out;
+    }
+
+    /**
+     * Buttons of the page of the data protection requests (POST with CSRF protection)
+     * @return void
+     */
+    protected function processPrivacyActions(): void
+    {
+        $input = $this->wire('input');
+        $action = (string)$input->post('fpd_action');
+        if ($action === '') {
+            return;
+        }
+        $session = $this->wire('session');
+        $module = $this->prizeDraw();
+        $email = (string)$session->getFor($this, 'privacyEmail');
+        try {
+            $session->CSRF->validate();
+            switch ($action) {
+                case 'search':
+                    $email = mb_strtolower(trim((string)$this->wire('sanitizer')->email((string)$input->post('fpd_email'))));
+                    if ($email === '') {
+                        throw new WireException($this->_('Please enter a valid email address.'));
+                    }
+                    $session->setFor($this, 'privacyEmail', $email);
+                    $session->removeFor($this, 'privacyPreview');
+                    $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Data protection request %s: data searched (%d entries) by %s.',
+                        $module->privacyHash($email), count($module->participants()->findByEmail($email)), (string)$this->wire('user')->name));
+                    break;
+                case 'reset':
+                    $session->removeFor($this, 'privacyEmail');
+                    $session->removeFor($this, 'privacyPreview');
+                    break;
+                case 'pdf':
+                case 'json':
+                    if ($email === '') {
+                        break;
+                    }
+                    $this->downloadPrivacyAnswer($email, $action);
+                    return; // not reached: the download ends the request
+                case 'preview':
+                    $session->setFor($this, 'privacyPreview', 1);
+                    break;
+                case 'cancelpreview':
+                    $session->removeFor($this, 'privacyPreview');
+                    break;
+                case 'send':
+                    $session->removeFor($this, 'privacyPreview');
+                    if ($email !== '' && $module->sendPrivacyReport($email)) {
+                        $this->message(sprintf($this->_('The data has been sent to %s.'), $email));
+                    } else {
+                        $this->error($this->_('The email could not be sent.'));
+                    }
+                    break;
+                case 'erase':
+                    if (!$input->post('fpd_confirm_erase')) {
+                        throw new WireException($this->_('Please confirm the deletion.'));
+                    }
+                    $ids = array_map('intval', (array)$input->post('fpd_erase'));
+                    if (!$ids) {
+                        throw new WireException($this->_('Please choose at least one prize draw.'));
+                    }
+                    $modes = array_map('strval', (array)$input->post('fpd_mode'));
+                    $result = $module->erasePrivacyData($email, $modes, $ids);
+                    $parts = array_filter([
+                        $result['anonymized'] ? sprintf($this->_n('%d entry anonymized', '%d entries anonymized', $result['anonymized']), $result['anonymized']) : '',
+                        $result['deleted'] ? sprintf($this->_n('%d entry deleted', '%d entries deleted', $result['deleted']), $result['deleted']) : '',
+                        $result['redrawn'] ? sprintf($this->_n('%d prize drawn again', '%d prizes drawn again', $result['redrawn']), $result['redrawn']) : '',
+                        $result['scheduled'] ? sprintf($this->_n('%d entry deleted after the shipping', '%d entries deleted after the shipping', $result['scheduled']), $result['scheduled']) : '',
+                    ]);
+                    $this->message($this->_('Data deleted:') . ' ' . implode(', ', $parts) . '.');
+                    break;
+            }
+        } catch (WireException $e) {
+            $this->error($e->getMessage());
+        }
+        $session->redirect('./');
+    }
+
+    /**
+     * Download of the answer to a data protection request (PDF or JSON)
+     * @param string $email
+     * @param string $type pdf|json
+     * @return void
+     */
+    protected function downloadPrivacyAnswer(string $email, string $type): void
+    {
+        $module = $this->prizeDraw();
+        $content = $type === 'pdf' ? $module->buildPrivacyReport($email) : $module->buildPrivacyJson($email);
+        $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Data protection request %s: information downloaded as %s by %s.',
+            $module->privacyHash($email), strtoupper($type), (string)$this->wire('user')->name));
+        header('Content-Type: ' . ($type === 'pdf' ? 'application/pdf' : 'application/json; charset=utf-8'));
+        header('Content-Disposition: attachment; filename="' . $this->wire('sanitizer')->filename($this->_('data-prize-draws') . '.' . $type) . '"');
+        header('Content-Length: ' . strlen($content));
+        header('Cache-Control: no-store');
+        echo $content;
         exit;
     }
 

@@ -26,6 +26,7 @@ use FrontendPrizeDraw\ParticipationForm;
 use FrontendPrizeDraw\Rules;
 use FrontendPrizeDraw\Statistics;
 use FrontendPrizeDraw\WordLetter;
+use FrontendPrizeDraw\PrivacyReport;
 
 require_once __DIR__ . '/src/ParticipantRepository.php';
 require_once __DIR__ . '/src/Rules.php';
@@ -33,6 +34,7 @@ require_once __DIR__ . '/src/Statistics.php';
 require_once __DIR__ . '/src/TrueTypeFont.php';
 require_once __DIR__ . '/src/PdfDocument.php';
 require_once __DIR__ . '/src/YearReport.php';
+require_once __DIR__ . '/src/PrivacyReport.php';
 require_once __DIR__ . '/src/WordLetter.php';
 
 class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
@@ -102,7 +104,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_cancel_reason' => ['comment-o', 'red'],
         'fpd_select_draw' => ['gift', 'cyan'],
     ];
-    public const SCHEMA_VERSION = 48;
+    public const SCHEMA_VERSION = 49;
 
     /** Date formats that can be chosen (also for the date picker of the page editor) */
     public const DATE_FORMATS = ['d.m.Y', 'd/m/Y', 'm/d/Y', 'Y-m-d', 'd-m-Y'];
@@ -217,7 +219,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.6.1',
+            'version' => '1.7.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -5463,6 +5465,11 @@ JS;
                 $sent = $this->sendShippedMail($draw, $winner);
                 $this->wire('log')->save(self::LOG, sprintf('Draw %d: winner %d %s about the shipping of the prize.', $draw->id, $participantId, $sent ? 'informed' : 'could not be informed'));
             }
+            // the winner asked for the deletion of the data (data protection request): now that the prize is sent
+            $row = $shipped ? $this->participants()->get((int)$draw->id, $participantId) : null;
+            if ($row && !empty($row['erase_requested_at']) && $this->withdrawParticipant($draw, $participantId)) {
+                $this->wire('log')->save(self::LOG, sprintf('Draw %d: data of winner %d deleted after the shipping (data protection request).', $draw->id, $participantId));
+            }
         }
         return $ok;
     }
@@ -5959,7 +5966,7 @@ JS;
             . '<p>{claimrule}</p>'
             . $p($this->_('If a notification of a prize cannot be delivered because of a wrong or unreachable email address or because the email system reports it as undeliverable, the organizer may make a further attempt at delivery at its own discretion; there is no obligation to do so. If the notification of the prize remains undeliverable, the organizer may exclude the participant concerned from the prize draw and determine a substitute winner at random. Participants are themselves responsible for giving a valid and reachable email address.'))
             . '<p>{deliveryrule}</p>'
-            . $p($this->_('Winners can decline their prize with the link in the notification of the prize. In this case a substitute winner is determined at random among the other eligible persons.'))
+            . $p($this->_('Winners can decline their prize with the link in the notification of the prize as long as they have not confirmed it yet. In this case a substitute winner is determined at random among the other eligible persons.'))
             . $p($this->_('If the participant has voluntarily agreed to the publication, only their first name and the first letter of their last name (for example "Max M.") are published on the page of the prize draw if they win. As a rule, the publication remains visible as long as the page of the prize draw is operated online. However, a winner announcement that has already been published is removed at the request of the winner or after the consent has been withdrawn. The consent can be withdrawn at any time with the link in the emails of the prize draw or by email to the organizer. Without consent, the winner is announced anonymously as "Winner (anonymous)".'))
             . $h($this->_('Withdrawal'))
             . $p($this->_('Participants can end their participation in the prize draw at any time, either by clicking the link to end the participation in an email about the prize draw or by notifying the organizer of their withdrawal by email.'))
@@ -6200,7 +6207,7 @@ JS;
             . $p($this->_('We process your personal data to carry out and complete the prize draw properly, in particular to confirm your participation, to draw and inform the winners and to hand over the prizes. To carry out the prize draw, we collect and store:'))
             . '<ul>'
             . $li($this->_('First name, last name and email address'))
-            . '<li>{genderitem}</li><li>{ageitem}</li><li>{answeritem}</li>'
+            . '<li>{genderitem}</li><li>{ageitem}</li><li>{answeritem}</li><li>{winneritem}</li>'
             . $li($this->_('Language of the page, time of the registration and of the confirmation of the email address'))
             . '</ul>'
             . $p($this->_('Providing the data marked as required is necessary for participation in the prize draw. Without it, participation is not possible.'))
@@ -6208,6 +6215,7 @@ JS;
             . $p($this->_('The participation is only valid after you have confirmed your email address with the link in the confirmation email and the button on the page that opens (double opt-in).'))
             . '<p>{reminderrule}</p>'
             . '<p>{winnerrule}</p>'
+            . '<p>{shippingrule}</p>'
             . $p($this->_('The processing of your personal data to carry out and complete the prize draw is based on Art. 6 (1) (b) GDPR (performance of a contract or steps prior to entering into a contract). We use the data only for the prize draw and inform you only about it, for example about a technical problem or a changed date; we do not use it for advertising or newsletters.'))
             . $p($this->_('When the page of the prize draw is called up, the web server processes technically necessary access data, in particular the IP address and the date and time of the access. The processing is based on Art. 6 (1) (f) GDPR. Our legitimate interest is to ensure the secure and trouble-free operation of the page of the prize draw and to be able to detect and prevent technical attacks and misuse.'))
             . '<p>' . $e($this->_('If the participant has voluntarily agreed to the publication, only their first name and the first letter of their last name (for example "Max M.") are published on the page of the prize draw if they win. As a rule, the publication remains visible as long as the page of the prize draw is operated online. However, a winner announcement that has already been published is removed at the request of the winner or after the consent has been withdrawn. The consent can be withdrawn at any time with the link in the emails of the prize draw or by email to the organizer. Without consent, the winner is announced anonymously as "Winner (anonymous)".')) . ' ' . $e($this->_('The legal basis is the consent, Art. 6 (1) (a) GDPR.')) . '</p>'
@@ -6307,6 +6315,10 @@ JS;
             'ageitem' => $ageItem = $facts['age'] ? $e($this->_('Confirmation that you have reached the minimum age, if the prize draw has one (the date of birth is not asked)')) : '',
             'birthdateitem' => $ageItem, // old name of {ageitem} in own texts
             'answeritem' => $facts['question'] ? $e($this->_('Your answer to the prize question, if the prize draw has one')) : '',
+            'winneritem' => !$facts['claims'] ? '' : $e($facts['shipping']
+                ? $this->_('In case of a win: postal address for prizes sent by post and, voluntarily, a phone number')
+                : $this->_('In case of a win, voluntarily: a phone number')),
+            'shippingrule' => !$facts['claims'] || !$facts['shipping'] || !$this->tracksShipping() ? '' : $e($this->_('If a prize is sent, we store the shipping company, the tracking number and the date of shipping to inform you about the shipping and to clarify questions about the delivery. The link to track the shipment leads to the website of the shipping company; its privacy policy applies there.')),
             'winnerrule' => !$facts['claims'] ? '' : $e($facts['shipping']
                 ? ($this->sendsLetters()
                     ? $this->_('If the prize is sent by post, the postal address is processed exclusively to deliver the prize, including a congratulation letter that is enclosed with the prize. Giving a phone number is voluntary for the winner. If a phone number is given, it is processed on the basis of consent according to Art. 6 (1) (a) GDPR. It is used exclusively for questions about the handover of the prize, to clarify any shipping problems and to coordinate the delivery. The consent can be withdrawn at any time with effect for the future. Not giving the phone number or withdrawing the consent has no influence on the claim to the prize.')
@@ -6379,6 +6391,260 @@ JS;
     {
         $terms = $this->renderTerms($draw);
         return $terms === '' ? '' : $terms . $this->renderDataPrivacy($draw);
+    }
+
+    // ------------------------------------------------------------------ data protection requests (access and erasure)
+
+    /** Permission to answer data protection requests in the admin (besides the superusers) */
+    public const PRIVACY_PERMISSION = 'fpd-privacy';
+
+    /**
+     * May this user answer data protection requests (all data of an email address in all prize draws)?
+     * @param User|null $user default: the current user
+     * @return bool
+     */
+    public function canHandlePrivacyRequests(?User $user = null): bool
+    {
+        $user ??= $this->wire('user');
+        return $user && $user->isLoggedin() && ($user->isSuperuser() || $user->hasPermission(self::PRIVACY_PERMISSION));
+    }
+
+    /**
+     * Create the permission for data protection requests (install and update)
+     * @return void
+     */
+    protected function installPrivacyPermission(): void
+    {
+        $permissions = $this->wire('permissions');
+        if (!$permissions || $permissions->get(self::PRIVACY_PERMISSION)->id) {
+            return;
+        }
+        $permission = $permissions->add(self::PRIVACY_PERMISSION);
+        $permission->title = $this->_('Answer data protection requests of prize draws (FrontendPrizeDraw)');
+        $permissions->save($permission);
+    }
+
+    /**
+     * Hash of an email address for the log: proves that a request was answered without storing the address
+     * @param string $email
+     * @return string
+     */
+    public function privacyHash(string $email): string
+    {
+        $salt = (string)($this->wire('config')->userAuthSalt ?: $this->getCronKey());
+        return substr(hash_hmac('sha256', mb_strtolower(trim($email)), $salt), 0, 16);
+    }
+
+    /**
+     * All stored data of an email address in all prize draws, prepared for the display and the answer
+     * @param string $email
+     * @return array list of ['draw' => Page (NullPage if the page is gone), 'title' => string, 'row' => array, 'rows' => [[label, value], ...]]
+     */
+    public function ___getPrivacyRequestData(string $email): array
+    {
+        $entries = [];
+        foreach ($this->participants()->findByEmail($email) as $row) {
+            $draw = $this->wire('pages')->get((int)$row['draw_id']);
+            $title = $draw->id ? (string)$draw->getUnformatted('title') : sprintf($this->_('Prize draw %d (page deleted)'), (int)$row['draw_id']);
+            $entries[] = ['draw' => $draw, 'title' => $title, 'row' => $row, 'rows' => $this->privacyDataRows($draw, $row)];
+        }
+        return $entries;
+    }
+
+    /**
+     * The stored data of one entry as label and value (only what is stored)
+     * @param Page $draw
+     * @param array $row
+     * @return array [[label, value], ...]
+     */
+    public function privacyDataRows(Page $draw, array $row): array
+    {
+        $date = fn($value) => $value ? $this->formatDateTime((int)strtotime((string)$value)) : '';
+        $yes = fn(bool $value) => $value ? $this->_('yes') : $this->_('no');
+        $languages = $this->wire('languages');
+        $language = $languages && (int)($row['language_id'] ?? 0) ? $languages->get((int)$row['language_id']) : null;
+        $prize = (int)$row['is_winner'] && $draw->id ? (string)($this->getPrizeForPlace($draw, (int)$row['place'])['title'] ?? '') : '';
+        $address = trim(implode("\n", array_filter([(string)($row['street'] ?? ''), trim(($row['zip'] ?? '') . ' ' . ($row['city'] ?? '')), (string)($row['country'] ?? '')])));
+        $rows = [
+            [$this->_('Email address'), (string)$row['email']],
+            [$this->_('Salutation'), (string)($row['gender'] ?? '')],
+            [$this->_('First name'), (string)$row['firstname']],
+            [$this->_('Last name'), (string)$row['lastname']],
+            [$this->_('Date of birth'), $row['birthdate'] ? $this->formatDate((int)strtotime((string)$row['birthdate'])) : ''],
+            [$this->_('Answer to the prize question'), (string)($row['answer'] ?? '')],
+            [$this->_('Language'), $language && $language->id ? (string)($language->title ?: $language->name) : ''],
+            [$this->_('Registered on'), $date($row['created'])],
+            [$this->_('Email address confirmed on'), (int)$row['status'] === ParticipantRepository::STATUS_CONFIRMED ? ($date($row['confirmed_at']) ?: $this->_('yes')) : $this->_('not confirmed')],
+            [$this->_('Reminder sent on'), $date($row['reminded_at'] ?? null)],
+            [$this->_('Consent to the publication of the name'), $yes((bool)(int)($row['publish_consent'] ?? 0))],
+            [$this->_('Winner'), (int)$row['is_winner'] ? sprintf($this->_('yes, place %d'), (int)$row['place']) . ($prize !== '' ? ': ' . $prize : '') : $this->_('no')],
+            [$this->_('Prize forfeited on'), $date($row['forfeited_at'] ?? null)],
+            [$this->_('Notified on'), $date($row['notified_at'] ?? null)],
+            [$this->_('Prize confirmed on'), $date($row['claimed_at'] ?? null)],
+            [$this->_('Postal address'), $address],
+            [$this->_('Phone'), (string)($row['phone'] ?? '')],
+            [$this->_('Prize sent on'), $date($row['shipped_at'] ?? null)],
+            [$this->_('Shipping company'), (string)($row['carrier'] ?? '')],
+            [$this->_('Tracking number'), (string)($row['tracking_number'] ?? '')],
+        ];
+        return array_values(array_filter($rows, fn($pair) => trim((string)$pair[1]) !== ''));
+    }
+
+    /**
+     * Answer to a data protection request (Art. 15 GDPR) as PDF: the stored data and the data protection notice
+     * @param string $email
+     * @param array|null $entries default: getPrivacyRequestData()
+     * @param bool $compress
+     * @param array|false|null $fonts
+     * @return string
+     */
+    public function buildPrivacyReport(string $email, ?array $entries = null, bool $compress = true, array|false|null $fonts = null): string
+    {
+        $entries ??= $this->getPrivacyRequestData($email);
+        $draws = array_values(array_filter(array_map(fn($entry) => $entry['draw'], $entries), fn($draw) => $draw->id));
+        $notice = PrivacyReport::blocksFromHtml($this->renderDataPrivacy(count($draws) === 1 ? $draws[0] : null));
+        $texts = [
+            'title' => $this->_('Information about the stored data'),
+            'heading' => sprintf($this->_('Prize draws of %s: stored data'), $this->getOrganizerName()),
+            'intro' => $this->_('You asked which personal data we store about you. Below you find all data of your email address from our prize draws, and after it the data protection notice with the purposes, the legal bases, the recipients, the storage period and your rights.'),
+            'email' => $this->_('Email address'),
+            'created' => $this->_('Created'),
+            'data' => $this->_('Your data per prize draw'),
+            'none' => $this->_('No data is stored for this email address.'),
+            'notice' => $this->_('Data protection notice'),
+            'page' => $this->_('Page %1$d of %2$d'),
+        ];
+        $sections = array_map(fn($entry) => ['title' => $entry['title'], 'rows' => $entry['rows']], $entries);
+        return PrivacyReport::pdf($sections, $notice, $texts, mb_strtolower(trim($email)), $this->formatDateTime(time()), $compress, $fonts);
+    }
+
+    /**
+     * The stored data as JSON (data portability, Art. 20 GDPR)
+     * @param string $email
+     * @param array|null $entries
+     * @return string
+     */
+    public function buildPrivacyJson(string $email, ?array $entries = null): string
+    {
+        $entries ??= $this->getPrivacyRequestData($email);
+        $keep = ['email', 'gender', 'firstname', 'lastname', 'birthdate', 'answer', 'created', 'confirmed_at', 'reminded_at', 'publish_consent',
+            'is_winner', 'place', 'notified_at', 'claimed_at', 'street', 'zip', 'city', 'country', 'phone', 'shipped_at', 'carrier', 'tracking_number', 'forfeited_at'];
+        $data = ['email' => mb_strtolower(trim($email)), 'created' => date('c'), 'prize_draws' => []];
+        foreach ($entries as $entry) {
+            $row = array_intersect_key($entry['row'], array_flip($keep));
+            $data['prize_draws'][] = ['prize_draw' => $entry['title']] + array_filter($row, fn($value) => $value !== null && $value !== '');
+        }
+        return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Name of the organizer for texts: the first line of the organizer, otherwise the sender name
+     * @return string
+     */
+    protected function getOrganizerName(): string
+    {
+        $organizer = trim(strtok($this->getOrganizer() . "\n", "\n") ?: '');
+        return $organizer !== '' ? $organizer : $this->getSenderName();
+    }
+
+    /**
+     * Subject and text of the email with the answer to a data protection request (in the language of the request)
+     * @return array [subject, body]
+     */
+    public function getPrivacyMailTexts(): array
+    {
+        return [
+            $this->_('Your request: your data from our prize draws'),
+            $this->_("Hello,\n\nas requested, you find attached all personal data that we store about your email address from our prize draws, as PDF file and as JSON file (machine-readable).\n\nThe PDF also contains the data protection notice with the purposes, the legal bases, the recipients, the storage period and your rights.\n\nIf you have questions or want your data to be deleted, simply reply to this email.\n\nKind regards"),
+        ];
+    }
+
+    /**
+     * Send the answer to a data protection request to the email address: PDF and JSON as attachments,
+     * in the language of the first entry
+     * @param string $email
+     * @return bool
+     */
+    public function ___sendPrivacyReport(string $email): bool
+    {
+        $email = mb_strtolower(trim($email));
+        $entries = $this->getPrivacyRequestData($email);
+        $language = $entries ? $this->participantLanguage($entries[0]['row']) : $this->getCurrentLanguageId();
+        $sent = $this->inLanguage($language, function () use ($email, $entries): bool {
+            $files = [];
+            try {
+                $pdf = tempnam(sys_get_temp_dir(), 'fpd');
+                file_put_contents($pdf, $this->buildPrivacyReport($email, $this->getPrivacyRequestData($email)));
+                $files[$pdf] = $this->wire('sanitizer')->filename($this->_('data-prize-draws') . '.pdf');
+                $json = tempnam(sys_get_temp_dir(), 'fpd');
+                file_put_contents($json, $this->buildPrivacyJson($email, $entries));
+                $files[$json] = $this->wire('sanitizer')->filename($this->_('data-prize-draws') . '.json');
+                [$subject, $body] = $this->getPrivacyMailTexts();
+                return $this->sendMail($email, $subject, $body, $this->_('Your data'), [], [], $files);
+            } finally {
+                foreach (array_keys($files) as $file) {
+                    @unlink($file);
+                }
+            }
+        });
+        $this->wire('log')->save(self::LOG, sprintf('Data protection request %s: information %s (%d entries) by %s.', $this->privacyHash($email),
+            $sent ? 'sent by email' : 'could not be sent', count($entries), (string)$this->wire('user')->name));
+        return $sent;
+    }
+
+    /**
+     * Delete the data of one entry (data protection request, Art. 17 GDPR)
+     * - not a winner: the personal data is removed, the anonymous row stays for the statistics
+     * - winner whose prize has been sent: the data is deleted
+     * - winner whose prize has not been sent: $mode "forfeit" deletes the data and draws the place again,
+     *   $mode "aftershipping" (only for a confirmed prize) deletes the data as soon as the prize is marked as sent
+     * @param Page $draw
+     * @param array $row
+     * @param string $mode forfeit|aftershipping
+     * @return string anonymized|deleted|redrawn|scheduled|'' (nothing done)
+     */
+    public function ___erasePrivacyEntry(Page $draw, array $row, string $mode = 'forfeit'): string
+    {
+        $id = (int)$row['id'];
+        $drawId = (int)$row['draw_id'];
+        if (!(int)$row['is_winner']) {
+            return $this->participants()->anonymizeParticipant($drawId, $id) ? 'anonymized' : '';
+        }
+        if (!$draw->id) {
+            return $this->participants()->deleteParticipant($drawId, $id) ? 'deleted' : '';
+        }
+        if ($this->declines($row)) {
+            if ($mode === 'aftershipping' && $this->acceptedPrize($row)) {
+                return $this->participants()->requestErase($drawId, $id) ? 'scheduled' : '';
+            }
+            return $this->withdrawParticipant($draw, $id) ? 'redrawn' : '';
+        }
+        return $this->withdrawParticipant($draw, $id) ? 'deleted' : '';
+    }
+
+    /**
+     * Delete the data of an email address in the chosen prize draws
+     * @param string $email
+     * @param array $modes participant id => forfeit|aftershipping (winners whose prize has not been sent)
+     * @param int[]|null $ids only these entries (default: all)
+     * @return array status => count (anonymized, deleted, redrawn, scheduled)
+     */
+    public function ___erasePrivacyData(string $email, array $modes = [], ?array $ids = null): array
+    {
+        $result = ['anonymized' => 0, 'deleted' => 0, 'redrawn' => 0, 'scheduled' => 0];
+        foreach ($this->getPrivacyRequestData($email) as $entry) {
+            $id = (int)$entry['row']['id'];
+            if ($ids !== null && !in_array($id, $ids, true)) {
+                continue;
+            }
+            $status = $this->erasePrivacyEntry($entry['draw'], $entry['row'], (string)($modes[$id] ?? 'forfeit'));
+            if ($status !== '') {
+                $result[$status]++;
+            }
+        }
+        $this->wire('log')->save(self::LOG, sprintf('Data protection request %s: data deleted (%d anonymized, %d deleted, %d drawn again, %d after the shipping) by %s.',
+            $this->privacyHash($email), $result['anonymized'], $result['deleted'], $result['redrawn'], $result['scheduled'], (string)$this->wire('user')->name));
+        return $result;
     }
 
     // ------------------------------------------------------------------ withdraw the participation / decline the prize
@@ -7849,7 +8115,7 @@ JS;
         $f->attr('name', 'privacyTemplate');
         $f->label = $this->_('Own text for the privacy policy');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
-        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {winnerrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end.');
+        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end.');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'privacyTemplate');
         $fs->add($f);
@@ -8714,6 +8980,7 @@ JS;
         $this->participants()->createTable();
         $this->updateFieldSettings(); // texts in every language
         $this->getCronKey();
+        $this->installPrivacyPermission();
         if (!(int)$this->get('escalationSince')) {
             // draws that ended before this version get the full time from now on
             $this->set('escalationSince', time());
@@ -8769,6 +9036,7 @@ JS;
         $this->syncSelectField();
         $this->translateAdminPage();
         $this->getCronKey();
+        $this->installPrivacyPermission();
         if (!(int)$this->get('escalationSince')) {
             // draws that ended before this version get the full time from now on
             $this->set('escalationSince', time());

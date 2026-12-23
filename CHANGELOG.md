@@ -1,8 +1,25 @@
 # Changelog
 
+## 1.7.0 (2026-12-23)
+
+### Changed
+- README shortened to an overview with a quick start in 5 steps and a table of contents; all details moved to
+  `docs/reference.md`.
+
+### Added
+- Data protection requests (Setup > Prize draws > Data protection requests, superusers and the new permission
+  `fpd-privacy`): all data of an email address in all prize draws; answer as PDF (data and data protection notice) and
+  JSON, downloaded or sent to the person by email after a preview; deletion per draw depending on the status
+  (anonymized, deleted, prize forfeited and drawn again, or deleted after the shipping: new column
+  `erase_requested_at`, schema 49). Logged with a code instead of the address. `src/PrivacyReport.php`.
+
 ## 1.6.1 (2026-12-23)
 
 ### Changed
+- Sample terms: winners can decline their prize only as long as they have not confirmed it yet (as the module works).
+- Sample data protection notice: new list item `{winneritem}` (postal address and phone of the winners) and sentence
+  `{shippingrule}` (with "Mark prizes as sent": shipping company, tracking number and date of shipping are stored; the
+  tracking link leads to the website of the shipping company). Own texts can use the new placeholders.
 - The links of the setup check open the tab and go straight to the field: collapsed fieldsets around it are opened,
   the cursor is put into it and the field is marked with an orange frame for 10 seconds, which then fades out. The
   link of a draw without a manager goes to the field "Prize draw managers" in the page editor (`#find-fpd_admin`).
