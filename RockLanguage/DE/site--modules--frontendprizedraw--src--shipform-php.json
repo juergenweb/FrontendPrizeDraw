@@ -14,8 +14,8 @@
         "45e37dc42e288221084fc298cd93c8bb": {
             "text": "Dein Passwort"
         },
-        "e58511c4d70e26627e9b8e7d10c4a20d": {
-            "text": "Das Passwort des Benutzerkontos „%s“."
+        "fe8b05a6b8d49adaf7ac5955e74967af": {
+            "text": "Das Passwort des Benutzerkontos „%s“. Es wird aus Sicherheitsgründen immer abgefragt, auch wenn du gerade angemeldet bist, damit niemand Unbefugter einen Preis als versendet markieren kann."
         },
         "eeb041f03998f8bed207810b9d3ae0d1": {
             "text": "Als versendet markieren"

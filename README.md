@@ -34,6 +34,8 @@ Status: version 1.7.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (e
    ```php
    echo $modules->get('FrontendPrizeDraw')->renderComplete();
    ```
+   Or let the module create the page: choose the template and parent page once in the module configuration (tab
+   *Participation*), then tick **Create a page for this prize draw** in the page editor of the draw.
 5. **After the end**: draw the winners on the management page (or let the module do it automatically), then follow the
    card **To do** on Setup > Prize draws: notify the winners, send the confirmed prizes; the personal data is deleted
    automatically afterwards.
@@ -85,13 +87,33 @@ $draw = $prizeDraw->getDraw();          // the draw page (NullPage if none is ch
 **Choose the draw on a page**: add the page reference field `fpd_select_draw` under Setup > Templates to the templates
 that show a prize draw (the module never adds or removes it itself). Only draws that have not ended can be chosen.
 
+**Own page per draw**: in the page editor of a draw, the box *Page of the prize draw* creates a page with the draw
+already chosen when you save (optional: another title and parent page). Template and default parent are set in the
+module configuration (tab *Participation*). The page stays unpublished while the draw is a draft and is published
+together with it. It is created only once and never deleted automatically.
+
 **What `render()` shows**: before the start a countdown to the start, while running a countdown to the end and the
 form, after the end a message, after the draw the winners. The form asks for salutation (optional, configurable),
-first and last name, email, the minimum age (if set), the prize question (if set; one answer per line, the correct one
+first and last name, email, the additional form fields of the draw (if set, see below), the minimum age (if set), the prize question (if set; one answer per line, the correct one
 with `*`), the optional consent to publish the name, the terms and the privacy policy. The participant confirms with
 the link in the email and a button on the page (double opt-in; email scanners open links). Only confirmed participants
 with a correct answer take part; a wrong answer is accepted without telling. One entry per mailbox: `max+2@example.com`
 and Gmail variants count as `max@example.com`; the management page marks possible double entries (same name).
+
+**Additional form fields** (page editor, group "Participation"): one field per line, `label | type | * | options`, e.g.
+`City | text | *`, `Comment | textarea`, `T-shirt size | select | * | S, M, L`, `I want the newsletter | checkbox`
+(`*` = required). Only these four field types can be added: `text` (one line), `textarea` (several lines), `select`
+(a choice of one option) and `checkbox`. Other types (date, number, file upload, several choices) are not possible.
+Once the participation has started (or somebody has taken part), fields can no longer be added, removed or changed
+(type, required, number of options); only labels and option texts can be corrected. They appear after the email
+address and before the minimum age, are shown with the winners, in the winners CSV and in
+the answer to a data protection request, and are listed in the data protection notice (`{extraitem}`).
+
+> **Data protection:** only ask for data that is really needed for the prize draw (GDPR principle of data
+> minimisation, Art. 5 (1) (c)). Every additional field is personal data that you have to justify, list in the data
+> protection notice and delete again. Make fields required only if the draw cannot be carried out without them, and do
+> not use a checkbox for consents that have nothing to do with the prize draw (e.g. a newsletter) without a separate,
+> voluntary consent text: taking part must not depend on it.
 
 **Winners on the page**: place, "Max M." and prize, only with the consent of the winner, otherwise
 "Winner (anonymous)". The list stays after the deletion of the personal data (only place and short name).

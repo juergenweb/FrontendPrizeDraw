@@ -540,10 +540,10 @@ final class FrontendPrizeDrawModuleTest extends TestCase
             $this->assertMatchesRegularExpression('/^Fieldtype(Text|Textarea)$/', $definitions[$name]['type'], $name . ': without language support a normal field');
         }
         $this->assertNotContains('fpd_cancel_reason', FrontendPrizeDraw::LANGUAGE_FIELDS, 'the reason is entered once on the management page');
-        foreach (['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_prize_title', 'fpd_prize_description'] as $name) {
+        foreach (['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_extra_fields', 'fpd_prize_title', 'fpd_prize_description'] as $name) {
             $this->assertContains($name, FrontendPrizeDraw::LANGUAGE_FIELDS, $name . ' per language');
         }
-        $this->assertCount(11, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
+        $this->assertCount(12, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
         $this->assertSame('InputfieldCKEditor', $definitions['fpd_prize_description']['inputfieldClass'], 'the editor of the prizes stays');
         $this->assertNotEmpty($definitions['fpd_answer_options']['notes'], 'hint: same answers in every language');
     }

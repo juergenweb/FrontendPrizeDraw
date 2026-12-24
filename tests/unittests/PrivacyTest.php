@@ -116,7 +116,7 @@ final class PrivacyTest extends TestCase
     public function testFactsOfOneDraw(): void
     {
         $facts = $this->module()->getPrivacyFacts($this->draw(['fpd_min_age' => 16]));
-        $this->assertSame(['age' => true, 'question' => false, 'claims' => true, 'shipping' => true, 'ownshipping' => true, 'partners' => []], $facts);
+        $this->assertSame(['age' => true, 'question' => false, 'claims' => true, 'shipping' => true, 'ownshipping' => true, 'partners' => [], 'extra' => []], $facts);
     }
 
     /** Prizes sent directly by a partner company: the company is named as recipient of the address */

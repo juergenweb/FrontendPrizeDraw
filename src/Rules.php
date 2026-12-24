@@ -91,6 +91,118 @@ class Rules
         return $options;
     }
 
+    /** Types of the additional form fields of a draw */
+    public const EXTRA_TYPES = ['text', 'textarea', 'select', 'checkbox'];
+
+    /**
+     * Read the additional form fields of a draw: one field per line, "Label | type | * | option 1, option 2"
+     * ("*" = required, the options only for select). The parts after the type can be in any order.
+     * @param string $text
+     * @return array [['label' => 'City', 'type' => 'text', 'required' => true, 'options' => [], 'line' => 1], ...]
+     *     (type as written, lower case; check it with checkExtraFields())
+     */
+    public static function parseExtraFields(string $text): array
+    {
+        $fields = [];
+        foreach (preg_split('/\R/u', $text) ?: [] as $number => $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $parts = array_map('trim', explode('|', $line));
+            $field = ['label' => $parts[0], 'type' => mb_strtolower($parts[1] ?? '') ?: 'text', 'required' => false, 'options' => [], 'line' => $number + 1];
+            foreach (array_slice($parts, 2) as $part) {
+                if ($part === '*') {
+                    $field['required'] = true;
+                } elseif ($part !== '' && !$field['options']) {
+                    $field['options'] = array_values(array_filter(array_map('trim', explode(',', $part)), fn($option) => $option !== ''));
+                }
+            }
+            $fields[] = $field;
+        }
+        return $fields;
+    }
+
+    /**
+     * Problems of the additional form fields
+     * @param array $fields see parseExtraFields()
+     * @return array [['line' => 2, 'problem' => 'label'|'type'|'options'|'twice'], ...]
+     */
+    public static function checkExtraFields(array $fields): array
+    {
+        $problems = [];
+        $labels = [];
+        foreach ($fields as $field) {
+            $key = mb_strtolower($field['label']);
+            $problem = match (true) {
+                $field['label'] === '' => 'label',
+                !in_array($field['type'], self::EXTRA_TYPES, true) => 'type',
+                $field['type'] === 'select' && count($field['options']) < 2 => 'options',
+                isset($labels[$key]) => 'twice',
+                default => '',
+            };
+            $labels[$key] = true;
+            if ($problem !== '') {
+                $problems[] = ['line' => $field['line'], 'problem' => $problem];
+            }
+        }
+        return $problems;
+    }
+
+    /**
+     * The additional form fields in another language: type and required from the default language, label and
+     * options from the language (if it has the same number of fields and options, otherwise the default language)
+     * @param array $default fields in the default language (parseExtraFields)
+     * @param array $translated fields in the language
+     * @return array
+     */
+    public static function translateExtraFields(array $default, array $translated): array
+    {
+        if (count($default) !== count($translated)) {
+            return $default;
+        }
+        foreach ($default as $index => $field) {
+            $other = $translated[$index];
+            if ($other['label'] !== '') {
+                $default[$index]['label'] = $other['label'];
+            }
+            if (count($other['options']) === count($field['options'])) {
+                $default[$index]['options'] = $other['options'];
+            }
+        }
+        return $default;
+    }
+
+    /**
+     * The structure of the additional form fields: number of fields, type, required, number of options (what may not
+     * change any more once a draw has started; labels and the texts of the options may still be corrected)
+     * @param array $fields see parseExtraFields()
+     * @return array
+     */
+    public static function extraFieldsStructure(array $fields): array
+    {
+        return array_map(fn($field) => [$field['type'], $field['required'], count($field['options'])], array_values($fields));
+    }
+
+    /**
+     * Read the stored additional details of a participant
+     * @param string|null $json column extra
+     * @return array [['label' => 'City', 'type' => 'text', 'value' => 'Linz'], ...] (checkbox: value '1' or '')
+     */
+    public static function decodeExtra(?string $json): array
+    {
+        $data = $json ? json_decode($json, true) : null;
+        if (!is_array($data)) {
+            return [];
+        }
+        $result = [];
+        foreach ($data as $item) {
+            if (is_array($item) && isset($item['label'])) {
+                $result[] = ['label' => (string)$item['label'], 'type' => (string)($item['type'] ?? 'text'), 'value' => (string)($item['value'] ?? '')];
+            }
+        }
+        return $result;
+    }
+
     /**
      * Read the correct answers of a free text question: alternatives separated by "|"
      * @param string $text

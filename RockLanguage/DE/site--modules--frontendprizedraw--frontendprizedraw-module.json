@@ -167,6 +167,9 @@
         "9961e10249a7f4202a1cb0113ef5add8": {
             "text": "Das Titelfeld der Website hat nur eine Sprache. Für einen Titel pro Sprache ändere seinen Typ unter Setup > Felder > title auf „PageTitleLanguage“ (die Titel aller Seiten bleiben erhalten)."
         },
+        "84d559a772d00bc3f918c42ddbc12621": {
+            "text": "Seite des Gewinnspiels"
+        },
         "c669145dfabfecdb6c21bd72b52fc1dc": {
             "text": "Preise"
         },
@@ -236,6 +239,111 @@
         "19b3d23c7ae9565f2bdc12bc66a148b1": {
             "text": "Bitte die richtige Antwort mit einem * am Zeilenanfang markieren."
         },
+        "382a720856bf8bdebd88321eb511ca23": {
+            "text": "Das Template „%s“ erlaubt keine weiteren Seiten (Family-Einstellungen des Templates)."
+        },
+        "7bc76633cbf1a6523a2ecc95080f0c24": {
+            "text": "Die Seite „%s“ darf keine Unterseiten haben (Family-Einstellungen ihres Templates)."
+        },
+        "d6f028c21a72ddfadcf4477337e88cc8": {
+            "text": "Seiten mit dem Template „%1$s“ sind unter „%2$s“ nicht erlaubt (Family-Einstellungen der Templates)."
+        },
+        "3b7a4e39b5ddc8c651424018084b3b9a": {
+            "text": "Du darfst unter „%s“ keine Seiten anlegen."
+        },
+        "3d18231ea47bfce63c55c7e0ce4d5c04": {
+            "text": "Die Seite konnte nicht angelegt werden: Wähle in der Modulkonfiguration das Template für die Seiten der Gewinnspiele."
+        },
+        "92a845ff1b90c7ba2ea0b9d5185b7c74": {
+            "text": "Die Seite konnte nicht angelegt werden: Die übergeordnete Seite wurde nicht gefunden."
+        },
+        "cae584376244bea1e5924853f20a4b2d": {
+            "text": "Die Seite konnte nicht angelegt werden: %s"
+        },
+        "33f8ebd9651b2db9ce47c73a60795199": {
+            "text": "Speichern fehlgeschlagen."
+        },
+        "2eda06d9b5d465706a7f377cfc3cc23d": {
+            "text": "Die Seite „%s“ wurde angelegt. Sie bleibt unveröffentlicht, solange das Gewinnspiel ein Entwurf ist, und wird mit ihm veröffentlicht."
+        },
+        "ac0754a5b40b3e0cdc929dd9b7bb6644": {
+            "text": "Die Seite „%s“ wurde angelegt und veröffentlicht."
+        },
+        "a3646ce6f909134236f8df6cc53f8ce9": {
+            "text": "Die Seite „%s“ wurde zusammen mit dem Gewinnspiel veröffentlicht."
+        },
+        "46a037cd936b14c2a1c0cfe0531e30e8": {
+            "text": "Angelegte Seite"
+        },
+        "080bf6e1f5f9ea72c20c94d411d13cce": {
+            "text": "Veröffentlicht."
+        },
+        "cea083922d1d3d480f396e328a586ea0": {
+            "text": "Unveröffentlicht: Sie wird zusammen mit dem Gewinnspiel veröffentlicht."
+        },
+        "18141fc111031f12ac8d20ffc04ad06f": {
+            "text": "Unveröffentlicht."
+        },
+        "7dce122004969d56ae2e0245cb754d35": {
+            "text": "Bearbeiten"
+        },
+        "b66dfe077134209473e12895952fde7a": {
+            "text": "Die Seite wird nie automatisch gelöscht. Wenn du sie nicht mehr brauchst, lösche sie im Seitenbaum."
+        },
+        "465f529664ea6b3220da9b04bf65bda1": {
+            "text": "Um zusammen mit dem Gewinnspiel eine Seite anzulegen, wähle in der Modulkonfiguration das Template und die übergeordnete Seite (Reiter „Teilnahme“)."
+        },
+        "b04f2c8a90cfc485fc990dc8dc4ba293": {
+            "text": "Modulkonfiguration"
+        },
+        "2c113b5ae0a06e66f7659718ee5beb03": {
+            "text": "Eigene Seite für dieses Gewinnspiel anlegen"
+        },
+        "2cbfabed2479a3da7fef9bb1a0f5ef87": {
+            "text": "Beim Speichern wird eine Seite mit dem Template „%s“ angelegt, die dieses Gewinnspiel anzeigt. Sie bleibt unveröffentlicht, solange das Gewinnspiel ein Entwurf ist, und wird mit ihm veröffentlicht."
+        },
+        "39a5fe914daaa0fa43cb62a46eb19653": {
+            "text": "Die Seite wird nur einmal angelegt und nie automatisch gelöscht."
+        },
+        "f6b34e0c232df11a04302d06de1178b1": {
+            "text": "Wird bereits angezeigt auf:"
+        },
+        "2f655209f733ddae6494e9e269bee228": {
+            "text": "Titel der Seite"
+        },
+        "6fa8058bfc2d3d974680eb128b5ccb41": {
+            "text": "Leer: der Titel des Gewinnspiels."
+        },
+        "70a4bc2672e2e3912e6476a2bd7ba29b": {
+            "text": "Übergeordnete Seite"
+        },
+        "3eadbc91842d0f0e58ab36456f59fa11": {
+            "text": "Die Seite wird unter dieser Seite angelegt."
+        },
+        "db51811af7ca33d9e9e9a93cb3ffe069": {
+            "text": "Seite zusammen mit einem Gewinnspiel anlegen"
+        },
+        "ee33f6aeb1fbbdcfcc315890911a05de": {
+            "text": "Im Seiteneditor eines Gewinnspiels kannst du eine Seite anlegen, die es anzeigt (Bereich „Seite des Gewinnspiels“). Hier wählst du ihr Template und wo sie angelegt wird."
+        },
+        "55b51427a6178d9aa5b09c51cb2471f1": {
+            "text": "Template der Seite"
+        },
+        "a45c872f712222d45006402bfdcc0254": {
+            "text": "Nur Templates mit dem Feld %s. In der Template-Datei wird das Gewinnspiel mit renderComplete() ausgegeben."
+        },
+        "589d8e542ef88668d2a51b858e242430": {
+            "text": "Leer: das Template mit dem Feld, falls es nur eines gibt."
+        },
+        "c95f58ab05998220f1b57d2cc12f709f": {
+            "text": "Noch kein Template hat das Feld %s (Setup > Templates)."
+        },
+        "c3ee3372ff6e5a7ae8654cbcd0b998b6": {
+            "text": "Die Seiten werden unter dieser Seite angelegt. Sie kann bei jedem Gewinnspiel geändert werden."
+        },
+        "fdd0a6ad199d4ad66ac62880a54adc6e": {
+            "text": "Leer: die Startseite."
+        },
         "89bc087fdda7a1924138cbe3631449e2": {
             "text": "Testmails"
         },
@@ -277,6 +385,36 @@
         },
         "bd0d2d1ab5886effbfd2c29846dc7c00": {
             "text": "%1$d Testmails wurden an %2$s verschickt."
+        },
+        "f07eb70047924ed7999ec55750bc96b4": {
+            "text": "Deine Änderung der Felder wurde nicht gespeichert."
+        },
+        "c5d7b7a3f877a2d29d148fe6fed851fc": {
+            "text": "Die Teilnahme hat bereits begonnen: Felder können nicht mehr hinzugefügt, entfernt oder geändert werden (Typ, Pflichtfeld, Anzahl der Auswahlwerte), damit alle Teilnehmenden dieselben Felder beantworten. Nur die Bezeichnungen und die Texte der Auswahlwerte können noch korrigiert werden."
+        },
+        "2a69f7e9b0e6dadde935e831c4de334c": {
+            "text": "Zusätzliche Formularfelder, Zeile %d: Bitte vor dem ersten | eine Bezeichnung eingeben."
+        },
+        "585c2c44c6455bbecd76db42810dd263": {
+            "text": "Zusätzliche Formularfelder, Zeile %d: unbekannter Typ. Mögliche Typen: text, textarea, select, checkbox."
+        },
+        "901b2d450182fbcfff8b907de6de0d71": {
+            "text": "Zusätzliche Formularfelder, Zeile %d: Eine Auswahl (select) braucht mindestens zwei Auswahlwerte, durch Kommas getrennt."
+        },
+        "9cdffe9557fd2c12df2f387c3b426929": {
+            "text": "Zusätzliche Formularfelder, Zeile %d: Diese Bezeichnung wird schon verwendet."
+        },
+        "87668e940039d9dea27ce21b5e27d6a6": {
+            "text": "Bitte dieselben zusätzlichen Formularfelder in derselben Reihenfolge wie in der Standardsprache eingeben."
+        },
+        "0ae09d3d4c0661c77c65e7195c8eece3": {
+            "text": "Zusätzliche Formularfelder, Zeile %d: Bitte gleich viele Auswahlwerte wie in der Standardsprache eingeben, in derselben Reihenfolge."
+        },
+        "a6105c0a611b41b08f1209506350279e": {
+            "text": "ja"
+        },
+        "7fa3b767c460b54a2be4d49030b349c7": {
+            "text": "nein"
         },
         "17165f34471602e231104cf5d33565a7": {
             "text": "Bitte gib dieselben Antworten in derselben Reihenfolge wie in der Standardsprache ein."
@@ -467,8 +605,11 @@
         "6391148eb0bc461ba142183f0ea3d81a": {
             "text": "Markiere den Preis danach in der Verwaltung als weitergegeben."
         },
-        "48a2ecd62ee6b23c16a047555a9f629d": {
-            "text": "An {partner} weitergegeben? Markiere es mit diesem Link (du wirst nach deinem Passwort gefragt): {shippedlink}"
+        "9fec5fefb6843bba78498deb36c9a0e1": {
+            "text": "An {partner} weitergegeben? Dann markiere ihn hier (du wirst nach deinem Passwort gefragt): {shippedlink}"
+        },
+        "5a7af6eed489e1c466015bcb51bb80ef": {
+            "text": "Preis wurde weitergegeben"
         },
         "63150314294abed2f2ad8af7bca3e8ac": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken. Markiere ihn danach auf der Verwaltungsseite als versendet."
@@ -476,11 +617,14 @@
         "a09c5f3e8e0eadfffc1f50e153713c7c": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken."
         },
-        "af2d90e752fbf72a90d3e0a0f6ddd54c": {
-            "text": "Preis versendet? Markiere es mit diesem Link (du wirst nach deinem Passwort gefragt): {shippedlink}"
+        "8cb65116ffc233b29d190120f7b0850f": {
+            "text": "Preis versendet? Dann markiere ihn hier (du wirst nach deinem Passwort gefragt): {shippedlink}"
         },
         "ea79280b5ca94dcfc6679fe6431aaae2": {
             "text": "Der Glückwunschbrief an den Gewinner ist als Word-Datei angehängt. Bitte lösche ihn zusammen mit dieser E-Mail, sobald der Gewinn verschickt ist."
+        },
+        "3eda0bc5ff20b2ec5463e75bb6710d73": {
+            "text": "Preis wurde versendet"
         },
         "d403cd378ee18d34a59d09ad5a7a2b45": {
             "text": "Dein Gewinn bei „{title}“"
@@ -530,8 +674,11 @@
         "50e78bcb236ec2fb902d497def1f5618": {
             "text": "Sendungsnummer: {tracking}"
         },
-        "113bd2e9ec231b535195633a152cba99": {
-            "text": "Sendung verfolgen: {trackinglink}"
+        "c8ffd3b8c31a09b6922a8cfe823648b1": {
+            "text": "Hier kannst du die Sendung verfolgen: {trackinglink}"
+        },
+        "4422db6dbadf8e15dec32da8bc2e885f": {
+            "text": "Sendung verfolgen"
         },
         "5b507e3070a9f90149798c6b2cfe7a9d": {
             "text": "Dein Gewinn wird bald verschickt"
@@ -1025,6 +1172,9 @@
         "0c47353009b35c1dfc2a26c0a183f9bf": {
             "text": "Ihre Antwort auf die Gewinnfrage, wenn das Gewinnspiel eine hat"
         },
+        "81ae32053a1dd0178e2fcc67319d4b92": {
+            "text": "Weitere Angaben, die Sie im Teilnahmeformular machen: %s"
+        },
         "17d7661607c90a25288055849e52e1b3": {
             "text": "Im Gewinnfall: Postadresse für Gewinne, die per Post versendet werden, und freiwillig eine Telefonnummer"
         },
@@ -1069,12 +1219,6 @@
         },
         "d1d2558abbc3067310d82d4381051d4d": {
             "text": "Gewinnspiel %d (Seite gelöscht)"
-        },
-        "a6105c0a611b41b08f1209506350279e": {
-            "text": "ja"
-        },
-        "7fa3b767c460b54a2be4d49030b349c7": {
-            "text": "nein"
         },
         "b357b524e740bc85b9790a0712d84a30": {
             "text": "E-Mail-Adresse"
@@ -1736,8 +1880,8 @@
         "1acd252bd657e6049aa688279e9d428f": {
             "text": "Eigener Text für die Datenschutzerklärung"
         },
-        "5c0c785875355531c3f10ab6e16d2df6": {
-            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt."
+        "6b3576647550cffcbb5af16f1eddcf2a": {
+            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt."
         },
         "ae4709331af5f20cefebd3d1e658c73c": {
             "text": "Zuständige Datenschutzbehörde"
@@ -2018,9 +2162,6 @@
         "e87d48b50356ab7226ecc7139e0ebc75": {
             "text": "%d Hinweise"
         },
-        "7dce122004969d56ae2e0245cb754d35": {
-            "text": "Bearbeiten"
-        },
         "2b0b6ad32bb01b9830d8a2f2c5b3509b": {
             "text": "zu „%s“"
         },
@@ -2140,6 +2281,15 @@
         },
         "1b37b1e9a2086e42229771f3ab996a05": {
             "text": "Mehrere richtige Antworten mit | trennen, z. B. „Wien|Vienna“. Groß-/Kleinschreibung und Leerzeichen spielen keine Rolle."
+        },
+        "c99bffcf0921a9943d80a8fd738c4abf": {
+            "text": "Zusätzliche Formularfelder"
+        },
+        "b2e4ec9d79b91786cf3aeda261f00121": {
+            "text": "Optionale Felder des Teilnahmeformulars, angezeigt vor der Bestätigung des Mindestalters. Ein Feld pro Zeile: Bezeichnung | Typ | \\* (Pflichtfeld) | Auswahlwerte. Typen: text, textarea, select (Auswahlwerte durch Kommas getrennt), checkbox."
+        },
+        "3b76750979b47e5c1c7d90f47e63830d": {
+            "text": "Beispiele: \"Wohnort | text | \\*\", \"Anmerkung | textarea\", \"T-Shirt-Größe | select | \\* | S, M, L\", \"Ich bin Kunde | checkbox\". Mehrsprachige Seiten: dieselben Felder in derselben Reihenfolge in jeder Sprache, nur Bezeichnung und Auswahlwerte übersetzt (Typ und Pflichtfeld gelten aus der Standardsprache). Die Antworten erscheinen bei den Gewinnern, in der Gewinner-CSV und in der Antwort auf eine Datenschutz-Anfrage."
         },
         "b8d3c1060e05709f9586de599b921a7f": {
             "text": "Gewinner-E-Mail: Betreff"

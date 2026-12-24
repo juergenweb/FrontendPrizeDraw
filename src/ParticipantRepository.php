@@ -45,6 +45,7 @@ class ParticipantRepository extends Wire
             `birthdate` DATE NULL DEFAULT NULL,
             `answer` VARCHAR(255) NULL DEFAULT NULL,
             `answer_correct` TINYINT UNSIGNED NULL DEFAULT NULL,
+            `extra` TEXT NULL DEFAULT NULL,
             `status` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `token` CHAR(64) NULL DEFAULT NULL,
             `is_winner` TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -112,6 +113,7 @@ class ParticipantRepository extends Wire
         return [
             'answer' => "VARCHAR(255) NULL DEFAULT NULL AFTER `birthdate`",
             'answer_correct' => "TINYINT UNSIGNED NULL DEFAULT NULL AFTER `answer`",
+            'extra' => "TEXT NULL DEFAULT NULL AFTER `answer_correct`", // additional form fields (JSON)
             'place' => "INT UNSIGNED NULL DEFAULT NULL AFTER `is_winner`",
             'excluded' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `place`",
             'drawn_at' => "DATETIME NULL DEFAULT NULL AFTER `excluded`",
@@ -190,7 +192,7 @@ class ParticipantRepository extends Wire
     /**
      * Add a new (not yet confirmed) participant
      * @param int $drawId
-     * @param array $data keys: email, firstname, lastname, birthdate (YYYY-MM-DD or null), answer, answer_correct (bool|null), token (hash), page_id (page with the form),
+     * @param array $data keys: email, firstname, lastname, birthdate (YYYY-MM-DD or null), answer, answer_correct (bool|null), extra (array: additional form fields, see Rules::decodeExtra), token (hash), page_id (page with the form),
      *     language_id (language of the participant, 0 = default), publish_consent (bool: the name may be published as a winner, default no)
      * @param int|null $now timestamp
      * @return int id of the new row
@@ -198,8 +200,8 @@ class ParticipantRepository extends Wire
     public function add(int $drawId, array $data, ?int $now = null): int
     {
         $sql = 'INSERT INTO `' . self::TABLE . '`
-            (`draw_id`, `email`, `email_key`, `gender`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `status`, `token`, `page_id`, `language_id`, `publish_consent`, `created`)
-            VALUES (:draw, :email, :key, :gender, :firstname, :lastname, :birthdate, :answer, :correct, :status, :token, :page, :language, :publish, :created)';
+            (`draw_id`, `email`, `email_key`, `gender`, `firstname`, `lastname`, `birthdate`, `answer`, `answer_correct`, `extra`, `status`, `token`, `page_id`, `language_id`, `publish_consent`, `created`)
+            VALUES (:draw, :email, :key, :gender, :firstname, :lastname, :birthdate, :answer, :correct, :extra, :status, :token, :page, :language, :publish, :created)';
         $correct = $data['answer_correct'] ?? null;
         $query = $this->wire('database')->prepare($sql);
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
@@ -212,6 +214,8 @@ class ParticipantRepository extends Wire
         $query->bindValue(':birthdate', ($data['birthdate'] ?? '') !== '' ? $data['birthdate'] : null);
         $query->bindValue(':answer', ($data['answer'] ?? '') !== '' ? mb_substr((string)$data['answer'], 0, 255) : null);
         $query->bindValue(':correct', $correct === null ? null : (int)(bool)$correct, $correct === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $extra = array_values((array)($data['extra'] ?? []));
+        $query->bindValue(':extra', $extra ? json_encode($extra, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : null, $extra ? PDO::PARAM_STR : PDO::PARAM_NULL);
         $query->bindValue(':status', self::STATUS_PENDING, PDO::PARAM_INT);
         $query->bindValue(':token', $data['token'] ?? null);
         $page = (int)($data['page_id'] ?? 0);
@@ -1120,7 +1124,7 @@ class ParticipantRepository extends Wire
         $query->execute();
         $ids = array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
         $update = $database->prepare('UPDATE `' . self::TABLE . '` SET `email` = :email, `email_key` = NULL, `message_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL,
-            `birthdate` = NULL, `token` = NULL, `reminder_token` = NULL, `anonymized_at` = :now WHERE `id` = :id');
+            `birthdate` = NULL, `extra` = NULL, `token` = NULL, `reminder_token` = NULL, `anonymized_at` = :now WHERE `id` = :id');
         foreach ($ids as $id) {
             $update->execute([':email' => 'anonymized-' . $id . '@invalid', ':now' => date('Y-m-d H:i:s', $now ?? time()), ':id' => $id]);
         }
@@ -1138,7 +1142,7 @@ class ParticipantRepository extends Wire
     public function anonymizeNonWinners(int $drawId, ?int $now = null): int
     {
         $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `email` = CONCAT(\'anonymized-\', `id`, \'@invalid\'), `email_key` = NULL,
-            `message_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL, `birthdate` = NULL, `token` = NULL, `reminder_token` = NULL,
+            `message_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL, `birthdate` = NULL, `extra` = NULL, `token` = NULL, `reminder_token` = NULL,
             `street` = NULL, `zip` = NULL, `city` = NULL, `country` = NULL, `phone` = NULL, `anonymized_at` = :now
             WHERE `draw_id` = :draw AND `is_winner` = 0 AND `anonymized_at` IS NULL');
         $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
@@ -1181,7 +1185,7 @@ class ParticipantRepository extends Wire
     {
         $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `email` = CONCAT(\'anonymized-\', `id`, \'@invalid\'), `email_key` = NULL,
             `message_queued_at` = NULL, `consolation_queued_at` = NULL, `firstname` = \'\', `lastname` = \'\', `gender` = NULL, `birthdate` = NULL,
-            `answer` = NULL, `token` = NULL, `reminder_token` = NULL, `street` = NULL, `zip` = NULL, `city` = NULL, `country` = NULL, `phone` = NULL,
+            `answer` = NULL, `extra` = NULL, `token` = NULL, `reminder_token` = NULL, `street` = NULL, `zip` = NULL, `city` = NULL, `country` = NULL, `phone` = NULL,
             `anonymized_at` = :now WHERE `draw_id` = :draw AND `id` = :id AND `is_winner` = 0 AND `anonymized_at` IS NULL');
         $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);

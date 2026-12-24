@@ -546,3 +546,6 @@
 .FpdPrivacyPreview { margin-top: 1em; padding: 1em 1.2em; border: 1px solid #99f6e4; border-radius: 10px; background: #f0fdfa; }
 .FpdPrivacyPreview__body { padding: .8em 1em; background: #fff; border-radius: 8px; margin: .6em 0; }
 .FpdActions form { display: inline-block; margin: 0; }
+
+/* additional form fields of the winners */
+.FpdMuted { opacity: .65; }

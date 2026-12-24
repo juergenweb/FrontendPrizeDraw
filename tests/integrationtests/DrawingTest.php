@@ -531,6 +531,32 @@ final class DrawingTest extends TestCase
                     $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'GLS', 'tracking' => 'AB 12']), $this->mails[0]->body);
                     $this->assertStringContainsString('https://gls.example.com/AB%2012', $this->mails[0]->body, 'the tracking link');
                     $this->assertStringContainsString('href="https://gls.example.com/AB%2012"', $this->mails[0]->bodyHTML);
+                    $this->assertMatchesRegularExpression('#<span style="display:block;margin:24px 0"><a href="https://gls.example.com/AB%2012"[^>]*>'
+                        . preg_quote(htmlspecialchars($this->t('Track the shipment')), '#') . '</a></span>#', $this->mails[0]->bodyHTML, 'a button instead of the long link');
+                    $this->assertStringNotContainsString('https://gls.example.com/AB%2012</a>', $this->mails[0]->bodyHTML, 'the address is not shown');
+                    $this->assertStringNotContainsString(strtok($this->t('If something is wrong, please contact us by email at the following address: {contactemail}'), '{'), $this->mails[0]->body, 'no contact sentence');
+                    // the tracking number as text above the button (to enter it by hand), in both versions
+                    $number = \FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'GLS', 'tracking' => 'AB 12']);
+                    $this->assertLessThan(strpos($this->mails[0]->bodyHTML, 'href="https://gls.example.com/AB%2012"'), strpos($this->mails[0]->bodyHTML, htmlspecialchars($number)), 'number above the button');
+                    $this->assertLessThan(strpos($this->mails[0]->body, 'https://gls.example.com/AB%2012'), strpos($this->mails[0]->body, $number), 'number above the link');
+
+                    // an own text with only {trackinglink}: the number in the line before it
+                    $setting = \ProcessWire\FrontendPrizeDraw::mailConfigName('shipped', 'body');
+                    $own = $module->get($setting);
+                    try {
+                        $module->set($setting, "Hallo {firstname},\n\ndein Preis ist unterwegs.\n\nSendung verfolgen: {trackinglink}\n\nViel Freude!");
+                        $this->mails = [];
+                        $this->assertTrue($module->sendShippedMail($draw, $module->participants()->get($draw->id, (int)$first['id'])));
+                        $body = $this->mails[0]->body;
+                        $this->assertStringContainsString("unterwegs.\n\n" . $number . "\nSendung verfolgen: https://gls.example.com/AB%2012\n\nViel Freude!", $body);
+                        $this->assertLessThan(strpos($this->mails[0]->bodyHTML, 'href="https://gls.example.com/AB%2012"'), strpos($this->mails[0]->bodyHTML, htmlspecialchars($number)));
+                        $module->set($setting, '{trackinglink} – Viel Freude!');
+                        $this->mails = [];
+                        $this->assertTrue($module->sendShippedMail($draw, $module->participants()->get($draw->id, (int)$first['id'])));
+                        $this->assertStringStartsWith($number . "\nhttps://gls.example.com/AB%2012", $this->mails[0]->body, 'link in the first line');
+                    } finally {
+                        $module->set($setting, $own);
+                    }
                     $this->assertStringContainsString('GLS', $module->winnersCsv($draw), 'the shipping company in the CSV');
 
                     // changed later: only with the checkbox a new email
@@ -550,6 +576,10 @@ final class DrawingTest extends TestCase
                     $row = $module->participants()->get($draw->id, (int)$first['id']);
                     $this->assertSame('Own courier', $row['carrier']);
                     $this->assertSame('', $module->trackingUrl($row), 'no address: no link');
+                    $this->mails = [];
+                    $this->assertTrue($module->sendShippedMail($draw, $row));
+                    $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'Own courier', 'tracking' => '77']), $this->mails[0]->body, 'without address: only the number');
+                    $this->assertStringNotContainsString(htmlspecialchars($this->t('Track the shipment')) . '</a>', $this->mails[0]->bodyHTML, 'no button');
                     $this->assertFalse($module->updatePrizeShipment($draw, 0, 'Post', '1'), 'only prizes marked as sent');
                 } finally {
                     $module->set('carriers', $carriers);

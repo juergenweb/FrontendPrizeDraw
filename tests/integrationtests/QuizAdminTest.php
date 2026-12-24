@@ -519,6 +519,9 @@ final class QuizAdminTest extends TestCase
         $draw = $this->createDraw(['fpd_admin' => $this->admin]);
         $form = $draw->getInputfields();
         $form->add($module->buildTestMailsInputfield($draw));
+        foreach ($module->buildPageInputfields($draw) as $inputfield) {
+            $form->add($inputfield); // box "Page of the prize draw"
+        }
         /** @var \ProcessWire\InputfieldMarkup $other a field of the site, not of the module */
         $other = $this->api('modules')->get('InputfieldMarkup');
         $other->attr('name', 'site_extra');
@@ -732,6 +735,8 @@ final class QuizAdminTest extends TestCase
             $url = $module->getShippedUrl($draw, $winner, $this->admin);
             $this->assertStringContainsString($url, $this->adminMails()[0]->body, 'the personal link of the manager');
             $this->assertStringContainsString('href="' . htmlspecialchars($url) . '"', $this->adminMails()[0]->bodyHTML);
+            $this->assertMatchesRegularExpression('#<span style="display:block;margin:24px 0"><a href="' . preg_quote(htmlspecialchars($url), '#') . '"[^>]*>'
+                . preg_quote(htmlspecialchars($this->t('Prize has been sent')), '#') . '</a></span>#', $this->adminMails()[0]->bodyHTML, 'a button on its own line, not the long link');
 
             parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
             $token = $query[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM];

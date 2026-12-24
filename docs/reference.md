@@ -96,6 +96,38 @@ A wrong answer is accepted without telling the participant, but does not take pa
 
 Prize question: one answer option per line, the correct one marked with `*` at the beginning (e.g. `*Vienna`).
 
+Additional form fields (field "Additional form fields" in the group "Participation"): one field per line,
+`label | type | * | options`. Types: `text` (max. 255 characters), `textarea` (max. 2000), `select` (options separated
+by commas, at least two, with "Please select") and `checkbox`. Only these four types can be added; other types (date,
+number, email, file upload, several choices) are not possible. `*` makes the field required (a required checkbox must be
+ticked). The parts after the type can be in any order. Examples:
+
+```
+City | text | *
+Comment | textarea
+T-shirt size | select | * | S, M, L
+I want the newsletter | checkbox
+```
+
+As soon as a published draw has started or somebody has taken part, the fields are locked: no field can be added or
+removed, and type, required field and number of options stay as they are, so that all participants answer the same
+fields. Only the labels and the texts of the options can still be corrected. A change of the structure is undone when
+the draw is saved, with an error message at the field; the field shows a hint while it is locked. A draft can be
+changed until it is published.
+
+The fields stand after the email address and before the confirmation of the minimum age. Wrong lines (unknown type, a
+select with less than two options, a label twice) are reported when the draw is saved and are left out of the form.
+The answers are stored as JSON in the column `extra` (label and chosen option in the default language, checkbox `1` or
+empty) and appear with the winners on the management page (column "Details"), as one column per field in the winners
+CSV and in the answer to a data protection request (PDF and JSON `additional_details`). They are deleted with the other
+personal data. The data protection notice lists the labels with `{extraitem}`.
+
+Data protection: only ask for data that is really needed for the prize draw (data minimisation, Art. 5 (1) (c) GDPR).
+Every additional field is personal data that has to be justified, listed in the data protection notice and deleted
+again. Make a field required only if the draw cannot be carried out without it. A consent that has nothing to do with
+the prize draw (e.g. a newsletter) must stay voluntary: taking part must not depend on it, and its label has to say
+clearly what the person agrees to.
+
 ### Countdown
 
 While the draw runs, `render()` shows a countdown above the form ("Participation ends in 3 days 04:12:09").
@@ -141,6 +173,24 @@ The module creates the page reference field `fpd_select_draw` ("Prize draw"). Ad
 templates of the pages that should show a prize draw; editors then choose the draw on the page. Only draws that have
 not ended yet are offered. The module never adds the field to a template or removes it (only on uninstall).
 The module configuration lists the templates that have the field.
+
+### Own page per draw
+
+Module configuration, tab *Participation*, **Create a page together with a prize draw**: the template of the pages
+(only templates with the field `fpd_select_draw`; empty: the only one) and the parent page (empty: the home page).
+In the page editor of a draw, the box **Page of the prize draw** has the checkbox *Create a page for this prize draw*
+and, optionally, another title (per language; empty: the title of the draw in every language) and another parent page.
+When the draw is saved, the page is created with the draw chosen in `fpd_select_draw`:
+
+- unpublished while the draw is a draft, published together with the draw (once: a page unpublished by hand later
+  stays unpublished),
+- only one page per draw; the box then shows the link to the page,
+- never deleted automatically, also not with the draw. If it is deleted, the box offers to create it again.
+- The family settings of the templates and the right to add pages below the parent are respected; otherwise an error
+  message says why the page was not created.
+
+API: `$module->createDrawPage($draw, [0 => 'Title'], $parentId)`, `$module->getCreatedPage($draw)`. The page id is
+stored in the meta data of the draw (`$draw->meta('fpd_page')`).
 
 Without the field, pass the ID of the draw: `echo $modules->get('FrontendPrizeDraw')->renderComplete(1234);`.
 Everything works the same: the module remembers the page on which each participant registered, so the emails link to
@@ -505,7 +555,7 @@ checked legally.**
 - **Own text for the privacy policy** (CKEditor, one tab per language as the terms): empty = the sample text in the
   language of the visitor; the sample text is shown below the field to copy it.
 - Placeholders: `{organizer}`, `{contactemail}`, `{deletiondays}`, and the sentences `{genderitem}`, `{ageitem}` (old name `{birthdateitem}` still works),
-  `{answeritem}`, `{winneritem}` (postal address and phone of the winners), `{winnerrule}`, `{shippingrule}` (shipping company and tracking number, with "Mark prizes as sent"), `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`. A sentence is left out (also an empty list item)
+  `{answeritem}`, `{extraitem}` (labels of the additional form fields), `{winneritem}` (postal address and phone of the winners), `{winnerrule}`, `{shippingrule}` (shipping company and tracking number, with "Mark prizes as sent"), `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`. A sentence is left out (also an empty list item)
   if no prize draw of the site needs it, e.g. the confirmation of the minimum age if no draw has one. Without any draw
   everything is mentioned.
 - **Page with the privacy policy** (optional): the page that outputs the data protection notice. The section "Data
@@ -702,6 +752,9 @@ Links that are missing in an own text are added (withdraw; confirm and decline t
 - **Prize question**: visitors see question and answers in their language and are checked against the answers of their
   language. The answer options need the same answers in the same order in every language (checked on saving): the
   chosen option is stored in the default language, so the statistics count the answers of all languages together.
+- **Additional form fields**: the same lines in the same order in every language, only label and options translated;
+  type and required field always come from the default language (checked on saving). An empty language uses the
+  default language. The answers are stored in the default language.
 - **Language of the participant**: stored at the registration (column `language_id`, the language of the visitor).
   Every email to a participant (confirmation, reminder, winner, "not won", prize confirmed, reminders to confirm the
   prize, cancellation) goes out in this language: texts of the module, texts of the draw and the links. Entries of

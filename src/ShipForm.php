@@ -89,7 +89,7 @@ class ShipForm extends Form
 
         $password = new InputPassword('password');
         $password->setLabel($this->_('Your password'));
-        $password->setNotes(sprintf($this->_('The password of the user account "%s".'), (string)$manager->name));
+        $password->setNotes(sprintf($this->_('The password of the user account "%s". For security reasons it is always asked, even if you are logged in, so that nobody unauthorized can mark a prize as sent.'), (string)$manager->name));
         $password->removeRule('meetsPasswordConditions'); // the existing password, not a new one
         $password->setRule('required');
         $password->setRule('fpdShipNotLocked', $token);

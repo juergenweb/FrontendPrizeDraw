@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.8.0 (2026-12-24)
+
+### Added
+- Additional form fields per prize draw (page editor, group "Participation"): text, textarea, select and checkbox, one
+  per line as `label | type | * | options`, optionally required, multi-language like the answer options of the prize
+  question. They stand before the confirmation of the minimum age; the answers appear with the winners, in the winners
+  CSV and in the answer to a data protection request, and the data protection notice lists them (new placeholder
+  `{extraitem}`). New column `extra` (schema 50). Once the participation has started (or somebody has taken part), no
+  field can be added, removed or changed any more; only labels and option texts can be corrected. README: hint to ask only for data that is really needed.
+- Own page per prize draw: the new box "Page of the prize draw" in the page editor creates a page that shows the draw
+  when it is saved (optional own title per language and parent page). Template and parent page are set in the module
+  configuration (tab "Participation"). The page stays unpublished while the draw is a draft, is published together
+  with it and is never deleted automatically.
+
+### Changed
+- Email to the managers after a winner has confirmed the prize: instead of the long link to mark the prize as sent, the
+  HTML version shows a button "Prize has been sent" ("Prize has been passed on" for partner prizes) on its own line
+  with space above and below; the text version keeps the link.
+- Email "Prize sent" to the winner: the sentence "If something is wrong, please contact us ..." was removed from the
+  sample texts, and the HTML version shows a button "Track the shipment" on its own line instead of the long tracking
+  link (the text version keeps the link). The tracking number always stands as text above the button, also with an own
+  text that only contains `{trackinglink}`, so that it can be entered by hand.
+- Form to mark prizes as sent: the hint below the password says why the password is always asked, also when logged in.
+
 ## 1.7.0 (2026-12-23)
 
 ### Changed

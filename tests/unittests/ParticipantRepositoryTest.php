@@ -34,6 +34,7 @@ final class ParticipantRepositoryTest extends TestCase
             birthdate TEXT NULL,
             answer TEXT NULL,
             answer_correct INTEGER NULL,
+            extra TEXT NULL,
             status INTEGER NOT NULL DEFAULT 0,
             token TEXT NULL UNIQUE,
             is_winner INTEGER NOT NULL DEFAULT 0,

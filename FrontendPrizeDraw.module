@@ -91,6 +91,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_answer_free' => ['keyboard-o', 'violet'],
         'fpd_answer_options' => ['list-ul', 'violet'],
         'fpd_correct_answers' => ['check-circle', 'violet'],
+        'fpd_extra_fields' => ['list-alt', 'violet'],
         'fpd_mail_winner_subject' => ['envelope-o', 'teal'],
         'fpd_mail_winner_body' => ['envelope-open-o', 'teal'],
         'fpd_claim_days' => ['calendar-check-o', 'teal'],
@@ -103,8 +104,14 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_cancelled_at' => ['ban', 'red'],
         'fpd_cancel_reason' => ['comment-o', 'red'],
         'fpd_select_draw' => ['gift', 'cyan'],
+        'fpd_page_create' => ['file-o', 'cyan'],
+        'fpd_page_title' => ['header', 'cyan'],
+        'fpd_page_parent' => ['sitemap', 'cyan'],
+        'fpd_page_info' => ['file-o', 'cyan'],
     ];
-    public const SCHEMA_VERSION = 49;
+    public const SCHEMA_VERSION = 50;
+    /** Meta data of a draw with the page that was created for it: ['id' => page id, 'publish' => published with the draw] */
+    public const PAGE_META = 'fpd_page';
 
     /** Date formats that can be chosen (also for the date picker of the page editor) */
     public const DATE_FORMATS = ['d.m.Y', 'd/m/Y', 'm/d/Y', 'Y-m-d', 'd-m-Y'];
@@ -168,6 +175,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'serverLogDays' => 0, // days after which the hoster deletes the server logs (0 = no number in the data protection notice)
             'emailTemplate' => 'inherit', // email template of FrontendForms
             'emailLinkAnchor' => '', // id the links in the emails jump to (empty: the wrapper of the draw)
+            'pageTemplate' => '', // template of the pages created with a draw (empty: the only template with the field "Prize draw")
+            'pageParent' => 0, // parent of the pages created with a draw (0: the home page)
             'adminRoles' => [], // roles a prize draw manager can have, empty: every role except guest
             'batchSize' => 20, // winner emails per batch
             'batchInterval' => 1, // minutes between two batches
@@ -219,7 +228,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.7.0',
+            'version' => '1.8.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -240,6 +249,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $this->addHookBefore('Pages::saveReady', $this, 'hookKeepPublished');
         // check in the page editor that the places of the prizes are complete and the prize question is set up correctly
         $this->addHookAfter('ProcessPageEdit::processInput', $this, 'hookValidateDraw');
+        // own page per draw: created when the draw is saved, published together with it
+        $this->addHookAfter('Pages::saved', $this, 'hookDrawPage');
         $this->addHookAfter('InputfieldInteger::processInput', $this, 'hookPrizeValueInput');
         // recipients of the report emails: only valid addresses, at least one if a report is switched on
         $this->addHookAfter('InputfieldTextarea::processInput', $this, 'hookReportRecipientsInput');
@@ -2156,9 +2167,15 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $version = (int)@filemtime($config->paths->get($this->className()) . $file);
             $config->scripts->add($config->urls->get($this->className()) . $file . '?v=' . ($version ?: self::getModuleInfo()['version']));
             $form->add($this->buildTestMailsInputfield($page));
+            foreach ($this->buildPageInputfields($page) as $inputfield) {
+                $form->add($inputfield);
+            }
             $this->prepareReportDaysInputfield($form);
             $this->prepareClaimDaysInputfield($form);
             $this->addTitleLanguageHint($form);
+            if ($this->extraFieldsLocked($page) && ($inputfield = $form->getChildByName('fpd_extra_fields'))) {
+                $inputfield->notes = trim($this->extraFieldsLockedText() . "\n" . $inputfield->notes);
+            }
             $this->groupEditorFields($form);
             $this->groupDrawMailFields($form);
             if ($hint = $this->buildManageHint($page)) {
@@ -2220,8 +2237,10 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /** Groups of fields in the page editor of a draw (fieldsets, only in the editor: the template is not changed) */
     public const EDITOR_GROUPS = [
         'fpd_group_draw' => ['title', 'fpd_description', 'fpd_start', 'fpd_end'],
+        'fpd_group_page' => ['fpd_page_info', 'fpd_page_create', 'fpd_page_title', 'fpd_page_parent'],
         'fpd_group_prizes' => ['fpd_prizes'],
-        'fpd_group_participation' => ['fpd_min_age', 'fpd_terms_page', 'fpd_organizer', 'fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers'],
+        'fpd_group_participation' => ['fpd_min_age', 'fpd_terms_page', 'fpd_organizer', 'fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers',
+            'fpd_extra_fields'],
         'fpd_group_winners' => ['fpd_auto_draw', 'fpd_claim_days', 'fpd_mail_losers'],
         'fpd_group_managers' => ['fpd_admin', 'fpd_report_off', 'fpd_report_days'],
         'fpd_group_mails' => ['fpd_mail_winner_subject', 'fpd_mail_winner_body', 'fpd_mail_loser_subject', 'fpd_mail_loser_body',
@@ -2237,6 +2256,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     {
         return [
             'fpd_group_draw' => [$this->_('Prize draw'), 'gift', 'slate', false],
+            'fpd_group_page' => [$this->_('Page of the prize draw'), 'file-o', 'cyan', false],
             'fpd_group_prizes' => [$this->_('Prizes'), 'trophy', 'orange', false],
             'fpd_group_participation' => [$this->_('Participation'), 'check-square-o', 'pink', false],
             'fpd_group_winners' => [$this->_('Draw and winners'), 'magic', 'green', false],
@@ -3006,10 +3026,382 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $form = $event->arguments(0);
         $this->validateDraw($page, $form);
+        $this->readPageRequest($page, $form);
         $input = $this->wire('input');
         if ($input && $input->post('fpd_testmails')) {
             $this->sendTestMailsFromEditor($page, (array)$input->post('fpd_testmail_types'));
         }
+    }
+
+    /**
+     * Template of the pages that are created together with a draw: the one of the module configuration, or the only
+     * template with the field "Prize draw"
+     * @return Template|null null if none is set up
+     */
+    public function getPageTemplate(): ?Template
+    {
+        $field = $this->wire('fields')->get(self::SELECT_FIELD);
+        if (!$field) {
+            return null;
+        }
+        $templates = [];
+        foreach ($field->getTemplates() as $template) {
+            if ($template->name !== self::TEMPLATE) {
+                $templates[$template->name] = $template;
+            }
+        }
+        $name = (string)$this->get('pageTemplate');
+        if ($name !== '') {
+            return $templates[$name] ?? null;
+        }
+        return count($templates) === 1 ? reset($templates) : null;
+    }
+
+    /**
+     * Parent of the pages that are created together with a draw (module configuration, otherwise the home page)
+     * @return Page
+     */
+    public function getPageParent(): Page
+    {
+        $id = (int)$this->get('pageParent');
+        $parent = $id ? $this->wire('pages')->get('id=' . $id . ', include=all') : new NullPage();
+        return $parent->id && !$parent->isTrash() ? $parent : $this->wire('pages')->get(1);
+    }
+
+    /**
+     * The page that was created together with a draw (also unpublished)
+     * @param Page $draw
+     * @return Page|null null if none was created or it was deleted
+     */
+    public function getCreatedPage(Page $draw): ?Page
+    {
+        if (!$draw->id) {
+            return null;
+        }
+        $data = $draw->meta(self::PAGE_META);
+        $id = is_array($data) ? (int)($data['id'] ?? 0) : 0;
+        if (!$id) {
+            return null;
+        }
+        $page = $this->wire('pages')->get('id=' . $id . ', include=all');
+        return $page->id && !$page->isTrash() ? $page : null;
+    }
+
+    /**
+     * Why a page with this template cannot be created below this parent
+     * @param Template $template
+     * @param Page $parent
+     * @return string empty if it can
+     */
+    public function pageParentProblem(Template $template, Page $parent): string
+    {
+        $parentTemplate = $parent->template;
+        if ((int)$template->noParents === 1 || ((int)$template->noParents === -1 && $this->wire('pages')->count('template=' . $template->id . ', include=all'))) {
+            return sprintf($this->_('The template "%s" does not allow any more pages (family settings of the template).'), $template->name);
+        }
+        if ($parentTemplate && $parentTemplate->noChildren) {
+            return sprintf($this->_('The page "%s" cannot have children (family settings of its template).'), $parent->get('title|name'));
+        }
+        if (($parentTemplate && count($parentTemplate->childTemplates) && !in_array($template->id, $parentTemplate->childTemplates))
+            || (count($template->parentTemplates) && (!$parentTemplate || !in_array($parentTemplate->id, $template->parentTemplates)))) {
+            return sprintf($this->_('Pages with the template "%1$s" are not allowed below "%2$s" (family settings of the templates).'), $template->name, $parent->get('title|name'));
+        }
+        if ($this->wire('user')->isLoggedin() && !$parent->addable()) {
+            return sprintf($this->_('You are not allowed to add pages below "%s".'), $parent->get('title|name'));
+        }
+        return '';
+    }
+
+    /**
+     * Create the page that shows a draw: template and parent of the module configuration, the draw chosen in the field
+     * "Prize draw", title of the draw in every language. Unpublished while the draw is a draft, published with it.
+     * Only one page per draw: if it already exists, it is returned.
+     * @param Page $draw
+     * @param array $titles own title per language id (0: default language), empty: the title of the draw
+     * @param int $parentId other parent page, 0: the one of the module configuration
+     * @return Page|null null if the page could not be created (with an error message)
+     */
+    public function createDrawPage(Page $draw, array $titles = [], int $parentId = 0): ?Page
+    {
+        if (!$draw->id || !$draw->template || $draw->template->name !== self::TEMPLATE) {
+            return null;
+        }
+        if ($page = $this->getCreatedPage($draw)) {
+            return $page;
+        }
+        $template = $this->getPageTemplate();
+        if (!$template) {
+            $this->error($this->_('The page could not be created: choose the template for the pages of the prize draws in the module configuration.'));
+            return null;
+        }
+        $parent = $parentId ? $this->wire('pages')->get('id=' . $parentId . ', include=all') : $this->getPageParent();
+        if (!$parent->id || $parent->isTrash()) {
+            $this->error($this->_('The page could not be created: the parent page was not found.'));
+            return null;
+        }
+        if ($problem = $this->pageParentProblem($template, $parent)) {
+            $this->error(sprintf($this->_('The page could not be created: %s'), $problem));
+            return null;
+        }
+        $pages = $this->wire('pages');
+        $languages = $this->hasLanguageFields() ? $this->wire('languages') : null;
+        $page = $pages->newPage(['template' => $template, 'parent' => $parent]);
+        // the title: own title or the title of the draw, in every language
+        $drawTitle = $draw->getUnformatted('title');
+        $own = trim((string)($titles[0] ?? ''));
+        $default = $own !== '' ? $own : (string)($drawTitle instanceof LanguagesPageFieldValue ? $drawTitle->getDefaultValue() : $drawTitle);
+        $page->set('title', $default);
+        $pageTitle = $page->getUnformatted('title');
+        if ($languages && $pageTitle instanceof LanguagesPageFieldValue) {
+            foreach ($languages as $language) {
+                if ($language->isDefault()) {
+                    $pageTitle->setLanguageValue($language, $default);
+                    continue;
+                }
+                $value = trim((string)($titles[(int)$language->id] ?? ''));
+                if ($value === '' && $own === '' && $drawTitle instanceof LanguagesPageFieldValue) {
+                    $value = (string)$drawTitle->getLanguageValue($language->id); // empty: the default title
+                }
+                $pageTitle->setLanguageValue($language, $value);
+            }
+            $page->set('title', $pageTitle);
+        }
+        $page->name = $this->wire('sanitizer')->pageName($default, true) ?: 'prize-draw-' . $draw->id;
+        if ($languages && $this->wire('modules')->isInstalled('LanguageSupportPageNames')) {
+            foreach ($languages as $language) {
+                if (!$language->isDefault()) {
+                    $page->set('status' . $language->id, 1); // active in every language
+                }
+            }
+        }
+        $page->set(self::SELECT_FIELD, $draw);
+        $unpublished = $draw->isUnpublished();
+        if ($unpublished) {
+            $page->addStatus(Page::statusUnpublished);
+        }
+        try {
+            $pages->save($page, ['adjustName' => true]);
+        } catch (\Throwable $e) {
+            $this->error(sprintf($this->_('The page could not be created: %s'), $e->getMessage()));
+            return null;
+        }
+        if (!$page->id) {
+            $this->error(sprintf($this->_('The page could not be created: %s'), $this->_('saving failed.')));
+            return null;
+        }
+        $draw->meta(self::PAGE_META, ['id' => (int)$page->id, 'publish' => $unpublished]);
+        $title = (string)$page->getUnformatted('title');
+        $this->message($unpublished
+            ? sprintf($this->_('The page "%s" was created. It stays unpublished as long as the prize draw is a draft and is published together with it.'), $title)
+            : sprintf($this->_('The page "%s" was created and published.'), $title));
+        return $page;
+    }
+
+    /**
+     * Publish the created page of a draw when the draw is published (only once: afterwards it can be unpublished by hand)
+     * @param Page $draw
+     * @return bool true if the page was published now
+     */
+    public function publishDrawPage(Page $draw): bool
+    {
+        if (!$draw->id || $draw->isUnpublished()) {
+            return false;
+        }
+        $data = $draw->meta(self::PAGE_META);
+        if (!is_array($data) || empty($data['publish'])) {
+            return false;
+        }
+        $data['publish'] = false;
+        $draw->meta(self::PAGE_META, $data);
+        $page = $this->getCreatedPage($draw);
+        if (!$page || !$page->isUnpublished()) {
+            return false;
+        }
+        $page->removeStatus(Page::statusUnpublished);
+        $this->wire('pages')->save($page);
+        $this->message(sprintf($this->_('The page "%s" was published together with the prize draw.'), (string)$page->getUnformatted('title')));
+        return true;
+    }
+
+    /**
+     * Page editor: remember the request for an own page, it is created after saving (hookDrawPage)
+     * @param Page $draw
+     * @param InputfieldWrapper|object $form
+     * @return void
+     */
+    protected function readPageRequest(Page $draw, object $form): void
+    {
+        $create = $form->getChildByName('fpd_page_create');
+        if (!$create || !$create->attr('checked') || $this->getCreatedPage($draw)) {
+            return;
+        }
+        $titles = [];
+        $title = $form->getChildByName('fpd_page_title');
+        if ($title) {
+            $titles[0] = trim((string)$title->attr('value'));
+            $languages = $this->wire('languages');
+            if ($title->getSetting('useLanguages') && $languages) {
+                foreach ($languages as $language) {
+                    if (!$language->isDefault()) {
+                        $titles[(int)$language->id] = trim((string)$title->get('value' . $language->id));
+                    }
+                }
+            }
+        }
+        $parent = $form->getChildByName('fpd_page_parent');
+        $draw->setQuietly('_fpdPageRequest', ['titles' => $titles, 'parent' => $parent ? (int)$parent->attr('value') : 0]);
+    }
+
+    /**
+     * After saving a draw: create the requested page, publish the created page together with the draw
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookDrawPage(HookEvent $event): void
+    {
+        $draw = $event->arguments(0);
+        if (!$draw instanceof Page || !$draw->id || !$draw->template || $draw->template->name !== self::TEMPLATE) {
+            return;
+        }
+        $request = $draw->get('_fpdPageRequest');
+        if (is_array($request)) {
+            $draw->setQuietly('_fpdPageRequest', null);
+            if ($this->createDrawPage($draw, (array)$request['titles'], (int)$request['parent'])) {
+                return; // created published or unpublished as the draw
+            }
+        }
+        $this->publishDrawPage($draw);
+    }
+
+    /**
+     * Fields "Page of the prize draw" in the page editor of a draw: create a page with the draw, or the link to it
+     * @param Page $draw
+     * @return Inputfield[]
+     * @throws WireException
+     */
+    public function buildPageInputfields(Page $draw): array
+    {
+        $modules = $this->wire('modules');
+        $sanitizer = $this->wire('sanitizer');
+        $page = $this->getCreatedPage($draw);
+        if ($page) {
+            /** @var InputfieldMarkup $f */
+            $f = $modules->get('InputfieldMarkup');
+            $f->attr('name', 'fpd_page_info');
+            $f->label = $this->_('Created page');
+            $data = $draw->meta(self::PAGE_META);
+            $status = !$page->isUnpublished() ? $this->_('Published.')
+                : (is_array($data) && !empty($data['publish']) ? $this->_('Unpublished: it is published together with the prize draw.') : $this->_('Unpublished.'));
+            $f->value = '<p><a href="' . $sanitizer->entities($page->url) . '" target="_blank">' . $sanitizer->entities((string)$page->get('title|name')) . '</a>'
+                . ' (' . $sanitizer->entities($page->url) . ') · <a href="' . $sanitizer->entities($page->editUrl) . '">' . $sanitizer->entities($this->_('Edit')) . '</a></p>'
+                . '<p>' . $sanitizer->entities($status) . '</p>';
+            $f->notes = $this->_('The page is never deleted automatically. If you do not need it any more, delete it in the page tree.');
+            return [$f];
+        }
+        $template = $this->getPageTemplate();
+        if (!$template) {
+            /** @var InputfieldMarkup $f */
+            $f = $modules->get('InputfieldMarkup');
+            $f->attr('name', 'fpd_page_info');
+            $f->label = $this->_('Page of the prize draw');
+            $f->value = '<p>' . $sanitizer->entities($this->_('To create a page together with the prize draw, choose the template and the parent page in the module configuration (tab "Participation").')) . '</p>'
+                . '<p><a href="' . $sanitizer->entities($this->wire('config')->urls->admin . 'module/edit?name=' . $this->className()) . '">' . $sanitizer->entities($this->_('Module configuration')) . '</a></p>';
+            return [$f];
+        }
+        $inputfields = [];
+        /** @var InputfieldCheckbox $f */
+        $f = $modules->get('InputfieldCheckbox');
+        $f->attr('name', 'fpd_page_create');
+        $f->label = $this->_('Create a page for this prize draw');
+        $f->description = sprintf($this->_('When saving, a page with the template "%s" is created that shows this prize draw. It stays unpublished as long as the prize draw is a draft and is published together with it.'), $template->name);
+        $notes = [$this->_('The page is created only once and never deleted automatically.')];
+        $showing = [];
+        foreach ($this->getShowingPages($draw) as $other) {
+            $showing[] = (string)$other->get('title|name') . ' (' . $other->url . ')';
+        }
+        if ($showing) {
+            $notes[] = $this->_('Already shown on:') . ' ' . implode(', ', $showing);
+        }
+        $f->notes = implode("\n", $notes);
+        $inputfields[] = $f;
+
+        /** @var InputfieldText $f */
+        $f = $modules->get('InputfieldText');
+        $f->attr('name', 'fpd_page_title');
+        $f->label = $this->_('Title of the page');
+        $f->description = $this->_('Empty: the title of the prize draw.');
+        $f->showIf = 'fpd_page_create=1';
+        $f->columnWidth = 50;
+        $f->attr('value', '');
+        $languages = $this->wire('languages');
+        if ($this->hasLanguageFields() && $languages && count($languages) > 1) {
+            $f->useLanguages = true;
+            foreach ($languages as $language) {
+                if (!$language->isDefault()) {
+                    $f->set('value' . $language->id, '');
+                }
+            }
+        }
+        $inputfields[] = $f;
+
+        /** @var InputfieldPageListSelect $f */
+        $f = $modules->get('InputfieldPageListSelect');
+        $f->attr('name', 'fpd_page_parent');
+        $f->label = $this->_('Parent page');
+        $f->description = $this->_('The page is created below this page.');
+        $f->showIf = 'fpd_page_create=1';
+        $f->columnWidth = 50;
+        $f->attr('value', (int)$this->getPageParent()->id);
+        $inputfields[] = $f;
+        return $inputfields;
+    }
+
+    /**
+     * Module configuration: template and parent of the pages that are created together with a draw
+     * @return InputfieldFieldset
+     * @throws WireException
+     */
+    protected function buildPageFieldset(): InputfieldFieldset
+    {
+        $modules = $this->wire('modules');
+        /** @var InputfieldFieldset $fs */
+        $fs = $modules->get('InputfieldFieldset');
+        $fs->attr('name', 'pageFieldset');
+        $fs->label = $this->_('Create a page together with a prize draw');
+        $fs->description = $this->_('In the page editor of a prize draw you can create a page that shows it (box "Page of the prize draw"). Here you choose its template and where it is created.');
+
+        /** @var InputfieldSelect $f */
+        $f = $modules->get('InputfieldSelect');
+        $f->attr('name', 'pageTemplate');
+        $f->label = $this->_('Template of the page');
+        $f->description = sprintf($this->_('Only templates with the field %s. In the template file the prize draw is output with renderComplete().'), self::SELECT_FIELD);
+        $field = $this->wire('fields')->get(self::SELECT_FIELD);
+        $count = 0;
+        if ($field) {
+            foreach ($field->getTemplates() as $template) {
+                if ($template->name !== self::TEMPLATE) {
+                    $f->addOption($template->name, $template->label ? $template->label . ' (' . $template->name . ')' : $template->name);
+                    $count++;
+                }
+            }
+        }
+        $f->notes = $count
+            ? $this->_('Empty: the template with the field, if there is only one.')
+            : sprintf($this->_('No template has the field %s yet (Setup > Templates).'), self::SELECT_FIELD);
+        $f->attr('value', (string)$this->get('pageTemplate'));
+        $f->columnWidth = 50;
+        $fs->add($f);
+
+        /** @var InputfieldPageListSelect $f */
+        $f = $modules->get('InputfieldPageListSelect');
+        $f->attr('name', 'pageParent');
+        $f->label = $this->_('Parent page');
+        $f->description = $this->_('The pages are created below this page. It can be changed for each prize draw.');
+        $f->notes = $this->_('Empty: the home page.');
+        $f->attr('value', (int)$this->get('pageParent') ?: '');
+        $f->columnWidth = 50;
+        $fs->add($f);
+        return $fs;
     }
 
     /**
@@ -3254,6 +3646,171 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 $inputfield->error($error);
             }
         }
+
+        $inputfield = $form->getChildByName('fpd_extra_fields');
+        if ($inputfield && $this->keepExtraFieldsOfRunningDraw($page)) {
+            $inputfield->error($this->extraFieldsLockedText() . ' ' . $this->_('Your change of the fields was not saved.'));
+            return;
+        }
+        foreach ($inputfield ? $this->checkExtraFieldsInAllLanguages($page) : [] as $error) {
+            $inputfield->error($error);
+        }
+    }
+
+    /**
+     * Can the additional form fields still be changed? Not after the start of participation (published draw) or as
+     * soon as somebody has taken part: everybody has to answer the same fields. Labels and the texts of the options
+     * may still be corrected.
+     * @param Page $draw
+     * @param int|null $now
+     * @return bool true: no fields may be added, removed or changed (type, required, number of options)
+     */
+    public function extraFieldsLocked(Page $draw, ?int $now = null): bool
+    {
+        if (!$draw->id) {
+            return false;
+        }
+        $saved = $this->wire('pages')->getFresh($draw->id); // the stored values, not those of the form
+        if (!$saved->id) {
+            return false;
+        }
+        $started = !$this->isDraft($saved) && (int)$saved->getUnformatted('fpd_start') > 0 && (int)$saved->getUnformatted('fpd_start') <= ($now ?? time());
+        return $started || $this->participants()->countByDraw((int)$draw->id) > 0;
+    }
+
+    /** @return string why the additional form fields cannot be changed */
+    protected function extraFieldsLockedText(): string
+    {
+        return $this->_('The participation has already started: fields can no longer be added, removed or changed (type, required field, number of options), so that all participants answer the same fields. Only the labels and the texts of the options can be corrected.');
+    }
+
+    /**
+     * Page editor: a running draw keeps its additional form fields. If the structure was changed, the stored value
+     * (all languages) is put back before the page is saved.
+     * @param Page $page
+     * @return bool true if a change was undone
+     */
+    public function keepExtraFieldsOfRunningDraw(Page $page): bool
+    {
+        if (!$page->hasField('fpd_extra_fields') || !$this->extraFieldsLocked($page)) {
+            return false;
+        }
+        $saved = $this->wire('pages')->getFresh($page->id);
+        $structure = fn(Page $draw) => $this->inLanguage(0, fn() => Rules::extraFieldsStructure(Rules::parseExtraFields((string)$draw->getUnformatted('fpd_extra_fields'))));
+        if ($structure($page) === $structure($saved)) {
+            return false;
+        }
+        $saved->of(false);
+        $old = $saved->get('fpd_extra_fields');
+        $value = $page->getUnformatted('fpd_extra_fields');
+        if (is_object($value) && method_exists($value, 'setLanguageValue') && is_object($old) && method_exists($old, 'getLanguageValue')) {
+            foreach ($this->wire('languages') ?: [] as $language) {
+                $value->setLanguageValue($language, (string)$old->getLanguageValue($language));
+            }
+            $page->trackChange('fpd_extra_fields');
+        } else {
+            $page->set('fpd_extra_fields', (string)$old);
+        }
+        return true;
+    }
+
+    /**
+     * Check the additional form fields in the default language and in every other language (an empty language uses
+     * the default): other languages need as many fields and options as the default language
+     * @param Page $page
+     * @return array error messages
+     */
+    public function checkExtraFieldsInAllLanguages(Page $page): array
+    {
+        $read = fn() => [
+            'fields' => Rules::parseExtraFields((string)$page->getUnformatted('fpd_extra_fields')),
+            'language' => $this->getCurrentLanguageId() ? (string)$this->wire('user')->language->get('title|name') : '',
+        ];
+        $values = $this->hasLanguageFields() ? $this->inAllLanguages($read) : [0 => $read()];
+        $default = $values[0]['fields'] ?? [];
+        $messages = [];
+        foreach (Rules::checkExtraFields($default) as $problem) {
+            $messages[] = sprintf(match ($problem['problem']) {
+                'label' => $this->_('Additional form fields, line %d: please enter a label before the first |.'),
+                'type' => $this->_('Additional form fields, line %d: unknown type. Possible types: text, textarea, select, checkbox.'),
+                'options' => $this->_('Additional form fields, line %d: a select needs at least two options, separated by commas.'),
+                default => $this->_('Additional form fields, line %d: this label is already used.'),
+            }, $problem['line']);
+        }
+        foreach ($values as $languageId => $value) {
+            if (!$languageId || !$value['fields'] || $value['fields'] === $default) {
+                continue;
+            }
+            $prefix = $value['language'] !== '' ? $value['language'] . ': ' : '';
+            if (count($value['fields']) !== count($default)) {
+                $messages[] = $prefix . $this->_('Please enter the same additional form fields in the same order as in the default language.');
+                continue;
+            }
+            foreach ($default as $index => $field) {
+                $other = $value['fields'][$index];
+                if ($field['type'] === 'select' && count($other['options']) !== count($field['options'])) {
+                    $messages[] = $prefix . sprintf($this->_('Additional form fields, line %d: please enter as many options as in the default language, in the same order.'), $other['line']);
+                }
+            }
+        }
+        return $messages;
+    }
+
+    /**
+     * The additional form fields of a draw in the language of the user (only valid fields)
+     * @param Page $draw
+     * @return array [['label', 'type', 'required', 'options', 'defaultLabel', 'defaultOptions'], ...]
+     */
+    public function getExtraFields(Page $draw): array
+    {
+        $read = fn() => Rules::parseExtraFields((string)$draw->getUnformatted('fpd_extra_fields'));
+        $default = $this->inLanguage(0, $read);
+        $invalid = array_flip(array_column(Rules::checkExtraFields($default), 'line'));
+        $translated = Rules::translateExtraFields($default, $this->getCurrentLanguageId() ? $read() : $default);
+        $fields = [];
+        foreach ($translated as $index => $field) {
+            if (!isset($invalid[$field['line']])) {
+                $fields[] = $field + ['defaultLabel' => $default[$index]['label'], 'defaultOptions' => $default[$index]['options']];
+            }
+        }
+        return $fields;
+    }
+
+    /**
+     * The answers of the additional form fields for the database: label and option in the default language, so that
+     * the answers of all languages are the same
+     * @param Page $draw
+     * @param array $values index of the field (see getExtraFields) => value from the form (select: index of the option)
+     * @return array [['label' => 'City', 'type' => 'text', 'value' => 'Linz'], ...]
+     */
+    public function extraFieldValues(Page $draw, array $values): array
+    {
+        $result = [];
+        foreach ($this->getExtraFields($draw) as $index => $field) {
+            $value = trim((string)($values[$index] ?? ''));
+            $value = match ($field['type']) {
+                'select' => ctype_digit($value) ? (string)($field['defaultOptions'][(int)$value] ?? '') : '',
+                'checkbox' => $value !== '' && $value !== '0' ? '1' : '',
+                'textarea' => mb_substr($value, 0, 2000),
+                default => mb_substr($value, 0, 255),
+            };
+            $result[] = ['label' => $field['defaultLabel'], 'type' => $field['type'], 'value' => $value];
+        }
+        return $result;
+    }
+
+    /**
+     * The additional details of a participant as label and text (checkbox: yes/no)
+     * @param array $row participant
+     * @return array [[label, text], ...]
+     */
+    public function extraDetails(array $row): array
+    {
+        $details = [];
+        foreach (Rules::decodeExtra($row['extra'] ?? null) as $item) {
+            $details[] = [$item['label'], $item['type'] === 'checkbox' ? ($item['value'] !== '' ? $this->_('yes') : $this->_('no')) : $item['value']];
+        }
+        return $details;
     }
 
     /**
@@ -4092,7 +4649,8 @@ JS;
     /**
      * Save a new participant and send the confirmation email (double opt-in)
      * @param Page $draw
-     * @param array $data firstname, lastname, email, answer (free text or index of the option),
+     * @param array $data firstname, lastname, email, answer (free text or index of the option), extra (values of the
+     *     additional form fields by their index, select: index of the option),
      *     publish (bool: consent to publish the first name and the initial of the last name as a winner, default no)
      * @return bool
      */
@@ -4131,6 +4689,7 @@ JS;
                 'lastname' => $data['lastname'] ?? '',
                 'answer' => $answer,
                 'answer_correct' => $correct,
+                'extra' => $this->extraFieldValues($draw, (array)($data['extra'] ?? [])),
                 'token' => $hash,
                 'page_id' => $pageId,
                 'language_id' => $this->getCurrentLanguageId(),
@@ -5134,13 +5693,13 @@ JS;
             // sent by a partner company: pass on name and address, no congratulation letter (nothing can be enclosed)
             return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
                 $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nThis prize is sent by {partner}. Please pass on the name and the postal address of the winner to {partner}:\n\n{winner}\n{address}\n\nPhone: {phone}")
-                . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as passed on on the management page.') . "\n\n" . $this->_('Passed on to {partner}? Mark it with this link (you are asked for your password): {shippedlink}') : ''),
+                . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as passed on on the management page.') . "\n\n" . $this->_('Passed on to {partner}? Then mark it (you are asked for your password): {shippedlink}') : ''),
                 ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'], 'partner' => $partner,
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 [
                     'prize' => ['<strong>' . $this->wire('sanitizer')->entities($prizeTitle) . '</strong>', $prizeTitle],
                     'address' => [nl2br($this->wire('sanitizer')->entities($address)), $address],
-                ], [], $this->shippedLinkValues($draw, $winner));
+                ], [], $this->shippedLinkValues($draw, $winner, $this->_('Prize has been passed on')));
         }
         // the congratulation letter (Word) for the shipment, as attachment
         $letter = $this->sendsLetters() ? $this->letterFile($draw, $winner) : null;
@@ -5149,7 +5708,7 @@ JS;
                 ($this->tracksShipping()
                     ? $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now. Mark it as sent on the management page.")
                     : $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now."))
-                . ($this->tracksShipping() ? "\n\n" . $this->_('Prize sent? Mark it with this link (you are asked for your password): {shippedlink}') : '')
+                . ($this->tracksShipping() ? "\n\n" . $this->_('Prize sent? Then mark it (you are asked for your password): {shippedlink}') : '')
                 . ($letter ? "\n\n" . $this->_('The congratulation letter to the winner is attached as a Word file. Please delete it together with this email once the prize has been sent.') : ''),
                 ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
@@ -5158,7 +5717,7 @@ JS;
                     'address' => [nl2br($this->wire('sanitizer')->entities($address)), $address],
                 ],
                 $letter ? [$letter['path'] => $letter['filename']] : [],
-                $this->shippedLinkValues($draw, $winner)
+                $this->shippedLinkValues($draw, $winner, $this->_('Prize has been sent'))
             );
         } finally {
             if ($letter) {
@@ -5503,13 +6062,23 @@ JS;
             $carrier = $partner !== '' ? '' : trim((string)($winner['carrier'] ?? ''));
             $trackingUrl = $partner !== '' ? '' : $this->trackingUrl($winner);
             $body = $this->getDrawMailText($draw, 'shipped', $partner !== '' ? 'bodypartner' : 'body');
+            // the tracking number always as text above the button, so that it can also be entered by hand
             if ($tracking !== '' && !str_contains($body, '{tracking}')) {
-                $body .= "\n\n" . ($carrier !== '' ? $this->_('Sent with {carrier}, tracking number: {tracking}') : $this->_('Tracking number of the shipment: {tracking}'));
+                $line = $carrier !== '' ? $this->_('Sent with {carrier}, tracking number: {tracking}') : $this->_('Tracking number of the shipment: {tracking}');
+                $position = strpos($body, '{trackinglink}');
+                if ($position === false) {
+                    $body .= "\n\n" . $line;
+                } else {
+                    // own text with only the link: the number in a line before the line with the link
+                    $lineStart = (int)strrpos(substr($body, 0, $position), "\n");
+                    $body = $lineStart > 0 ? substr($body, 0, $lineStart) . "\n" . $line . substr($body, $lineStart) : $line . "\n" . $body;
+                }
             }
             if ($trackingUrl !== '' && !str_contains($body, '{trackinglink}')) {
-                $body .= "\n" . $this->_('Track the shipment: {trackinglink}');
+                $body .= "\n" . $this->_('You can follow the shipment here: {trackinglink}');
             }
-            $link = $trackingUrl !== '' ? '<a href="' . $this->wire('sanitizer')->entities($trackingUrl) . '">' . $this->wire('sanitizer')->entities($trackingUrl) . '</a>' : '';
+            // HTML version: a button on its own line instead of the long address
+            $link = $trackingUrl !== '' ? $this->mailButton($trackingUrl, $this->_('Track the shipment')) : '';
             return $this->sendMail(
                 (string)$winner['email'],
                 $this->getDrawMailText($draw, 'shipped', $partner !== '' ? 'subjectpartner' : 'subject'),
@@ -6207,7 +6776,7 @@ JS;
             . $p($this->_('We process your personal data to carry out and complete the prize draw properly, in particular to confirm your participation, to draw and inform the winners and to hand over the prizes. To carry out the prize draw, we collect and store:'))
             . '<ul>'
             . $li($this->_('First name, last name and email address'))
-            . '<li>{genderitem}</li><li>{ageitem}</li><li>{answeritem}</li><li>{winneritem}</li>'
+            . '<li>{genderitem}</li><li>{ageitem}</li><li>{answeritem}</li><li>{extraitem}</li><li>{winneritem}</li>'
             . $li($this->_('Language of the page, time of the registration and of the confirmation of the email address'))
             . '</ul>'
             . $p($this->_('Providing the data marked as required is necessary for participation in the prize draw. Without it, participation is not possible.'))
@@ -6258,7 +6827,8 @@ JS;
      * without any draw everything is mentioned)
      * @param Page|null $draw
      * @return array ['age' => bool, 'question' => bool, 'claims' => bool, 'shipping' => bool, 'ownshipping' => bool,
-     *     'partners' => string[] (partner companies that send prizes directly to the winners)]
+     *     'partners' => string[] (partner companies that send prizes directly to the winners),
+     *     'extra' => string[] (labels of the additional form fields)]
      */
     public function getPrivacyFacts(?Page $draw = null): array
     {
@@ -6273,10 +6843,13 @@ JS;
             }
         }
         if (!$draws) {
-            return ['age' => true, 'question' => true, 'claims' => true, 'shipping' => true, 'ownshipping' => true, 'partners' => []];
+            return ['age' => true, 'question' => true, 'claims' => true, 'shipping' => true, 'ownshipping' => true, 'partners' => [], 'extra' => []];
         }
-        $facts = ['age' => false, 'question' => false, 'claims' => false, 'shipping' => false, 'ownshipping' => false, 'partners' => []];
+        $facts = ['age' => false, 'question' => false, 'claims' => false, 'shipping' => false, 'ownshipping' => false, 'partners' => [], 'extra' => []];
         foreach ($draws as $page) {
+            foreach ($this->getExtraFields($page) as $field) {
+                $facts['extra'][mb_strtolower($field['label'])] = $field['label'];
+            }
             $facts['age'] = $facts['age'] || (int)$page->getUnformatted('fpd_min_age') > 0;
             $facts['question'] = $facts['question'] || trim((string)$page->getUnformatted('fpd_question')) !== '';
             if ($this->getClaimDays($page) > 0) {
@@ -6286,6 +6859,7 @@ JS;
                 $facts['partners'] = array_values(array_unique(array_merge($facts['partners'], $this->getPrizePartners($page))));
             }
         }
+        $facts['extra'] = array_values($facts['extra']);
         return $facts;
     }
 
@@ -6315,6 +6889,7 @@ JS;
             'ageitem' => $ageItem = $facts['age'] ? $e($this->_('Confirmation that you have reached the minimum age, if the prize draw has one (the date of birth is not asked)')) : '',
             'birthdateitem' => $ageItem, // old name of {ageitem} in own texts
             'answeritem' => $facts['question'] ? $e($this->_('Your answer to the prize question, if the prize draw has one')) : '',
+            'extraitem' => $facts['extra'] ? $e(sprintf($this->_('Further details that you enter in the participation form: %s'), implode(', ', $facts['extra']))) : '',
             'winneritem' => !$facts['claims'] ? '' : $e($facts['shipping']
                 ? $this->_('In case of a win: postal address for prizes sent by post and, voluntarily, a phone number')
                 : $this->_('In case of a win, voluntarily: a phone number')),
@@ -6472,6 +7047,7 @@ JS;
             [$this->_('Last name'), (string)$row['lastname']],
             [$this->_('Date of birth'), $row['birthdate'] ? $this->formatDate((int)strtotime((string)$row['birthdate'])) : ''],
             [$this->_('Answer to the prize question'), (string)($row['answer'] ?? '')],
+            ...$this->extraDetails($row),
             [$this->_('Language'), $language && $language->id ? (string)($language->title ?: $language->name) : ''],
             [$this->_('Registered on'), $date($row['created'])],
             [$this->_('Email address confirmed on'), (int)$row['status'] === ParticipantRepository::STATUS_CONFIRMED ? ($date($row['confirmed_at']) ?: $this->_('yes')) : $this->_('not confirmed')],
@@ -6532,7 +7108,12 @@ JS;
         $data = ['email' => mb_strtolower(trim($email)), 'created' => date('c'), 'prize_draws' => []];
         foreach ($entries as $entry) {
             $row = array_intersect_key($entry['row'], array_flip($keep));
-            $data['prize_draws'][] = ['prize_draw' => $entry['title']] + array_filter($row, fn($value) => $value !== null && $value !== '');
+            $extra = [];
+            foreach ($this->extraDetails($entry['row']) as [$label, $value]) {
+                $extra[$label] = $value;
+            }
+            $data['prize_draws'][] = ['prize_draw' => $entry['title']] + array_filter($row, fn($value) => $value !== null && $value !== '')
+                + ($extra ? ['additional_details' => $extra] : []);
         }
         return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
@@ -6696,21 +7277,37 @@ JS;
     }
 
     /**
-     * Placeholder {shippedlink} of each manager for notifyManager()
+     * Placeholder {shippedlink} of each manager for notifyManager(): the link in the text version, a button in the
+     * HTML version
      * @param Page $draw
      * @param array $winner
+     * @param string $label text of the button
      * @return callable|null null if the prizes are not marked as sent
      */
-    protected function shippedLinkValues(Page $draw, array $winner): ?callable
+    protected function shippedLinkValues(Page $draw, array $winner, string $label): ?callable
     {
         if (!$this->tracksShipping()) {
             return null;
         }
-        return function (User $manager) use ($draw, $winner): array {
+        return function (User $manager) use ($draw, $winner, $label): array {
             $url = $this->getShippedUrl($draw, $winner, $manager);
-            $e = $this->wire('sanitizer')->entities($url);
-            return [['shippedlink' => $url], ['shippedlink' => ['<a href="' . $e . '">' . $e . '</a>', $url]]];
+            return [['shippedlink' => $url], ['shippedlink' => [$this->mailButton($url, $label), $url]]];
         };
+    }
+
+    /**
+     * A button for the HTML version of an email: on its own line with space above and below (inline styles, as email
+     * programs ignore style sheets; a span, because the text can be inside a paragraph)
+     * @param string $url
+     * @param string $label
+     * @return string HTML
+     */
+    public function mailButton(string $url, string $label): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        return '<span style="display:block;margin:24px 0">'
+            . '<a href="' . $sanitizer->entities($url) . '" style="display:inline-block;padding:12px 24px;background-color:#2e7d32;color:#ffffff;'
+            . 'text-decoration:none;font-weight:bold;border-radius:6px;line-height:1.3">' . $sanitizer->entities($label) . '</a></span>';
     }
 
     /**
@@ -6967,11 +7564,9 @@ JS;
                 'label' => $this->_('Prize sent (with "Inform the winners about the shipping")'),
                 'parts' => [
                     'subject' => [$subject, $this->_('Your prize from "{title}" is on its way'), 1],
-                    'body' => [$text, $this->_("Hello {firstname},\n\ngood news: your {place} prize in \"{title}\" has just been sent:\n\n{prize}\n\nIt will be delivered to the following address:\n\n{address}\n\nWe hope you enjoy it!") . "\n\n"
-                        . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}'), 9],
+                    'body' => [$text, $this->_("Hello {firstname},\n\ngood news: your {place} prize in \"{title}\" has just been sent:\n\n{prize}\n\nIt will be delivered to the following address:\n\n{address}\n\nWe hope you enjoy it!"), 9],
                     'subjectpartner' => [$this->_('Subject for prizes sent by a partner company'), $this->_('Your prize from "{title}" will be sent by {partner}'), 1],
-                    'bodypartner' => [$this->_('Text for prizes sent by a partner company'), $this->_("Hello {firstname},\n\ngood news: we have passed on your shipping details for your {place} prize in \"{title}\" to {partner}:\n\n{prize}\n\nYour prize will be sent from there to the following address:\n\n{address}\n\nWe hope you enjoy it!") . "\n\n"
-                        . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}'), 9],
+                    'bodypartner' => [$this->_('Text for prizes sent by a partner company'), $this->_("Hello {firstname},\n\ngood news: we have passed on your shipping details for your {place} prize in \"{title}\" to {partner}:\n\n{prize}\n\nYour prize will be sent from there to the following address:\n\n{address}\n\nWe hope you enjoy it!"), 9],
                 ],
                 'placeholders' => $common . ', {place}, {prize}, {address}, {partner}, {tracking}, {carrier}, {trackinglink}',
             ],
@@ -7690,8 +8285,19 @@ JS;
     public function winnersCsv(Page $draw): string
     {
         $rows = [];
-        foreach ($this->participants()->winners((int)$draw->id) as $winner) {
+        $winners = $this->participants()->winners((int)$draw->id);
+        $extraLabels = []; // one column per additional form field
+        foreach ($winners as $winner) {
+            foreach ($this->extraDetails($winner) as [$label]) {
+                $extraLabels[$label] = $label;
+            }
+        }
+        foreach ($winners as $winner) {
             $prize = $this->getPrizeForPlace($draw, (int)$winner['place']);
+            $extra = array_fill_keys(array_keys($extraLabels), '');
+            foreach ($this->extraDetails($winner) as [$label, $value]) {
+                $extra[$label] = $value;
+            }
             $rows[] = [
                 $winner['place'],
                 (string)($prize['title'] ?? ''),
@@ -7700,6 +8306,7 @@ JS;
                 $winner['lastname'],
                 $winner['email'],
                 $winner['answer'] ?? '',
+                ...array_values($extra),
                 $winner['notified_at'] ?? '',
                 $winner['claimed_at'] ?? '',
                 $winner['street'] ?? '',
@@ -7717,7 +8324,7 @@ JS;
         }
         $header = [
             $this->_('Place'), $this->_('Prize'), $this->_('Salutation'), $this->_('First name'), $this->_('Last name'), $this->_('Email'),
-            $this->_('Answer'), $this->_('Notified at'),
+            $this->_('Answer'), ...array_values($extraLabels), $this->_('Notified at'),
             $this->_('Prize confirmed'), $this->_('Street and house number'), $this->_('Postal code'), $this->_('City'),
             $this->_('Country'), $this->_('Phone number'),
         ];
@@ -8115,7 +8722,7 @@ JS;
         $f->attr('name', 'privacyTemplate');
         $f->label = $this->_('Own text for the privacy policy');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
-        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end.');
+        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end.');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'privacyTemplate');
         $fs->add($f);
@@ -8209,6 +8816,7 @@ JS;
                 ? $sanitizer->entities($this->_('Templates with the field:')) . ' ' . implode(', ', $using)
                 : $sanitizer->entities($this->_('No template has the field yet.'))) . '</p>';
         $inputfields->add($f);
+        $inputfields->add($this->buildPageFieldset());
 
         /** @var InputfieldCheckboxes $f */
         $f = $modules->get('InputfieldCheckboxes');
@@ -8482,6 +9090,7 @@ JS;
             'privacySample' => ['file-text-o', 'pink'],
             'emailTemplate' => ['envelope-o', 'teal'],
             'selectFieldInfo' => ['gift', 'cyan'],
+            'pageFieldset' => ['file-o', 'cyan'],
             'adminRoles' => ['user-circle', 'indigo'],
             'dateFormat' => ['calendar', 'blue'],
             'timeFormat' => ['clock-o', 'blue'],
@@ -8601,7 +9210,7 @@ JS;
     {
         return [
             'general' => [$this->_('General'), ['senderEmail', 'senderName', 'returnEmail', 'organizer', 'adminRoles', 'formatsFieldset'], 'cog'],
-            'participation' => [$this->_('Participation'), ['askGender', 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo'], 'users'],
+            'participation' => [$this->_('Participation'), ['askGender', 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo', 'pageFieldset'], 'users'],
             'draw' => [$this->_('Drawing'), ['drawReminderAfterHours', 'escalateAfterDays', 'fallbackDrawAfterDays'], 'random'],
             'shipping' => [$this->_('Prizes and shipping'), ['trackShipping', 'shippingMail', 'shipReminderDays', 'carriers', 'letterFieldset'], 'truck'],
             'mails' => [$this->_('Emails'), ['emailTemplate', 'emailLinkAnchor', 'mailTextsFieldset', 'batchFieldset'], 'envelope-o'],
@@ -8803,6 +9412,15 @@ JS;
                 'description' => $this->_('Separate several correct answers with |, e.g. "Vienna|Wien". Upper/lower case and spaces do not matter.'),
                 'showIf' => "fpd_question!='', fpd_answer_free=1",
                 'columnWidth' => 70,
+            ],
+            'fpd_extra_fields' => [
+                'type' => 'FieldtypeTextarea',
+                'label' => $this->_('Additional form fields'),
+                // the asterisk is escaped: descriptions are formatted with Markdown, a bare * would start italics
+                'description' => $this->_('Optional fields of the participation form, shown before the confirmation of the minimum age. One field per line: label | type | \\* (required field) | options. Types: text, textarea, select (options separated by commas), checkbox.'),
+                'notes' => $this->_('Examples: "City | text | \\*", "Comment | textarea", "T-shirt size | select | \\* | S, M, L", "I am a customer | checkbox". Multi-language sites: the same fields in the same order in every language, only label and options translated (type and required field come from the default language). The answers are shown with the winners, in the winners CSV and in the answer to a data protection request.'),
+                'collapsed' => Inputfield::collapsedBlank,
+                'rows' => 4,
             ],
             'fpd_mail_winner_subject' => [
                 'type' => 'FieldtypeText',
@@ -9237,7 +9855,7 @@ JS;
      * the description of the prizes (repeater). The reason of a cancellation stays one text: it is entered once on the
      * management page and sent at once.
      */
-    public const LANGUAGE_FIELDS = ['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers',
+    public const LANGUAGE_FIELDS = ['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_extra_fields',
         'fpd_mail_winner_subject', 'fpd_mail_winner_body', 'fpd_mail_loser_subject', 'fpd_mail_loser_body', 'fpd_prize_title', 'fpd_prize_description'];
 
     /**

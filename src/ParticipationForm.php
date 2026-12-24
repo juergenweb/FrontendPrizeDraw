@@ -20,7 +20,9 @@ use FrontendForms\InputText;
 use FrontendForms\Link;
 use FrontendForms\Name;
 use FrontendForms\Privacy;
+use FrontendForms\Select;
 use FrontendForms\Surname;
+use FrontendForms\Textarea;
 use ProcessWire\FrontendPrizeDraw;
 use ProcessWire\Page;
 use Valitron\Validator;
@@ -30,6 +32,7 @@ class ParticipationForm extends Form
     protected Page $draw;
     protected FrontendPrizeDraw $module;
     protected bool $registered = false; // true after a valid submission was saved
+    protected array $extraFields = []; // additional form fields of the draw, see FrontendPrizeDraw::getExtraFields()
 
     /**
      * @param Page $draw the prize draw
@@ -81,6 +84,40 @@ class ParticipationForm extends Form
             $email->setNotes($this->_('The email address of your user account is used.'));
         }
         $this->add($email);
+
+        // additional form fields of the draw (before the minimum age)
+        $this->extraFields = $module->getExtraFields($draw);
+        foreach ($this->extraFields as $index => $field) {
+            $name = 'extra' . $index;
+            switch ($field['type']) {
+                case 'textarea':
+                    $input = new Textarea($name);
+                    $input->setRule('lengthMax', 2000);
+                    break;
+                case 'select':
+                    $input = new Select($name);
+                    $input->addEmptyOption($this->_('Please select'));
+                    foreach ($field['options'] as $option => $label) {
+                        $input->addOption($label, (string)$option);
+                    }
+                    $input->setRule('in', array_map('strval', array_keys($field['options'])));
+                    break;
+                case 'checkbox':
+                    $input = new InputCheckbox($name);
+                    break;
+                default:
+                    $input = new InputText($name);
+                    $input->setRule('lengthMax', 255);
+            }
+            $input->setLabel($field['label']);
+            if ($field['required']) {
+                $rule = $input->setRule('required');
+                if ($field['type'] === 'checkbox') {
+                    $rule->setCustomMessage($this->_('Please tick this box.'));
+                }
+            }
+            $this->add($input);
+        }
 
         $minAge = (int)$draw->getUnformatted('fpd_min_age');
         if ($minAge > 0) {
@@ -225,6 +262,7 @@ class ParticipationForm extends Form
                 // logged in: always the address of the account, even if the readonly field was manipulated
                 'email' => $this->module->getUserEmail() ?: (string)$this->getValue('email'),
                 'answer' => (string)($this->getValue('answer') ?? ''),
+                'extra' => array_map(fn($index) => (string)($this->getValue('extra' . $index) ?? ''), array_keys($this->extraFields)),
                 'publish' => !empty($this->getValue('publish')),
             ]);
             if (!$this->registered) {
