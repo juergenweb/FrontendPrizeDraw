@@ -95,8 +95,20 @@
         "0d10fbbc442553773cf16bddae505c39": {
             "text": "an %s weitergeben"
         },
-        "aba773ee05f7bcc1b0d70093870eb2e1": {
-            "text": "Hallo {name},\n\ndiese bestätigten Preise von „{title}“ sind noch nicht als versendet markiert:\n\n{prizes}\n\nHast du sie schon versendet? Markiere sie mit diesem Link (du wirst einmal nach deinem Passwort gefragt): {shippedlink}"
+        "2c7799696bb8d83187db69442f6fbc68": {
+            "text": "Hallo {name},\n\ndieser bestätigte Preis von „{title}“ ist noch nicht als versendet markiert:\n\n{prizes}\n\nWurde der Preis schon versendet? Dann markiere ihn als versendet, indem du auf den Link klickst. Danach wirst du aufgefordert, dein Passwort einzugeben. {shippedlink}"
+        },
+        "0593d90b7fa8ae57c4a1faf160e195b0": {
+            "text": "Hallo {name},\n\ndiese bestätigten Preise von „{title}“ sind noch nicht als versendet markiert:\n\n{prizes}\n\nWurden die Preise schon versendet? Dann markiere sie als versendet, indem du auf den Link klickst. Danach wirst du aufgefordert, dein Passwort einzugeben und alle Preise auszuwählen, die bereits versendet wurden. {shippedlink}"
+        },
+        "5bffd35d0c5c7c5f84b26b75dcea7988": {
+            "text": "Preis als versendet markieren"
+        },
+        "1712ce3eeec6f9a1733fd89c95a3e220": {
+            "text": "Preise als versendet markieren"
+        },
+        "323855b6a2eca4fb7e2d2ab75b34a2ed": {
+            "text": "Preis noch nicht als versendet markiert"
         },
         "330d67ddf4f0de876ddf2210cd44a15f": {
             "text": "Preise noch nicht als versendet markiert"
@@ -569,8 +581,8 @@
         "7043363a559c6d55131fb0d6835c065c": {
             "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem kurzen Formular weitergeleitet, bei dem du freiwillig eine Telefonnummer für Rückfragen zur Übergabe deines Gewinns angeben kannst:\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
         },
-        "69cbb56d421153aae460cd37b3428948": {
-            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und freiwillig eine Telefonnummer angibst, damit wir dir den Preis zukommen lassen und dich im Bedarfsfall bei Unklarheiten kurzfristig kontaktieren können. Die Daten werden nur zur Abwicklung des Gewinnspiels verwendet und danach gelöscht.\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
+        "87e4dcf52867ee96e8cfda0be311d340": {
+            "text": "Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst.\n\nDanach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und freiwillig eine Telefonnummer angibst, damit wir dir den Preis zukommen lassen und dich im Bedarfsfall bei Unklarheiten kurzfristig kontaktieren können.\n\nDie Daten werden nur zur Abwicklung des Gewinnspiels verwendet und danach gelöscht.\n\n{claimlink}\n\nWenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer."
         },
         "e4791e83c5ee1ac4593489e274c298ae": {
             "text": "Dieser Link ist ungültig."
@@ -602,26 +614,20 @@
         "a6ff2dfda7a839cae83e9c8f00b8315e": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nDieser Preis wird von {partner} versendet. Bitte gib Name und Postanschrift des Gewinners an {partner} weiter:\n\n{winner}\n{address}\n\nTelefon: {phone}"
         },
-        "6391148eb0bc461ba142183f0ea3d81a": {
-            "text": "Markiere den Preis danach in der Verwaltung als weitergegeben."
-        },
-        "9fec5fefb6843bba78498deb36c9a0e1": {
-            "text": "An {partner} weitergegeben? Dann markiere ihn hier (du wirst nach deinem Passwort gefragt): {shippedlink}"
+        "85b6e3ced42bb3daa9cabc68313a82af": {
+            "text": "Markiere ihn danach über den folgenden Link als weitergegeben (dabei wird dein Passwort abgefragt). {shippedlink}"
         },
         "5a7af6eed489e1c466015bcb51bb80ef": {
             "text": "Preis wurde weitergegeben"
         },
-        "63150314294abed2f2ad8af7bca3e8ac": {
-            "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken. Markiere ihn danach auf der Verwaltungsseite als versendet."
-        },
         "a09c5f3e8e0eadfffc1f50e153713c7c": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken."
         },
-        "8cb65116ffc233b29d190120f7b0850f": {
-            "text": "Preis versendet? Dann markiere ihn hier (du wirst nach deinem Passwort gefragt): {shippedlink}"
+        "5329959efa21f70392e740d32e586574": {
+            "text": "Markiere ihn danach über den folgenden Link als versendet (dabei wird dein Passwort abgefragt). {shippedlink}"
         },
-        "ea79280b5ca94dcfc6679fe6431aaae2": {
-            "text": "Der Glückwunschbrief an den Gewinner ist als Word-Datei angehängt. Bitte lösche ihn zusammen mit dieser E-Mail, sobald der Gewinn verschickt ist."
+        "d2f7087450f73fc98fd101b0515e1e51": {
+            "text": "Der Glückwunschbrief an den Gewinner ist als Word-Datei angehängt.\n\nEr enthält personenbezogene Daten. Aus Datenschutzgründen musst du ihn und diese E-Mail löschen, sobald du ihn ausgedruckt hast und der Gewinn verschickt ist, auch aus dem Papierkorb und dem Download-Ordner."
         },
         "3eda0bc5ff20b2ec5463e75bb6710d73": {
             "text": "Preis wurde versendet"
@@ -1361,11 +1367,20 @@
         "8527db885997a877628e72d6549eb520": {
             "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Bitte überprüfe noch einmal deine Daten:\n\n{address}\n\nTelefon: {phone}"
         },
-        "119aa9809dcf895b9dc79296ae13799b": {
-            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail unter folgender Adresse: {contactemail}"
+        "789f7f6910d89500337983c4b9837dc4": {
+            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte umgehend per E-Mail unter folgender Adresse: {contactemail}"
+        },
+        "de18787ebe4d2df3fb9d68f26a05275d": {
+            "text": "Sobald der Preis verschickt wurde, ist leider keine Änderung mehr möglich."
+        },
+        "d19a4bc6afae95433dadf037ba49e33e": {
+            "text": "Dein Preis wird in den nächsten Tagen verschickt."
         },
         "588b2c1d41345b82d063b60cf3a449c0": {
             "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Wir melden uns bald wegen der Übergabe deines Gewinns. Deine Telefonnummer für Rückfragen: {phone}"
+        },
+        "119aa9809dcf895b9dc79296ae13799b": {
+            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail unter folgender Adresse: {contactemail}"
         },
         "59105f3db6cc222207c7054f718f635b": {
             "text": "Text für Preise ohne Versand (z. B. ein Kurs)"
@@ -1541,8 +1556,8 @@
         "931eec31deebe693d9b83af61e74da71": {
             "text": "Die Gewinner konnten nicht automatisch ausgelost werden"
         },
-        "ea2de99a4ce66db5b0226f4392e17265": {
-            "text": "Die Gewinner von „{title}“ konnten nicht automatisch ausgelost werden:\n\n{reasons}\n\nBitte prüfe das Gewinnspiel im Admin."
+        "704bf428d9921189739bb96b3d2c35af": {
+            "text": "Die Gewinner von „{title}“ konnten nicht automatisch ausgelost werden:\n\n{reasons}"
         },
         "003894146d1c0a60a7a3299ae2b2614b": {
             "text": "Hallo {name},\n\ndie Teilnahme an „{title}“ ist am {end} zu Ende gegangen. Die Gewinner hätten automatisch ausgelost werden sollen, das ist aber noch nicht passiert. Wahrscheinlich läuft der Cronjob nicht oder die Auslosung ist blockiert.\n\n{eligible} Teilnehmer warten auf die Auslosung. Bitte prüfe das Gewinnspiel und lose die Gewinner falls nötig manuell aus.\n\nDu bekommst diese Erinnerung jeden Tag, bis die Gewinner ausgelost sind."
@@ -1975,9 +1990,6 @@
         },
         "c72ecd4b55628566f68d4209e866efa4": {
             "text": "Aus: kein Feld und es wird nichts gespeichert (Datenminimierung); {gender} bleibt dann leer, verwende den Platzhalter dann nicht in den E-Mail-Texten."
-        },
-        "1712ce3eeec6f9a1733fd89c95a3e220": {
-            "text": "Preise als versendet markieren"
         },
         "07f299557723ec14e7ce25db4c03ea9e": {
             "text": "Den Button „Preis versendet“ in der Verwaltung anzeigen"

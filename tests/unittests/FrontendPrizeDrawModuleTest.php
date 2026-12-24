@@ -599,7 +599,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame('Own {title}', $module->getMailText('winner', 'subject'), 'own text of the configuration');
         $this->assertStringContainsString('{winnerslink}', $module->getMailText('loser', 'body'));
         $this->assertStringNotContainsString('{winnerslink}', $module->getMailText('loser', 'bodynopage'), 'without a page: no link to the winners');
-        $this->assertStringContainsString('please contact us by email at the following address: {contactemail}', $module->getMailText('claimed', 'body'), 'always with the contact address');
+        $this->assertStringContainsString('please contact us immediately by email at the following address: {contactemail}', $module->getMailText('claimed', 'body'), 'always with the contact address');
 
         $method = new \ReflectionMethod(FrontendPrizeDraw::class, 'withClaimTexts');
         $own = $method->invoke($module, 'Hello {firstname}');

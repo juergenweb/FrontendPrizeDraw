@@ -332,4 +332,14 @@ final class RulesTest extends TestCase
         $this->assertSame([0, 0], Rules::shipTokenIds(5, Rules::withdrawToken(5, 42, 'secret'), 'secret'), 'a withdraw link does not ship');
         $this->assertSame([0, 0], Rules::shipTokenIds(5, 'test', 'secret'));
     }
+
+    public function testInlineParagraphs(): void
+    {
+        $this->assertSame('Our sponsor has <strong>withdrawn</strong>.', Rules::inlineParagraphs('<p>Our sponsor has <strong>withdrawn</strong>.</p>'), 'no block: no extra gap in the email');
+        $this->assertSame('First.<br><br>Second.', Rules::inlineParagraphs("<p>First.</p>\n<p>Second.</p>"), 'an empty line between paragraphs');
+        $this->assertSame('Plain text', Rules::inlineParagraphs('Plain text'));
+        $this->assertSame('<div><ul><li>a</li></ul></div>', Rules::inlineParagraphs('<ul><li>a</li></ul>'), 'lists stay blocks');
+        $this->assertSame('<div><p>a</p><ul><li>b</li></ul></div>', Rules::inlineParagraphs('<p>a</p><ul><li>b</li></ul>'));
+        $this->assertSame('', Rules::inlineParagraphs('  '));
+    }
 }

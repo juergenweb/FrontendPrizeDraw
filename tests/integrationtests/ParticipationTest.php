@@ -493,6 +493,7 @@ final class ParticipationTest extends TestCase
         $this->assertStringStartsWith('Other Not won', $this->mails[0]->subject);
         $this->assertStringStartsWith('Standard Not won', $this->mails[1]->subject);
         $this->assertStringContainsString($this->module()->inLanguage((int)$other->id, fn() => (string)$module->getDrawPage($draw)?->httpUrl), $this->mails[0]->body, 'the link to the winners in the language of the participant');
+        $this->assertMatchesRegularExpression('#<br><br><a href="[^"]+">#', $this->mails[0]->bodyHTML, 'HTML: the link on its own line with an empty line above');
     }
 
     /** Multi-language sites: question, answers and prizes per language; the answer is stored in the default language */

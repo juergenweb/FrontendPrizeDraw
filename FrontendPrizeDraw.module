@@ -228,7 +228,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.8.0',
+            'version' => '1.8.1',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -961,7 +961,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 $this->_('Prize draw cancelled'),
                 // the data of a cancelled draw is deleted automatically this many days after the cancellation
                 $names + ['title' => (string)$draw->getUnformatted('title'), 'deletiondays' => (string)($this->getDeleteAfterDays() ?: 30)],
-                ['reason' => ['<div>' . $reasonHtml . '</div>', $reasonText]]
+                ['reason' => [Rules::inlineParagraphs($reasonHtml), $reasonText]]
             );
         });
     }
@@ -979,7 +979,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         return $this->notifyManager($draw, $this->_('The prize draw has been cancelled'),
             $this->_("Hello {name},\n\nthe prize draw \"{title}\" has been cancelled by {user}. {count} confirmed participant(s) are informed by email.\n\nThe reason:\n\n{reason}"),
             ['user' => (string)$this->wire('user')->name, 'count' => (string)$count],
-            ['reason' => ['<div>' . $reason . '</div>', Rules::htmlToText($reason)]]);
+            ['reason' => [Rules::inlineParagraphs($reason), Rules::htmlToText($reason)]]);
     }
 
     // ------------------------------------------------------------------ reminder to the managers to draw the winners
@@ -1591,10 +1591,16 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 . ' – ' . sprintf($this->_('confirmed on %s'), $this->formatDate((int)strtotime((string)$row['claimed_at'])))
                 . ($partner !== '' ? ' – ' . sprintf($this->_('pass on to %s'), $partner) : '');
         }
-        $body = $this->_("Hello {name},\n\nthese confirmed prizes of \"{title}\" have not been marked as sent yet:\n\n{prizes}\n\nHave you already sent them? Mark them with this link (you are asked for your password once): {shippedlink}");
-        return $this->notifyManager($draw, $this->_('Prizes not marked as sent yet'), $body, ['prizes' => implode("\n", $lines)], [],
+        // singular for one prize, plural for several
+        $single = count($open) === 1;
+        $body = $single
+            ? $this->_("Hello {name},\n\nthis confirmed prize of \"{title}\" has not been marked as sent yet:\n\n{prizes}\n\nHas the prize been sent already? Then mark it as sent by clicking the link. You will then be asked to enter your password. {shippedlink}")
+            : $this->_("Hello {name},\n\nthese confirmed prizes of \"{title}\" have not been marked as sent yet:\n\n{prizes}\n\nHave the prizes been sent already? Then mark them as sent by clicking the link. You will then be asked to enter your password and to choose all prizes that have already been sent. {shippedlink}");
+        $label = $single ? $this->_('Mark prize as sent') : $this->_('Mark prizes as sent');
+        // HTML version: a short link on its own line with an empty line above
+        return $this->notifyManager($draw, $single ? $this->_('Prize not marked as sent yet') : $this->_('Prizes not marked as sent yet'), $body, ['prizes' => implode("\n", $lines)], [],
             [], fn(User $manager) => [['shippedlink' => $url = $this->getShippedUrl($draw, [], $manager)],
-                ['shippedlink' => ['<a href="' . $this->wire('sanitizer')->entities($url) . '">' . $this->wire('sanitizer')->entities($url) . '</a>', $url]]]);
+                ['shippedlink' => [$this->mailLink($url, $label), $url]]]);
     }
 
     /**
@@ -5200,9 +5206,9 @@ JS;
                 // the link to the winners only with a page that shows the draw (and after the draw its winners)
                 $body = $this->getMailText('loser', $page ? 'body' : 'bodynopage');
             }
-            $sanitizer = $this->wire('sanitizer');
             $url = $page ? $this->addLinkAnchor((string)$page->httpUrl, $draw, $page) : '';
-            $link = $page ? '<a href="' . $sanitizer->entities($url) . '">' . $sanitizer->entities((string)$page->getUnformatted('title') ?: $url) . '</a>' : '';
+            // HTML version: the link on its own line with an empty line above
+            $link = $page ? $this->mailLink($url, (string)$page->getUnformatted('title') ?: $url, (bool)preg_match('/[^\s][ \t]*\{winnerslink\}/', $body)) : '';
             return $this->sendMail(
                 (string)$participant['email'],
                 $subject,
@@ -5576,7 +5582,7 @@ JS;
         if (!$shipping) {
             return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a short form where you can voluntarily enter a phone number for questions about the handover of your prize:\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
         }
-        return $this->_("Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a form where you enter your postal address and, voluntarily, a phone number, so that we can send you your prize and contact you at short notice if anything is unclear. The data is only used to carry out the prize draw and is deleted afterwards.\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
+        return $this->_("Please confirm your prize by {claimdeadline} by clicking the link.\n\nYou will then be taken to a form where you enter your postal address and, voluntarily, a phone number, so that we can send you your prize and contact you at short notice if anything is unclear.\n\nThe data is only used to carry out the prize draw and is deleted afterwards.\n\n{claimlink}\n\nIf you do not confirm your prize in time, it goes to another participant.");
     }
 
     /**
@@ -5693,7 +5699,7 @@ JS;
             // sent by a partner company: pass on name and address, no congratulation letter (nothing can be enclosed)
             return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
                 $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nThis prize is sent by {partner}. Please pass on the name and the postal address of the winner to {partner}:\n\n{winner}\n{address}\n\nPhone: {phone}")
-                . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as passed on on the management page.') . "\n\n" . $this->_('Passed on to {partner}? Then mark it (you are asked for your password): {shippedlink}') : ''),
+                . ($this->tracksShipping() ? "\n\n" . $this->_('Then mark it as passed on with the following link (you will be asked for your password). {shippedlink}') : ''),
                 ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'], 'partner' => $partner,
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 [
@@ -5705,11 +5711,9 @@ JS;
         $letter = $this->sendsLetters() ? $this->letterFile($draw, $winner) : null;
         try {
             return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
-                ($this->tracksShipping()
-                    ? $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now. Mark it as sent on the management page.")
-                    : $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now."))
-                . ($this->tracksShipping() ? "\n\n" . $this->_('Prize sent? Then mark it (you are asked for your password): {shippedlink}') : '')
-                . ($letter ? "\n\n" . $this->_('The congratulation letter to the winner is attached as a Word file. Please delete it together with this email once the prize has been sent.') : ''),
+                $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now.")
+                . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as sent with the following link (you will be asked for your password). {shippedlink}') : '')
+                . ($letter ? "\n\n" . $this->_("The congratulation letter to the winner is attached as a Word file.\n\nIt contains personal data. For data protection reasons you must delete it and this email as soon as you have printed it and the prize has been sent, also from the trash and the download folder.") : ''),
                 ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 [
@@ -6077,16 +6081,19 @@ JS;
             if ($trackingUrl !== '' && !str_contains($body, '{trackinglink}')) {
                 $body .= "\n" . $this->_('You can follow the shipment here: {trackinglink}');
             }
-            // HTML version: a button on its own line instead of the long address
-            $link = $trackingUrl !== '' ? $this->mailButton($trackingUrl, $this->_('Track the shipment')) : '';
+            // HTML version: a short link on its own line with an empty line above, instead of the long address
+            // (line breaks, not margins: email templates often drop the styles)
+            $link = $trackingUrl !== '' ? $this->mailLink($trackingUrl, $this->_('Track the shipment'), (bool)preg_match('/[^\s][ \t]*\{trackinglink\}/', $body)) : '';
             return $this->sendMail(
                 (string)$winner['email'],
-                $this->getDrawMailText($draw, 'shipped', $partner !== '' ? 'subjectpartner' : 'subject'),
+                // {tracking} is an HTML value (bold): in the subject as plain text
+                Rules::replacePlaceholders($this->getDrawMailText($draw, 'shipped', $partner !== '' ? 'subjectpartner' : 'subject'), ['tracking' => $tracking]),
                 $body,
                 $partner !== '' ? $this->_('Your prize will be sent soon') : $this->_('Your prize is on its way'),
                 ['gender' => (string)($winner['gender'] ?? ''), 'firstname' => (string)$winner['firstname'], 'lastname' => (string)$winner['lastname'],
                     'title' => (string)$draw->getUnformatted('title'), 'place' => (int)($winner['place'] ?? 0) . '.', 'partner' => $partner, 'tracking' => $tracking, 'carrier' => $carrier],
                 ['address' => [nl2br($this->wire('sanitizer')->entities($address)), $address], 'trackinglink' => [$link, $trackingUrl],
+                    'tracking' => ['<strong>' . $this->wire('sanitizer')->entities($tracking) . '</strong>', $tracking], // bold in the HTML version
                     'prize' => ['<strong>' . $this->wire('sanitizer')->entities($prizeTitle) . '</strong>', $prizeTitle]]
             );
         });
@@ -7277,11 +7284,11 @@ JS;
     }
 
     /**
-     * Placeholder {shippedlink} of each manager for notifyManager(): the link in the text version, a button in the
-     * HTML version
+     * Placeholder {shippedlink} of each manager for notifyManager(): the long link in the text version, a short link on
+     * its own line in the HTML version
      * @param Page $draw
      * @param array $winner
-     * @param string $label text of the button
+     * @param string $label text of the link
      * @return callable|null null if the prizes are not marked as sent
      */
     protected function shippedLinkValues(Page $draw, array $winner, string $label): ?callable
@@ -7291,23 +7298,22 @@ JS;
         }
         return function (User $manager) use ($draw, $winner, $label): array {
             $url = $this->getShippedUrl($draw, $winner, $manager);
-            return [['shippedlink' => $url], ['shippedlink' => [$this->mailButton($url, $label), $url]]];
+            return [['shippedlink' => $url], ['shippedlink' => [$this->mailLink($url, $label), $url]]];
         };
     }
 
     /**
-     * A button for the HTML version of an email: on its own line with space above and below (inline styles, as email
-     * programs ignore style sheets; a span, because the text can be inside a paragraph)
+     * A short link for the HTML version of an email instead of a long address: on its own line with an empty line above
+     * (line breaks, not margins: email templates often drop the styles)
      * @param string $url
-     * @param string $label
+     * @param string $label text of the link
+     * @param bool $afterText text stands before the placeholder on the same line (false: the placeholder is on its own line)
      * @return string HTML
      */
-    public function mailButton(string $url, string $label): string
+    public function mailLink(string $url, string $label, bool $afterText = true): string
     {
         $sanitizer = $this->wire('sanitizer');
-        return '<span style="display:block;margin:24px 0">'
-            . '<a href="' . $sanitizer->entities($url) . '" style="display:inline-block;padding:12px 24px;background-color:#2e7d32;color:#ffffff;'
-            . 'text-decoration:none;font-weight:bold;border-radius:6px;line-height:1.3">' . $sanitizer->entities($label) . '</a></span>';
+        return ($afterText ? '<br><br>' : '<br>') . '<a href="' . $sanitizer->entities($url) . '">' . $sanitizer->entities($label) . '</a>';
     }
 
     /**
@@ -7504,7 +7510,9 @@ JS;
         $withdraw = ', {withdrawlink}';
         $common = '{gender}, {firstname}, {lastname}, {title}, {contactemail}';
         $claimed = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". Please check your details once more:\n\n{address}\n\nPhone: {phone}") . "\n\n"
-            . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}');
+            . $this->_('If something is wrong, please contact us immediately by email at the following address: {contactemail}') . "\n"
+            . $this->_('Once the prize has been sent, unfortunately no changes are possible any more.') . "\n\n"
+            . $this->_('Your prize will be sent in the next few days.');
         $claimedNoShipping = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}") . "\n\n"
             . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}');
         $noShipping = $this->_('Text for prizes without shipping (e.g. a course)');
@@ -8009,7 +8017,7 @@ JS;
             ? $reason . "\n\n" . $this->_('If there are no participants in the prize draw, nothing can be given away. The prize draw therefore ends without a draw.')
             : $reason, $reasons);
         return $this->notifyManager($draw, $this->_('The winners could not be drawn automatically'),
-            $this->_("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}\n\nPlease check the prize draw in the admin."),
+            $this->_("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}"),
             ['reasons' => implode("\n", $reasons)]);
     }
 

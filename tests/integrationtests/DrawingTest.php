@@ -531,8 +531,10 @@ final class DrawingTest extends TestCase
                     $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'GLS', 'tracking' => 'AB 12']), $this->mails[0]->body);
                     $this->assertStringContainsString('https://gls.example.com/AB%2012', $this->mails[0]->body, 'the tracking link');
                     $this->assertStringContainsString('href="https://gls.example.com/AB%2012"', $this->mails[0]->bodyHTML);
-                    $this->assertMatchesRegularExpression('#<span style="display:block;margin:24px 0"><a href="https://gls.example.com/AB%2012"[^>]*>'
-                        . preg_quote(htmlspecialchars($this->t('Track the shipment')), '#') . '</a></span>#', $this->mails[0]->bodyHTML, 'a button instead of the long link');
+                    $this->assertStringContainsString('<strong>AB 12</strong>', $this->mails[0]->bodyHTML, 'the tracking number in bold');
+                    $this->assertMatchesRegularExpression('#<br><br><a href="https://gls.example.com/AB%2012">'
+                        . preg_quote(htmlspecialchars($this->t('Track the shipment')), '#') . '</a>#', $this->mails[0]->bodyHTML, 'a short link on its own line instead of the long address');
+                    $this->assertStringNotContainsString('display:inline-block', $this->mails[0]->bodyHTML, 'no button');
                     $this->assertStringNotContainsString('https://gls.example.com/AB%2012</a>', $this->mails[0]->bodyHTML, 'the address is not shown');
                     $this->assertStringNotContainsString(strtok($this->t('If something is wrong, please contact us by email at the following address: {contactemail}'), '{'), $this->mails[0]->body, 'no contact sentence');
                     // the tracking number as text above the button (to enter it by hand), in both versions
@@ -614,7 +616,7 @@ final class DrawingTest extends TestCase
                     $this->api()->removeHook($bodyHook);
                     $module->set('letterOn', $letterOn);
                 }
-                $this->assertStringContainsString($this->t('Then mark it as passed on on the management page.'), $bodies[0]['body']);
+                $this->assertStringContainsString($this->t('Then mark it as passed on with the following link (you will be asked for your password). {shippedlink}'), $bodies[0]['body']);
                 $this->assertStringContainsString('{partner}', $bodies[0]['body'], 'the partner in the text to the managers');
                 $this->assertSame([], $bodies[0]['attachments'], 'no congratulation letter: nothing can be enclosed');
             } finally {
@@ -702,7 +704,7 @@ final class DrawingTest extends TestCase
             $this->assertStringContainsString('<w:trHeight w:val="2552" w:hRule="exact"/>', $xml, 'the address in the field of window envelopes');
             $this->assertStringContainsString('Gewinnspiel GmbH · Musterweg 2 · 4020 Linz', $xml, 'the return address');
             $this->assertStringNotContainsString((string)$winners[1]['email'], $xml, 'no email address in the letter');
-            $this->assertStringContainsString($this->t('The congratulation letter to the winner is attached as a Word file. Please delete it together with this email once the prize has been sent.'), $letter['body']);
+            $this->assertStringContainsString($this->t("The congratulation letter to the winner is attached as a Word file.\n\nIt contains personal data. For data protection reasons you must delete it and this email as soon as you have printed it and the prize has been sent, also from the trash and the download folder."), $letter['body']);
             $this->assertFileDoesNotExist($letter['paths'][0], 'the temporary file is deleted');
 
             // the download of the management page and the sample letter
@@ -1004,7 +1006,7 @@ final class DrawingTest extends TestCase
             $this->assertTrue($module->sendClaimConfirmationMail($draw, array_merge($winner, $address)));
             $mail = $this->mails[0];
             $this->assertEmpty($mail->replyTo);
-            $this->assertStringContainsString($this->t('If something is wrong, please contact us by email at the following address: {contactemail}', ['contactemail' => $module->getSenderEmail()]), $mail->body);
+            $this->assertStringContainsString($this->t('If something is wrong, please contact us immediately by email at the following address: {contactemail}', ['contactemail' => $module->getSenderEmail()]), $mail->body);
 
             // with: Reply-To, envelope sender and the address in the text
             $this->mails = [];
@@ -1014,7 +1016,9 @@ final class DrawingTest extends TestCase
             $mail = $this->mails[0];
             $this->assertSame('gewinnspiel@beispiel.at', $mail->replyTo, 'replies go to the address');
             $this->assertContains('-fgewinnspiel@beispiel.at', (array)$mail->param, 'undeliverable emails come back to the address');
-            $this->assertStringContainsString($this->t('If something is wrong, please contact us by email at the following address: {contactemail}', ['contactemail' => 'gewinnspiel@beispiel.at']), $mail->body);
+            $this->assertStringContainsString($this->t('If something is wrong, please contact us immediately by email at the following address: {contactemail}', ['contactemail' => 'gewinnspiel@beispiel.at']), $mail->body);
+            $this->assertStringContainsString($this->t('Once the prize has been sent, unfortunately no changes are possible any more.'), $mail->body, 'on a new line after the contact sentence');
+            $this->assertStringContainsString($this->t('Your prize will be sent in the next few days.'), $mail->body);
 
             // the placeholder in an own text of the draw
             $this->mails = [];

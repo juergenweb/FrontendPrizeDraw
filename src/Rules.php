@@ -404,6 +404,27 @@ class Rules
         return '';
     }
 
+    /**
+     * HTML of a rich text field for a placeholder that stands in its own paragraph of an email ("\n\n{reason}\n\n"):
+     * plain paragraphs become text with line breaks, so that there is only one empty line before and after it (a block
+     * with margins plus the line breaks of the email text would give a larger gap). Other blocks stay in a div.
+     * @param string $html
+     * @return string
+     */
+    public static function inlineParagraphs(string $html): string
+    {
+        $html = trim($html);
+        if ($html === '') {
+            return '';
+        }
+        $inlineOnly = !preg_match('#<(?!/?(p|br|strong|b|em|i|u|a|span)\b)[a-z]#i', $html);
+        if ($inlineOnly && preg_match('#^<p\b[^>]*>.*</p>$#is', $html)) {
+            $html = preg_replace('#^<p\b[^>]*>|</p>$#i', '', $html) ?? $html;
+            return trim(preg_replace('#</p>\s*<p\b[^>]*>#i', '<br><br>', $html) ?? $html);
+        }
+        return $inlineOnly && !str_contains(strtolower($html), '<p') ? $html : '<div>' . $html . '</div>';
+    }
+
     public static function htmlToText(string $html): string
     {
         $text = preg_replace('#<br\s*/?>#i', "\n", $html);

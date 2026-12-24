@@ -450,7 +450,7 @@ final class QuizAdminTest extends TestCase
         $this->assertStringContainsString($this->tFirstFixedLine("Hello {firstname},\n\nthank you for taking part in \"{title}\".\n\nPlease confirm your email address: click the following link and then the button on the page that opens. Only then is your participation complete. Only confirmed entries take part in the draw:\n\n{confirmlink}\n\nIf you did not take part or no longer want to take part, you can withdraw your participation with the following link. Your data will then be deleted at once and you will not receive any further emails about this prize draw.\n\n{withdrawlink}\n\nIf you do nothing and ignore this email, you will receive one more reminder that your email address has not been confirmed yet."), $bodies, 'confirmation');
         $this->assertStringContainsString('1st prize', $bodies, 'winner email with the prize of place 1');
         $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe current numbers of \"{title}\":\n\nParticipants in total: {total}\nConfirmed: {confirmed}\nIn the draw (confirmed and correct answer): {eligible}\n\nParticipation ends on {end}.", 'confirmed', ['confirmed' => 38]), $bodies, 'daily report');
-        $this->assertStringContainsString($this->tLine("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}\n\nPlease check the prize draw in the admin.", 'title', ['title' => (string)$draw->title]), $bodies, 'automatic draw failed');
+        $this->assertStringContainsString($this->tLine("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}", 'title', ['title' => (string)$draw->title]), $bodies, 'automatic draw failed');
 
         $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe participation in \"{title}\" ended on {end}, but the winners have not been drawn yet. {eligible} participant(s) are waiting for the draw.\n\nPlease draw the winners.\n\nYou get this reminder every day until the winners have been drawn.", 'eligible', ['eligible' => 35, 'title' => (string)$draw->title, 'end' => date('d.m.Y H:i', (int)$draw->getUnformatted('fpd_end'))]), $bodies, 'reminder to draw the winners');
         $cancel = $this->t("Hello {firstname},\n\nunfortunately we had to cancel the prize draw \"{title}\". The reason:\n\n{reason}\n\nAll the personal data you gave us will of course be deleted within the next {deletiondays} days.\n\nThank you for your understanding.");
@@ -735,8 +735,8 @@ final class QuizAdminTest extends TestCase
             $url = $module->getShippedUrl($draw, $winner, $this->admin);
             $this->assertStringContainsString($url, $this->adminMails()[0]->body, 'the personal link of the manager');
             $this->assertStringContainsString('href="' . htmlspecialchars($url) . '"', $this->adminMails()[0]->bodyHTML);
-            $this->assertMatchesRegularExpression('#<span style="display:block;margin:24px 0"><a href="' . preg_quote(htmlspecialchars($url), '#') . '"[^>]*>'
-                . preg_quote(htmlspecialchars($this->t('Prize has been sent')), '#') . '</a></span>#', $this->adminMails()[0]->bodyHTML, 'a button on its own line, not the long link');
+            $this->assertMatchesRegularExpression('#<br><br><a href="' . preg_quote(htmlspecialchars($url), '#') . '">'
+                . preg_quote(htmlspecialchars($this->t('Prize has been sent')), '#') . '</a>#', $this->adminMails()[0]->bodyHTML, 'a short link on its own line, not the long address');
 
             parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
             $token = $query[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM];
@@ -797,6 +797,11 @@ final class QuizAdminTest extends TestCase
             $this->assertStringContainsString($second['firstname'] . ' ' . $second['lastname'], $this->adminMails()[0]->body);
             $this->assertStringNotContainsString($winner['firstname'] . ' ' . $winner['lastname'], $this->adminMails()[0]->body, 'only the open prizes');
             $this->assertStringContainsString($module->getShippedUrl($draw, [], $this->admin), $this->adminMails()[0]->body);
+            $this->assertStringContainsString('<br><br><a href="' . htmlspecialchars($module->getShippedUrl($draw, [], $this->admin)) . '">' . htmlspecialchars($this->t('Mark prize as sent')) . '</a>', $this->adminMails()[0]->bodyHTML, 'HTML: a short link on its own line');
+            $this->mails = [];
+            $this->assertTrue($module->notifyOpenShipments($draw, [$second + ['claimed_at' => date('Y-m-d H:i:s')], $winner + ['claimed_at' => date('Y-m-d H:i:s')]]));
+            $this->assertStringContainsString('>' . htmlspecialchars($this->t('Mark prizes as sent')) . '</a>', $this->adminMails()[0]->bodyHTML, 'several prizes: plural');
+            $this->assertStringContainsString($this->t('Prizes not marked as sent yet'), $this->adminMails()[0]->subject);
             $this->api('cache')->delete('FrontendPrizeDraw_shipReminder_' . $draw->id);
 
             // invalid links
@@ -967,7 +972,7 @@ final class QuizAdminTest extends TestCase
             $lastLine = fn(string $text): string => trim((string)substr((string)strrchr("\n" . $this->t($text), "\n"), 1));
             $start = "Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\n";
             $this->assertStringContainsString($lastLine($start . 'You can send the prize now.'), $managerMail[0]->body);
-            $this->assertStringNotContainsString($lastLine($start . 'You can send the prize now. Mark it as sent on the management page.'), $managerMail[0]->body, 'no hint to the button');
+            $this->assertStringNotContainsString(strtok($this->t('Then mark it as sent with the following link (you will be asked for your password). {shippedlink}'), '('), $managerMail[0]->body, 'no link to mark it as sent');
 
             $winner = $module->participants()->get($draw->id, (int)$winner['id']);
             $actions = (new \ReflectionMethod($this->api('modules')->get('ProcessFrontendPrizeDraw'), 'renderWinnerActions'))

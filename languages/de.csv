@@ -80,17 +80,33 @@ bei „{title}“ hat innerhalb von {days} Tag(en) nach dem Teilnahmeschluss ({e
 "pass on to %s","an %s weitergeben","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","0d10fbbc442553773cf16bddae505c39"
 "Hello {name},
 
+this confirmed prize of ""{title}"" has not been marked as sent yet:
+
+{prizes}
+
+Has the prize been sent already? Then mark it as sent by clicking the link. You will then be asked to enter your password. {shippedlink}","Hallo {name},
+
+dieser bestätigte Preis von „{title}“ ist noch nicht als versendet markiert:
+
+{prizes}
+
+Wurde der Preis schon versendet? Dann markiere ihn als versendet, indem du auf den Link klickst. Danach wirst du aufgefordert, dein Passwort einzugeben. {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","2c7799696bb8d83187db69442f6fbc68"
+"Hello {name},
+
 these confirmed prizes of ""{title}"" have not been marked as sent yet:
 
 {prizes}
 
-Have you already sent them? Mark them with this link (you are asked for your password once): {shippedlink}","Hallo {name},
+Have the prizes been sent already? Then mark them as sent by clicking the link. You will then be asked to enter your password and to choose all prizes that have already been sent. {shippedlink}","Hallo {name},
 
 diese bestätigten Preise von „{title}“ sind noch nicht als versendet markiert:
 
 {prizes}
 
-Hast du sie schon versendet? Markiere sie mit diesem Link (du wirst einmal nach deinem Passwort gefragt): {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","aba773ee05f7bcc1b0d70093870eb2e1"
+Wurden die Preise schon versendet? Dann markiere sie als versendet, indem du auf den Link klickst. Danach wirst du aufgefordert, dein Passwort einzugeben und alle Preise auszuwählen, die bereits versendet wurden. {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","0593d90b7fa8ae57c4a1faf160e195b0"
+"Mark prize as sent","Preis als versendet markieren","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5bffd35d0c5c7c5f84b26b75dcea7988"
+"Mark prizes as sent","Preise als versendet markieren","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1712ce3eeec6f9a1733fd89c95a3e220"
+"Prize not marked as sent yet","Preis noch nicht als versendet markiert","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","323855b6a2eca4fb7e2d2ab75b34a2ed"
 "Prizes not marked as sent yet","Preise noch nicht als versendet markiert","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","330d67ddf4f0de876ddf2210cd44a15f"
 "The winners have not been drawn yet.","Die Gewinner wurden noch nicht ausgelost.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a750773322630642930e7d4566492192"
 "Winner emails are still being sent.","Es werden noch Gewinner-E-Mails verschickt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","51b88e33d5744f888f997db47183f31c"
@@ -256,15 +272,23 @@ If you do not confirm your prize in time, it goes to another participant.","Bitt
 {claimlink}
 
 Wenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","7043363a559c6d55131fb0d6835c065c"
-"Please confirm your prize by {claimdeadline} by clicking the link. You will then be taken to a form where you enter your postal address and, voluntarily, a phone number, so that we can send you your prize and contact you at short notice if anything is unclear. The data is only used to carry out the prize draw and is deleted afterwards.
+"Please confirm your prize by {claimdeadline} by clicking the link.
+
+You will then be taken to a form where you enter your postal address and, voluntarily, a phone number, so that we can send you your prize and contact you at short notice if anything is unclear.
+
+The data is only used to carry out the prize draw and is deleted afterwards.
 
 {claimlink}
 
-If you do not confirm your prize in time, it goes to another participant.","Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst. Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und freiwillig eine Telefonnummer angibst, damit wir dir den Preis zukommen lassen und dich im Bedarfsfall bei Unklarheiten kurzfristig kontaktieren können. Die Daten werden nur zur Abwicklung des Gewinnspiels verwendet und danach gelöscht.
+If you do not confirm your prize in time, it goes to another participant.","Bitte bestätige deinen Gewinn bis {claimdeadline}, indem du auf den Link klickst.
+
+Danach wirst du zu einem Formular weitergeleitet, bei dem du deine Postanschrift und freiwillig eine Telefonnummer angibst, damit wir dir den Preis zukommen lassen und dich im Bedarfsfall bei Unklarheiten kurzfristig kontaktieren können.
+
+Die Daten werden nur zur Abwicklung des Gewinnspiels verwendet und danach gelöscht.
 
 {claimlink}
 
-Wenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","69cbb56d421153aae460cd37b3428948"
+Wenn du deinen Gewinn nicht rechtzeitig bestätigst, geht er an einen anderen Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","87e4dcf52867ee96e8cfda0be311d340"
 "This link is invalid.","Dieser Link ist ungültig.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e4791e83c5ee1ac4593489e274c298ae"
 "Sorry, %s: the time to confirm your prize has expired, so it has gone to another participant.","Leider, %s: Die Frist zur Bestätigung deines Gewinns ist abgelaufen, daher ging er an einen anderen Teilnehmer.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","18adeb6e1d372007cfda54461a04414f"
 "%s, you have already confirmed your prize. You do not need to do anything else.","%s, du hast deinen Gewinn bereits bestätigt. Du musst nichts weiter tun.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","832a8cfcf809e09cd1e03c996f02887d"
@@ -313,32 +337,8 @@ Dieser Preis wird von {partner} versendet. Bitte gib Name und Postanschrift des 
 {address}
 
 Telefon: {phone}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a6ff2dfda7a839cae83e9c8f00b8315e"
-"Then mark it as passed on on the management page.","Markiere den Preis danach in der Verwaltung als weitergegeben.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","6391148eb0bc461ba142183f0ea3d81a"
-"Passed on to {partner}? Then mark it (you are asked for your password): {shippedlink}","An {partner} weitergegeben? Dann markiere ihn hier (du wirst nach deinem Passwort gefragt): {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9fec5fefb6843bba78498deb36c9a0e1"
+"Then mark it as passed on with the following link (you will be asked for your password). {shippedlink}","Markiere ihn danach über den folgenden Link als weitergegeben (dabei wird dein Passwort abgefragt). {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","85b6e3ced42bb3daa9cabc68313a82af"
 "Prize has been passed on","Preis wurde weitergegeben","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5a7af6eed489e1c466015bcb51bb80ef"
-"Hello {name},
-
-{winner} ({email}) has confirmed the {place} prize of ""{title}"":
-
-{prize}
-
-Postal address:
-{address}
-
-Phone: {phone}
-
-You can send the prize now. Mark it as sent on the management page.","Hallo {name},
-
-{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:
-
-{prize}
-
-Postanschrift:
-{address}
-
-Telefon: {phone}
-
-Du kannst den Preis jetzt verschicken. Markiere ihn danach auf der Verwaltungsseite als versendet.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","63150314294abed2f2ad8af7bca3e8ac"
 "Hello {name},
 
 {winner} ({email}) has confirmed the {place} prize of ""{title}"":
@@ -362,8 +362,12 @@ Postanschrift:
 Telefon: {phone}
 
 Du kannst den Preis jetzt verschicken.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","a09c5f3e8e0eadfffc1f50e153713c7c"
-"Prize sent? Then mark it (you are asked for your password): {shippedlink}","Preis versendet? Dann markiere ihn hier (du wirst nach deinem Passwort gefragt): {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8cb65116ffc233b29d190120f7b0850f"
-"The congratulation letter to the winner is attached as a Word file. Please delete it together with this email once the prize has been sent.","Der Glückwunschbrief an den Gewinner ist als Word-Datei angehängt. Bitte lösche ihn zusammen mit dieser E-Mail, sobald der Gewinn verschickt ist.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ea79280b5ca94dcfc6679fe6431aaae2"
+"Then mark it as sent with the following link (you will be asked for your password). {shippedlink}","Markiere ihn danach über den folgenden Link als versendet (dabei wird dein Passwort abgefragt). {shippedlink}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5329959efa21f70392e740d32e586574"
+"The congratulation letter to the winner is attached as a Word file.
+
+It contains personal data. For data protection reasons you must delete it and this email as soon as you have printed it and the prize has been sent, also from the trash and the download folder.","Der Glückwunschbrief an den Gewinner ist als Word-Datei angehängt.
+
+Er enthält personenbezogene Daten. Aus Datenschutzgründen musst du ihn und diese E-Mail löschen, sobald du ihn ausgedruckt hast und der Gewinn verschickt ist, auch aus dem Papierkorb und dem Download-Ordner.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d2f7087450f73fc98fd101b0515e1e51"
 "Prize has been sent","Preis wurde versendet","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","3eda0bc5ff20b2ec5463e75bb6710d73"
 "Your prize in ""{title}""","Dein Gewinn bei „{title}“","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d403cd378ee18d34a59d09ad5a7a2b45"
 "Hello {firstname},
@@ -662,12 +666,15 @@ danke für die Bestätigung deines Gewinns bei „{title}“. Bitte überprüfe 
 {address}
 
 Telefon: {phone}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8527db885997a877628e72d6549eb520"
-"If something is wrong, please contact us by email at the following address: {contactemail}","Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail unter folgender Adresse: {contactemail}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","119aa9809dcf895b9dc79296ae13799b"
+"If something is wrong, please contact us immediately by email at the following address: {contactemail}","Falls etwas nicht stimmt, kontaktiere uns bitte umgehend per E-Mail unter folgender Adresse: {contactemail}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","789f7f6910d89500337983c4b9837dc4"
+"Once the prize has been sent, unfortunately no changes are possible any more.","Sobald der Preis verschickt wurde, ist leider keine Änderung mehr möglich.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","de18787ebe4d2df3fb9d68f26a05275d"
+"Your prize will be sent in the next few days.","Dein Preis wird in den nächsten Tagen verschickt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d19a4bc6afae95433dadf037ba49e33e"
 "Hello {firstname},
 
 thank you for confirming your prize in ""{title}"". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}","Hallo {firstname},
 
 danke für die Bestätigung deines Gewinns bei „{title}“. Wir melden uns bald wegen der Übergabe deines Gewinns. Deine Telefonnummer für Rückfragen: {phone}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","588b2c1d41345b82d063b60cf3a449c0"
+"If something is wrong, please contact us by email at the following address: {contactemail}","Falls etwas nicht stimmt, kontaktiere uns bitte per E-Mail unter folgender Adresse: {contactemail}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","119aa9809dcf895b9dc79296ae13799b"
 "Text for prizes without shipping (e.g. a course)","Text für Preise ohne Versand (z. B. ein Kurs)","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","59105f3db6cc222207c7054f718f635b"
 "Hello {firstname},
 
@@ -904,13 +911,9 @@ bei „{title}“ wurden {count} Gewinner aus {participants} Teilnehmern ausgelo
 "The winners could not be drawn automatically","Die Gewinner konnten nicht automatisch ausgelost werden","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","931eec31deebe693d9b83af61e74da71"
 "The winners of ""{title}"" could not be drawn automatically:
 
-{reasons}
+{reasons}","Die Gewinner von „{title}“ konnten nicht automatisch ausgelost werden:
 
-Please check the prize draw in the admin.","Die Gewinner von „{title}“ konnten nicht automatisch ausgelost werden:
-
-{reasons}
-
-Bitte prüfe das Gewinnspiel im Admin.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ea2de99a4ce66db5b0226f4392e17265"
+{reasons}","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","704bf428d9921189739bb96b3d2c35af"
 "Hello {name},
 
 the participation in ""{title}"" ended on {end}. The winners should have been drawn automatically, but this has not happened yet. Probably the cron job is not running or the draw is blocked.
@@ -1109,7 +1112,6 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "Ask for the salutation in the participation form","Anrede im Teilnahmeformular abfragen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","8424580f65673bfbffb2fb0acfc6fcde"
 "Select field ""Gender"" of FrontendForms (required). The salutation is available as placeholder {gender} in all emails to the participants (e.g. ""Dear {gender} {lastname}"") and is in the CSV export of the winners.","Auswahlfeld „Gender“ von FrontendForms (Pflichtfeld). Die Anrede steht in allen E-Mails an die Teilnehmer als Platzhalter {gender} zur Verfügung (z. B. „Hallo {gender} {lastname}“) und ist im CSV-Export der Gewinner enthalten.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","09851728f6d578f91e305e4f3ca91582"
 "Off: no field and nothing is stored (data minimisation); {gender} stays empty, so do not use it in the email texts then.","Aus: kein Feld und es wird nichts gespeichert (Datenminimierung); {gender} bleibt dann leer, verwende den Platzhalter dann nicht in den E-Mail-Texten.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","c72ecd4b55628566f68d4209e866efa4"
-"Mark prizes as sent","Preise als versendet markieren","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","1712ce3eeec6f9a1733fd89c95a3e220"
 "Show the button ""Prize sent"" on the management page","Den Button „Preis versendet“ in der Verwaltung anzeigen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","07f299557723ec14e7ce25db4c03ea9e"
 "Useful if several prize draw managers send the prizes or there are many prizes: everybody sees which prizes have already been sent, so that no prize is sent twice or forgotten. The date of the shipping is recorded as proof (also in the CSV export), and a winner can no longer decline a prize that has already been sent. The automatic deletion keeps the postal addresses until the prize has been marked as sent; the managers get a reminder every 7 days.","Sinnvoll, wenn mehrere Gewinnspiel-Verantwortliche die Preise verschicken oder es viele Preise gibt: Alle sehen, welche Preise schon verschickt wurden, damit kein Preis doppelt verschickt oder vergessen wird. Das Versanddatum wird als Nachweis festgehalten (auch im CSV-Export), und ein Gewinner kann einen bereits verschickten Preis nicht mehr ablehnen. Die automatische Löschung behält die Postadressen, bis der Preis als versendet markiert ist; die Verantwortlichen bekommen alle 7 Tage eine Erinnerung.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","e59a1fa07dd779477a802edf0afec34c"
 "For a small prize draw with only a few prizes this is usually not needed: the postal address is in the email to the prize draw managers and in the CSV export anyway. Off: no button, no column, no hint in the email and no reminders; the automatic deletion does not wait for the shipping.","Bei einem kleinen Gewinnspiel mit wenigen Preisen meist nicht nötig: Die Postadresse steht ohnehin in der E-Mail an die Gewinnspiel-Verantwortlichen und im CSV-Export. Aus: kein Button, keine Spalte, kein Hinweis in der E-Mail und keine Erinnerungen; die automatische Löschung wartet nicht auf den Versand.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","77e590da3736b3f6123af6eb4ff5d5c9"

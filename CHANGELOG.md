@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.8.1 (2026-12-24)
+
+### Changed
+- Email "Prize sent" to the winner: the HTML version shows the tracking link as a plain link "Track the shipment" on its
+  own line with an empty line above it instead of a button, and the tracking number in bold.
+- Email to the managers after a winner has confirmed the prize: "Prize has been sent" ("Prize has been passed on") is
+  a plain link on its own line with an empty line above it instead of a button.
+  The text no longer says the same twice: "You can send the prize now. Then mark it as sent with the following link
+  (you will be asked for your password)." (partner prizes: "Then mark it as passed on with the following link ...").
+  The hint to the attached congratulation letter says why it must be deleted (personal data), once printed and the
+  prize has been sent, also from the trash and the download folder.
+- Winner email (prizes sent by post): the text about the confirmation is split into paragraphs (deadline, form,
+  use of the data).
+- Confirmation to the winner after the prize was confirmed (prizes sent by post): "please contact us immediately" and
+  a new line "Once the prize has been sent, unfortunately no changes are possible any more.", followed by "Your prize will
+  be sent in the next few days."
+- Email to the other participants: the HTML version shows the link to the winners on its own line with an
+  empty line above it.
+- Emails about the cancellation of a prize draw: only one empty line after the reason (the paragraphs of the reason are
+  no longer blocks with their own margins in the HTML version).
+- Email "Automatic draw failed": the sentence "Please check the prize draw in the admin." was removed.
+- Email to the managers after a winner has confirmed the prize: the hint to the congratulation letter is split into two
+  paragraphs.
+- Email "Prizes not marked as sent yet": new text explaining the link (password, choose the prizes that have been
+  sent); the HTML version shows the short link "Mark prize(s) as sent" on its own line with an empty line above it.
+  Subject, text and link are in the singular for one prize and in the plural for several.
+
 ## 1.8.0 (2026-12-24)
 
 ### Added
