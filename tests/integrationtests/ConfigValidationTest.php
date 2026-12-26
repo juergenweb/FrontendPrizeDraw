@@ -16,18 +16,28 @@ final class ConfigValidationTest extends TestCase
     use SeedsDraw;
 
     private array $configBefore = [];
+    private array $runtimeBefore = []; // values of the module object, also those that are not stored (fresh site)
 
     protected function setUp(): void
     {
         $this->pauseLazyCron();
         $this->configBefore = $this->api('modules')->getConfig('FrontendPrizeDraw');
+        $this->runtimeBefore = $this->module()->getArray();
     }
 
     protected function tearDown(): void
     {
         $this->api('modules')->saveConfig('FrontendPrizeDraw', $this->configBefore);
-        foreach ($this->configBefore as $key => $value) {
-            $this->module()->set($key, $value);
+        // the values set at runtime as well: on a fresh site a text such as mailWinnerBody is not stored, so the
+        // stored configuration alone would leave the test value in the module for the following tests
+        $module = $this->module();
+        foreach ($module->getArray() as $key => $value) {
+            if (!array_key_exists($key, $this->runtimeBefore)) {
+                $module->remove($key);
+            }
+        }
+        foreach ($this->runtimeBefore as $key => $value) {
+            $module->set($key, $value);
         }
         $this->api('session')->removeFor($this->module(), 'rejectedConfig');
         $this->resumeLazyCron();
