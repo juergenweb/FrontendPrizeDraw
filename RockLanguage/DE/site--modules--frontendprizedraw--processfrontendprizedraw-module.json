@@ -11,6 +11,9 @@
         "1b39afd926358e2851b11eb393525668": {
             "text": "Gewinnspiele verwalten (FrontendPrizeDraw)"
         },
+        "412454d62554240025253c1e46858d3c": {
+            "text": "Nur Gewinnspiel-Administratoren haben Zugriff auf diese Seite."
+        },
         "6629be1664954124e348c4ec92e3cd2b": {
             "text": "Abgeschlossen, Daten gelöscht"
         },
@@ -257,6 +260,9 @@
         "431de92ade7b5fea672e06050054ca37": {
             "text": "Neues Gewinnspiel anlegen"
         },
+        "1054f111e0c04fefc7caf12c4451816a": {
+            "text": "Partner"
+        },
         "e87f2c21abc4a0156114fcf8c4dfdf6c": {
             "text": "Es gibt noch keine Gewinnspiele."
         },
@@ -323,6 +329,9 @@
         "9f5292759f9a1aa84218389f783d2ff4": {
             "text": "Gewinnspiel nicht gefunden"
         },
+        "31a7a3838d19dfd874c289c97a863b83": {
+            "text": "Du hast keinen Zugriff auf dieses Gewinnspiel."
+        },
         "b668603ef5340ebd7a82f8f537ba3382": {
             "text": "%d Gewinner wurde ausgelost."
         },
@@ -349,6 +358,12 @@
         },
         "06aa8944449a01b59498d9c7d9f9b9cd": {
             "text": "Die Zustimmung von %s zur Veröffentlichung des Namens wurde zurückgenommen: Gewinnt %s, zeigt die Seite „Gewinner/in (anonym)“."
+        },
+        "ec012e58204b02da18f71d3d9d13e730": {
+            "text": "Der Name kann nicht wieder angezeigt werden: Er wurde nicht in der Verwaltung ausgeblendet, oder die Person hat ihre Einwilligung widerrufen."
+        },
+        "8b4b694dfb5c20a17b5c531fd442fe99": {
+            "text": "Der Name wird wieder veröffentlicht."
         },
         "eaac0c200433e090e6a4c96b4958c30b": {
             "text": "Für diesen Platz ist kein veröffentlichter Name (mehr) vorhanden."
@@ -503,6 +518,9 @@
         "39c4fe3ac7ed399fb6fcc5662b08ed5d": {
             "text": "Name ausblenden"
         },
+        "4a50b2fce9622364144c856f7bd71eae": {
+            "text": "Namen wieder anzeigen"
+        },
         "6f1bc0f08c49f13a5c730ab23e6328ba": {
             "text": "Nach der Löschung bleiben nur Vorname und Anfangsbuchstabe des Nachnamens der Gewinner erhalten, die der Veröffentlichung zugestimmt haben. Widerruft ein Gewinner seine Einwilligung, klicke auf „Name ausblenden“."
         },
@@ -517,9 +535,6 @@
         },
         "52bd81697b708bb1dffbd4bd4db071c4": {
             "text": "markiert von %s"
-        },
-        "47b648ccbcab62ebedeef9ae549cf072": {
-            "text": "am %2$s an %1$s weitergegeben"
         },
         "3f546385e561eec1662748cc1be648f9": {
             "text": "versendet am %s"
@@ -538,6 +553,12 @@
         },
         "c9662172de4c9bb510b95423a46f903c": {
             "text": "Ersatz auslosen"
+        },
+        "287977ea272776b6b92c34c5b8809aff": {
+            "text": "Für %s läuft keine Frist zur Bestätigung des Preises. %s ausschließen und Ersatz auslosen?"
+        },
+        "8b7b086da7f1a0752913d5f39bd0d6a9": {
+            "text": "%s kann den Preis noch bis %s bestätigen. Trotzdem ausschließen und Ersatz auslosen?"
         },
         "4422db6dbadf8e15dec32da8bc2e885f": {
             "text": "Sendung verfolgen"
@@ -671,6 +692,9 @@
         "034621f9580b31c025e9232130f2adec": {
             "text": "Keine Einwilligung zur Veröffentlichung: Die Seite zeigt „Gewinner/in (anonym)“."
         },
+        "e45385ce4c71b1dd48c548000b3492ee": {
+            "text": "Ausgeblendet von %s."
+        },
         "e8f7b19ba7711a9e34c441302782d9f9": {
             "text": "in der Warteschlange"
         },
@@ -766,6 +790,9 @@
         },
         "d17dfc937a9547e6666854d2153da589": {
             "text": "Der Teilnehmer hat der Veröffentlichung des Namens zugestimmt. Zustimmung zurücknehmen, z. B. nach einer Bitte per E-Mail: Gewinnt der Teilnehmer, zeigt die Seite „Gewinner/in (anonym)“."
+        },
+        "b310380720b795cc0f565ab52898b5da": {
+            "text": "Den Namen von %s wieder auf der Seite anzeigen? Nur, wenn er irrtümlich ausgeblendet wurde: Die Person hat der Veröffentlichung zugestimmt und ihre Einwilligung nicht widerrufen."
         },
         "df34905e702e201192da09ad926e407c": {
             "text": "%s aus dem Gewinnspiel entfernen und die Daten löschen? %s ist ein Gewinner: Der Platz wird sofort neu ausgelost. Das kann nicht rückgängig gemacht werden."
@@ -929,14 +956,95 @@
         "3a1ed905045e5cf29efec452131f9403": {
             "text": "Seite %1$d von %2$d"
         },
+        "421190eb9821c36ee9738ab51ceeafc7": {
+            "text": "Unternehmen, die Preise direkt an die Gewinner versenden. Du wählst sie beim Preis aus („Versand durch Partnerunternehmen“). Name und Anschrift erscheinen in den Teilnahmebedingungen und im Datenschutzhinweis; mit der E-Mail-Adresse können die Daten der Gewinner aus der E-Mail an die Gewinnspiel-Verantwortlichen an das Unternehmen gesendet werden."
+        },
+        "52a5f4710734ef8126909cc7533f07af": {
+            "text": "Es sind noch keine Partner angelegt."
+        },
+        "dd7bf230fde8d4836917806aff6a6b27": {
+            "text": "Anschrift"
+        },
+        "257548fcc33881767d79aa21a473a78a": {
+            "text": "Ansprechpartner"
+        },
+        "b357b524e740bc85b9790a0712d84a30": {
+            "text": "E-Mail-Adresse"
+        },
+        "bd4957e39a0ed76ac958900b8c28e107": {
+            "text": "Verwendet in"
+        },
+        "5b4d3d572712783c6f9ffe030c5541bb": {
+            "text": "Den Partner „%s“ löschen?"
+        },
+        "f2a6c498fb90ee345d997f888fce3b18": {
+            "text": "Löschen"
+        },
+        "85fc6f3299c30336758a16bfd041d7c8": {
+            "text": "Ohne E-Mail-Adresse kannst du die Daten der Gewinner nur selbst übermitteln."
+        },
+        "2af51315161cc67c77502064e106dd65": {
+            "text": "nicht verwendet"
+        },
+        "a9de1d53a8aeb024edf69eddd1c14fd6": {
+            "text": "Wird beim Preis in den Teilnahmebedingungen angezeigt, z. B. „Muster GmbH“."
+        },
+        "41717311413768d28d9a8ed39623bd40": {
+            "text": "Straße, Postleitzahl und Ort. Wird im Datenschutzhinweis als Empfänger von Name und Postanschrift der Gewinner genannt."
+        },
+        "41e0f31a4fe2363e0e95f01c3d21d349": {
+            "text": "Optional: Die Daten der Gewinner können dann per E-Mail an das Unternehmen gesendet werden. Sie kann vor dem Senden noch geändert werden."
+        },
+        "c69a98e13eae87bc0ca8735329bf3a5d": {
+            "text": "Anrede"
+        },
+        "dd3195ced9c1810388e28ca2b4eb921f": {
+            "text": "Keine Angabe"
+        },
+        "2c9b5b15a6d3cc951ca57c65e4966fd3": {
+            "text": "Herr"
+        },
+        "78e8eaa33b1930e23d6b57bb4827fd70": {
+            "text": "Frau"
+        },
+        "20db0bfeecd8fe60533206a2b5e9891a": {
+            "text": "Vorname"
+        },
+        "8d3f5eff9c40ee315d452392bed5309b": {
+            "text": "Nachname"
+        },
+        "4601268766d5bec7b208f83a14308184": {
+            "text": "Optional: wird für die Anrede in den E-Mails an das Partnerunternehmen verwendet, z. B. „Hallo Herr Muster,“. Ohne Namen: „Hallo,“."
+        },
+        "97da05429f1daedddf08ded8a8cca98b": {
+            "text": "Partner hinzufügen"
+        },
+        "46f562b3793219979aec259e4f999bdd": {
+            "text": "Änderungen gelten für jedes Gewinnspiel mit diesem Partner, auch für die Teilnahmebedingungen und den Datenschutzhinweis laufender Gewinnspiele."
+        },
+        "b33d161950658a73abe8675d311345d2": {
+            "text": "„%s“ bearbeiten"
+        },
+        "1e73eac0ecb0d32d699a6dd0284c9a44": {
+            "text": "Neuer Partner"
+        },
+        "5825b02c95c5a78d54bfd6463ad13c64": {
+            "text": "Der Partner „%s“ wurde gespeichert."
+        },
+        "cbafcaee73b6f5f5297d6417433c8974": {
+            "text": "Der Partner „%s“ wurde hinzugefügt."
+        },
+        "eb4c3266b46adeb2ab49c009bea2e548": {
+            "text": "Der Partner „%s“ wurde gelöscht."
+        },
+        "1a4f7193a26b7c33e8ec28fb3dda1cf9": {
+            "text": "Der Partner kann nicht gelöscht werden: Er wird bei einem Preis verwendet."
+        },
         "e3bb692611369d787b3e189b229de94e": {
             "text": "Du darfst keine Datenschutz-Anfragen beantworten."
         },
         "3e48a20cb85c340afdce420bcacdae68": {
             "text": "Gib die E-Mail-Adresse der Person ein, die Auskunft über ihre Daten oder deren Löschung verlangt. Varianten der Adresse (z. B. mit „+…“ oder Punkten bei Gmail) werden ebenfalls gefunden."
-        },
-        "b357b524e740bc85b9790a0712d84a30": {
-            "text": "E-Mail-Adresse"
         },
         "13348442cc6a27032d2b4aa28b75a5d3": {
             "text": "Suchen"

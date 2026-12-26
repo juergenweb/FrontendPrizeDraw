@@ -81,7 +81,7 @@ final class AdminPagesTest extends TestCase
         $this->assertMatchesRegularExpression('/FpdSteps Fpd--green.*FpdStep--now" aria-current="step"/s', $html, 'the phases with the current one');
         $this->assertStringContainsString('FpdCheck--warning', $html, 'no participants yet: not enough for the prizes');
         $this->assertStringContainsString('id="fpd-cancel-form"', $html, 'the draw can be cancelled');
-        $this->assertSame(22, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $html), 'a checkbox for every test email, all checked');
+        $this->assertSame(23, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $html), 'a checkbox for every test email, all checked');
         $this->assertStringContainsString('data-fpd-mailpicker-all checked', $html, 'one checkbox for all');
         $this->assertSame(2, substr_count($html, 'data-fpd-mailpicker-groupall checked'), 'one checkbox per group (participants, managers)');
         $this->assertMatchesRegularExpression('/value="cancel" class="FpdBtn Fpd--red" disabled data-confirm="/', $html, 'disabled until a reason has been entered');
@@ -517,7 +517,7 @@ final class AdminPagesTest extends TestCase
         $stats = $this->module()->getStatistics($draw);
         $this->assertSame(3, $stats['total']);
         $this->assertSame(2, $stats['confirmed']);
-        $this->assertSame(['Wien' => 2, 'Graz' => 1], $stats['answers']);
+        $this->assertEquals(['Wien' => 2, 'Graz' => 1], $stats['answers'], 'the order of the rows is not fixed');
 
         $this->api('input')->get->id = $draw->id;
         $html = $this->process()->executeDraw();

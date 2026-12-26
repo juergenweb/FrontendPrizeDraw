@@ -8,14 +8,8 @@
         "c131c0280a6b1f69bd7061ab0978468e": {
             "text": "Nur für Rückfragen zu deinem Gewinn."
         },
-        "08ba566c51ce79f9e754de8f840c15cc": {
-            "text": "Gewinn bestätigen"
-        },
-        "516a917ab1a6a6c6061897bf0149cbf1": {
-            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu."
-        },
-        "3553bcbebded3d1f8fe056e4513c961d": {
-            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail geschickt und melden uns bald wegen der Übergabe deines Gewinns."
+        "bfc5bd2b80fa9dbcc37ac3a8ba6918e3": {
+            "text": "Angaben prüfen"
         },
         "4d62b4da10ebdc5f72fe408418739161": {
             "text": "Straße und Hausnummer"
@@ -23,14 +17,14 @@
         "572ed696f21038e6cc6c86bb272a3222": {
             "text": "PLZ"
         },
+        "f4da2c37c5f3c239788b6aaf4e788a9c": {
+            "text": "Bitte gib eine gültige Postleitzahl ein."
+        },
         "57d056ed0984166336b7879c2af3657f": {
             "text": "Ort"
         },
         "59716c97497eb9694541f7c3d37b1a4d": {
             "text": "Land"
-        },
-        "4ba017e20508763baff7871e27203762": {
-            "text": "Leider konnte dein Gewinn nicht bestätigt werden. Möglicherweise ist der Link abgelaufen."
         }
     }
 }

@@ -549,3 +549,14 @@
 
 /* additional form fields of the winners */
 .FpdMuted { opacity: .65; }
+
+/* page of the partner companies */
+.FpdPartnerForm { max-width: 640px; }
+.FpdPartnerForm .FpdField { margin: 0 0 1em; }
+.FpdPartnerForm .FpdField label { display: block; margin-bottom: 0.3em; }
+.FpdPartnerForm .FpdField .detail { margin: 0.3em 0 0; }
+.FpdPartnerForm__contact { border: 0; padding: 0; margin: 0 0 1em; }
+.FpdPartnerForm__contact legend { padding: 0; margin-bottom: 0.5em; }
+.FpdPartnerForm__row { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr 2fr; gap: 0.8em; }
+.FpdPartnerForm__row .FpdField { margin: 0; }
+@media (max-width: 640px) { .FpdPartnerForm__row { grid-template-columns: 1fr; } }

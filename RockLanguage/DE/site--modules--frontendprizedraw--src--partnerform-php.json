@@ -1,0 +1,42 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/PartnerForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--partnerform-php",
+    "translations": {
+        "2d13a7920c2aaca017f1f2ad57a514c1": {
+            "text": "Wessen Daten sollen an %s gesendet werden?"
+        },
+        "1deb7e2cce1076a6827954bc370a263c": {
+            "text": "Wie möchtest du die Daten übermitteln?"
+        },
+        "b58a37dd0fd81ade911d69cf2412acce": {
+            "text": "Ich möchte die Daten selbst übermitteln"
+        },
+        "fac306953b101e542c48701fb8d3d27e": {
+            "text": "Ich möchte die Daten jetzt automatisch per E-Mail übermitteln"
+        },
+        "0de8788645e4836950246892c6fe25a3": {
+            "text": "E-Mail-Adresse von %s"
+        },
+        "9454f3c8369b066d1ace29e51bc63de6": {
+            "text": "Vom Partner übernommen. Du kannst sie hier ändern."
+        },
+        "af94b57801250e370770a8145fb95fad": {
+            "text": "Für diesen Partner ist keine E-Mail-Adresse hinterlegt."
+        },
+        "45e37dc42e288221084fc298cd93c8bb": {
+            "text": "Dein Passwort"
+        },
+        "ba10e76bc1c842d1cd9d53d70707e8fd": {
+            "text": "Das Passwort des Benutzerkontos „%s“. Aus Sicherheitsgründen wird es immer abgefragt, auch wenn du angemeldet bist, weil es um personenbezogene Daten geht."
+        },
+        "a0bfb8e59e6c13fc8d990781f77694fe": {
+            "text": "Weiter"
+        },
+        "88eb552258d1cbb74229503cffa5d597": {
+            "text": "kann gerade nicht geprüft werden: zu viele falsche Passwörter. Bitte versuche es in 15 Minuten wieder."
+        },
+        "2f7e4c69803bcbdc44e9404b3e3ac19b": {
+            "text": "ist nicht korrekt."
+        }
+    }
+}

@@ -525,6 +525,40 @@ class Rules
     }
 
     /**
+     * Tracking number of a shipment: letters, digits, spaces and hyphens, 5 to 40 characters (only a rough check:
+     * every shipping company has its own format). Also the regex rule of the form (FrontendForms makes the HTML5 pattern
+     * of it by removing "/", "$" and every "i": the pattern must not contain an "i").
+     */
+    public const TRACKING_PATTERN = '/^[A-Za-z0-9 \-]{5,40}$/';
+
+    /**
+     * Postal code of the address of a winner: letters, digits, spaces and hyphens, 2 to 10 characters, starting with a
+     * letter or digit (regex rule of the form; the pattern must not contain an "i", see TRACKING_PATTERN)
+     */
+    public const ZIP_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9 \-]{1,9}$/';
+
+    /**
+     * Is the postal code valid? Only a rough check for every country (e.g. 4020, 10115, SW1A 1AA, 1012 AB).
+     * @param string $zip
+     * @return bool
+     */
+    public static function isZip(string $zip): bool
+    {
+        return preg_match(self::ZIP_PATTERN, trim($zip)) === 1;
+    }
+
+    /**
+     * Is the tracking number valid (empty: yes, it is optional)?
+     * @param string $tracking
+     * @return bool
+     */
+    public static function isTrackingNumber(string $tracking): bool
+    {
+        $tracking = trim($tracking);
+        return $tracking === '' || preg_match(self::TRACKING_PATTERN, $tracking) === 1;
+    }
+
+    /**
      * The tracking link of a shipment: {tracking} in the URL of the shipping company replaced by the tracking number
      * @param string $url URL of the shipping company ('' = none)
      * @param string $tracking

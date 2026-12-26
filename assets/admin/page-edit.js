@@ -13,6 +13,15 @@ $(function () {
         }, 250);
     });
 
+    // Setup check: go to the field (opens its tab and the collapsed prize) without loading the page again
+    $(document).on('click', '[data-fpd-find]', function (e) {
+        if (typeof Inputfields === 'undefined' || typeof Inputfields.find !== 'function') {
+            return; // the link with #find-... still works after a reload
+        }
+        e.preventDefault();
+        Inputfields.find($(this).attr('data-fpd-find'));
+    });
+
     // Test emails: save the page with the texts just entered, the module then sends the emails
     $(document).on('click', '[data-fpd-testmails]', function (e) {
         e.preventDefault();

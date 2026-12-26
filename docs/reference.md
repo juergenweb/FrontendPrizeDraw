@@ -19,13 +19,13 @@ If you click install on the admin module first, ProcessWire installs both module
 ## What gets installed
 
 - Module `FrontendPrizeDraw` (autoload) and admin page `Setup > Prize draws` (`ProcessFrontendPrizeDraw`)
-- Permission `frontend-prizedraw` to access the admin page
+- Role `prizedraw-admin` with access to every prize draw (see "Access in the admin") and the permission `fpd-privacy`
 - Template `frontend-prizedraw`: each prize draw is a page below the admin page
 - Fields (prefix `fpd_`): description, start, end, prizes (repeater: place from, place to, image, title (required, used in the emails, the letter, the terms and the lists), description as CKEditor (optional, only on the page), prize value in euros, no shipping; the number of winners is the number of places), minimum age, terms page, email texts, anonymous statistics
 - Table `frontend_prizedraw_participants` for the participants
 - Table `frontend_prizedraw_statistics` for the anonymous statistics kept after the deletion of the participants
 
-Uninstalling removes all of it, including all participants.
+Uninstalling removes all of it, including all participants and the role `prizedraw-admin`.
 
 ## Embedding a prize draw
 
@@ -163,6 +163,10 @@ consenting (they agreed with the terms). In code: `$module->setPublishConsent($d
 and the short name ("Max M.") of the winners with consent are kept (with the anonymous statistics). If a winner withdraws
 the consent after the deletion (e.g. by email), click "Hide name" in the card "Winners on the page" of the prize draw
 (in code: `$module->hidePublishedName($draw, $place)`, hookable).
+A name hidden with "Hide name" by mistake can be published again with **Show name again** (after a question in the
+browser; in code `showNameAgain($draw, $participantId)` and `showPublishedNameAgain($draw, $place)`, hookable). This only
+works for names hidden in the management: a consent that the participant withdrew with the link or never gave cannot be
+restored. After the deletion the hidden short name is kept for this, until it is shown again.
 The list alone: `echo $prizeDraw->renderWinners(1234);` (hookable), the data: `$prizeDraw->getPublicWinners($draw)`.
 If a draw has only one prize for one winner, the place is left out here, in `renderPrizes()` and in `{prizes}` of the
 terms; in own templates: `if (!FrontendPrizeDraw::isSinglePrize($prizes)) echo FrontendPrizeDraw::placesLabel($prize);`.
@@ -222,6 +226,8 @@ Setup > Prize draws > click on the title of a prize draw:
 - **Draw a replacement** for a single place (e.g. the winner does not answer): the winner is excluded and a new winner
   is drawn for the same place. If the winner emails have already been sent, the new winner gets the winner email at
   once (`$module->replaceWinner()`, hookable); before that, the email goes out with the others.
+  While the winner can still confirm the prize, the browser asks first (with name and deadline); also if there is no
+  deadline. Once the deadline has passed, the button draws at once.
 - **Notify winners by email**: only winners that were not notified yet. Placeholders: `{gender}`, `{firstname}`, `{lastname}`,
   `{title}`, `{place}`, `{prize}`, `{image}`. `{image}` is the image of the prize, only in the HTML version (max. 560px wide,
   loaded from the web site, so the site must be publicly reachable for the recipient).
@@ -278,13 +284,29 @@ postal address. The texts for the winners can be changed in the module configura
 shipping" at "Prize confirmed" and "Reminders to confirm the prize"). The list of winners marks these prizes with
 "no shipping"; `$module->isShippedPlace($draw, $place)` and `$module->shippingOfPrizes($draw)` (all, none, some).
 
-**Prizes sent by a partner company** (cooperation): enter name and address of the company in **Shipping by a partner
-company** at the prize (only shown without "No shipping"; empty = the organizer sends the prize). The terms of
-participation mark the prize with "(shipping by …)" (first line of the field) and add `{partnerrule}`: the partner
+**Prizes sent by a partner company** (cooperation): the partner companies are managed on the page **Partner companies**
+of the prize draw management (button next to "Data protection requests"; name, address, optional email address, optional contact person with salutation, first and last name for the salutation
+of the email to the partner ("Hello Mr Muster,", without a name "Hello,"; `partnerGreeting($partner)`; questions go to
+the managers of the prize draw, `partnerQuestionsText($draw)`); a
+partner can only be deleted while no prize uses it, changes apply to every draw). At the prize, check **Shipping by a
+partner company** (only shown without "No shipping") and choose the **Partner company** (`fpd_prize_bypartner`,
+`fpd_prize_partner_ref`); without partners the field shows a hint with a link to the form for a new partner. API:
+`$module->getPartners()`, `getPartner($id)`, `savePartner($data, $id)`, `deletePartner($id)`,
+`getPartnerUsage($id)`. Older versions stored name and address as text at each prize: on the upgrade every text
+becomes a partner company (the same text only once, with the email address of the prize) and the old fields are
+removed (`migratePrizePartners()`). The terms of
+participation mark the prize with "(shipping by …)" (name of the partner) and add `{partnerrule}`: the partner
 sends the prize and receives name and postal address of the winner. `{shippingliabilityrule}` (own transport company)
 is left out if the draw has only partner prizes. The data protection notice names the partner(s) with their address in
 `{transportrule}` as recipients; the general privacy page lists the partners of all draws that are not in the trash.
 The address is passed on by the organizer (list of winners or CSV export); `$module->getPrizePartners($draw)`.
+
+**Setup check of a prize draw**: at the top of the page editor of every draw, like in the module configuration.
+Warnings: no prize draw manager with an email address, start or end missing, end not after the start, no prize, a
+prize without title, a prize sent by a partner company without a chosen partner (or no partners at all, with the link
+to the page of the partners). Note: a partner company without email address while "Mark prizes as sent" is on. Each
+entry links to the field (opens its tab and the prize). Without problems: "Everything is set up", collapsed.
+`$module->getDrawChecks($draw)` (hookable).
 
 The button **Prize sent** is optional: module configuration **Mark prizes as sent** (off by default). Switched off,
 there is no button, no "Prize sent" column in the CSV export and no hint in the manager email, and the automatic
@@ -299,6 +321,27 @@ date and company name), the email to the managers asks to pass on name and addre
 winner says that the shipping details have been passed on (own subject and text, placeholder `{partner}`), and there is
 no congratulation letter (nothing can be enclosed). The automatic deletion waits for the button as for other prizes.
 `$module->prizePartner($draw, $place)`.
+
+**Sending the data to the partner** (with **Mark prizes as sent** on): the email to the managers about a confirmed
+partner prize contains the link "Send the data to the partner" (`fpd_partner=1`). Step 1 lists all confirmed prizes of
+the same partner that are not passed on yet (the prize of the link is checked), the choice **I want to transmit the
+data myself** / **I want to transmit the data automatically by email now** (preselected: by email if an address is
+stored for the partner), the email address of the partner (only shown and required for the email, with the field
+dependencies of FrontendForms; prefilled from the partner company, can be changed) and the password of the manager. If not all winners of this partner have
+confirmed yet, a hint above the form shows "1 of 2 winners of … have confirmed the prize" with the open winners and
+their deadlines; sending is possible anyway, later confirmations can be passed on afterwards
+(`$module->partnerProgress($draw, $partner)`). Transmitted yourself: the prizes are marked
+at once (`$module->markPartnerDataManual($draw, $ids, $user)`, hookable), nothing is sent. By email: step 2 shows the recipient (with a warning if no address is stored or if it
+differs from the stored one) and the data that is sent (prize, name, postal address, phone), and needs the checkbox "I
+have checked the address". Step 1 is signed for 15 minutes, so step 2 needs no second password. Then one email goes to
+the partner (subject "Prizes from …: addresses of the winners", with a note to use the data only for the shipping and
+to delete it afterwards) and the prizes are marked as passed on; prizes that are already passed on are never sent again.
+`$module->sendPartnerData($draw, $ids, $email, $user)` (hookable). Test email: "Addresses of the winners to the partner
+company". The way is stored with the prize (columns `partner_method` = `manual` or `email` and `partner_email`): the
+management page shows "passed on to … manually on …" or "sent to … automatically by email on …" (address in the
+tooltip), the page of the link, the CSV export (column "Transmission to the partner company") and the information about
+the stored data show it as well. The button **Passed on to partner** on the management page counts as transmitted
+yourself; prizes marked with older versions keep the text "passed on".
 
 With **Mark prizes as sent** on, the email about the confirmation of a prize contains a personal link for each prize
 draw manager ("Prize sent? Mark it with this link", for partner prizes "Passed on to ..."). The page of the link
@@ -406,7 +449,7 @@ is shown in the module configuration and on the management pages.
 Every prize draw can have one or more **Prize draw managers**. Each of them gets all notifications about the draw by email
 (one email each, with their own name):
 
-- a statistics email with the number of participants, on the weekdays checked in the draw (field "Statistics email to the managers", Friday by default, all days = daily; checkbox "No statistics email" switches it off for the draw), only while the participation form is shown (from the start to the end of participation). If there are fewer participants in the draw than prizes, it recommends promoting the prize draw,
+- a statistics email with the number of participants, on the weekdays checked in the draw (field "Statistics email to the managers", Friday by default, all days = daily; checkbox "No statistics email" switches it off for the draw), only while the participation form is shown (from the start to the end of participation) and the winners have not been drawn yet. If there are fewer participants in the draw than prizes, it recommends promoting the prize draw,
 - when the winners have been drawn,
 - when the winners have been informed (with the number of emails that could not be sent),
 - when an automatic draw was not possible,
@@ -418,7 +461,40 @@ None checked: every user with a role other than guest. A prize draw manager whos
 gets no more emails. All notifications go through the hookable method `notifyManager()`; `getManagers($draw)` returns the
 managers of a draw.
 
+### Access in the admin
+
+- **Superusers** and users with the role **`prizedraw-admin`** (created on install and update, removed on uninstall) see every prize draw:
+  create, edit and delete draws, the partner companies, the prize values and the year report, and (with the
+  permission `fpd-privacy`, which the role gets) the data protection requests. Only they can change the prize draw
+  managers of a draw.
+- **Prize draw managers** only see the draws they are chosen for: in the list of Setup > Prize draws, on the management
+  page and in the page editor. They see the field "Prize draw managers" locked, cannot add or delete draws and have no access to the partner companies, the
+  reports or the data protection requests. To edit their draws in the page editor, their role needs the permission
+  `page-edit`.
+- The **technical supervision** (module configuration, tab General, one user with an email address and a role other than
+  guest and registered) can do everything an administrator can, in every draw (also the data protection requests), e.g.
+  to help a manager. It gets a copy of every email to the prize draw managers (with its own links, e.g. to mark a prize as
+  sent, and the note "You get a copy of this email as technical supervision"), but is never shown as a manager (not in
+  the list of managers, the terms or the email to the partner). It cannot be a prize draw manager at the same time:
+  the module configuration does not save a manager of a draw as technical supervision (error message, the previous value
+  stays), the field "Prize draw managers" does not offer it, and saving a draw removes it from the managers (error
+  message). Methods: `getSupervisor()`, `isSupervisor($user)`, `canBeSupervisor($user)`, `drawsManagedBy($userId)`.
+- **Everybody else** has no access, even with the permission `frontend-prizedraw` of older versions.
+- The **module configuration** is only for superusers.
+
+The template `frontend-prizedraw` gets its own access settings for the role (view, edit, create). Methods:
+`isPrizeDrawAdmin($user)`, `isManagerOf($draw, $user)`, `canAccessDraw($draw, $user)`, `getAccessibleDraws($user)`.
+
 ### Page editor and management page
+
+Checks when a draw is saved in the page editor (not when it is saved with the API):
+
+- End of participation not after the start: error, start and end keep the stored values.
+- A prize "Shipping by a partner company" without a chosen partner company: error, the checkbox is unchecked.
+- The page with the terms of participation is not public (unpublished or not visible for guests): warning.
+- Publishing without a prize draw manager with an email address: error, the draw stays a draft. The last manager of a
+  published draw cannot be removed (error, the managers stay).
+- Publishing when the participation has already ended: warning.
 
 - **Page editor** (Pages tree or "Edit"): everything the prize draw *is*: period, prizes, question, texts of the emails,
   managers, weekdays of the statistics email, test emails. The fields are shown in groups: prize draw, prizes,
@@ -677,7 +753,7 @@ The page of the draw shows the date of the deletion. In code: `$module->runAutom
 ### Data protection requests (access and erasure)
 
 Setup > Prize draws > **Data protection requests** (button below the list of the draws; superusers and users with the
-permission `fpd-privacy`, which the module creates): enter the email address of the person (variants with "+..." or
+role `prizedraw-admin` and the permission `fpd-privacy`): enter the email address of the person (variants with "+..." or
 dots at Gmail are found too) and see all stored data in all prize draws, one card per draw.
 
 - **Access (Art. 15 GDPR)**: download a PDF with the data and the data protection notice (purposes, legal bases,
@@ -716,6 +792,25 @@ The settings are grouped on seven tabs:
 The tabs look like a segmented control with an icon per group, always in one row (on narrow screens the other tabs
 show only their icon). A tab with an error is marked with a red "!" and
 opened; after saving, the last open tab is shown again.
+
+### Checks when saving (`checkConfig($data)`)
+
+Values with an error are **not saved** (the previous value stays); after saving they are shown again in their field
+with the message, so nothing typed is lost:
+
+- **Email texts and congratulation letter** (every language): unknown placeholders, e.g. a typing error like `{nmae}`
+  (`unknownPlaceholders($text, $allowed)`); the confirmation of the participation and its reminder need `{confirmlink}`.
+  The winner email and the reminders do not need `{claimlink}`: the text with the link is added. The same check for the
+  own winner and "not won" email of a draw in the page editor (the stored text stays).
+- **Shipping companies**: lines with a bar need an address starting with `https://` (or `http://`) with `{tracking}`;
+  no empty or double names. A name without a bar (no tracking page) is fine.
+- **Jump mark**: letters, digits, `-` and `_`, starting with a letter, without `#`.
+- **Webcron key**: at least 16 characters of letters, digits, `-` and `_` (empty: a new key).
+- **Pause between two emails**: 0 to 5000 milliseconds.
+
+Only warnings (saved anyway): the superusers are informed not before the automatic draw, the reminder to draw comes
+not before the information or the automatic draw, "Delete anyway after" without automatic deletion or shorter than the
+7 days of the reminder.
 
 ## Translations
 

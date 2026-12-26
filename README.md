@@ -64,8 +64,8 @@ Recommended: a [cron job](#cron-job) every minute and a page with the privacy po
 
 Install **FrontendPrizeDraw** (not "Prize draws"): the admin module `ProcessFrontendPrizeDraw` comes with it. Installed are:
 
-- the admin page Setup > Prize draws and the permissions `frontend-prizedraw` (admin page) and `fpd-privacy`
-  (data protection requests),
+- the admin page Setup > Prize draws, the role `prizedraw-admin` (access to every prize draw) and the permission
+  `fpd-privacy` (data protection requests),
 - the template `frontend-prizedraw` (every prize draw is a page below the admin page) and its fields (prefix `fpd_`),
 - the tables `frontend_prizedraw_participants` and `frontend_prizedraw_statistics` (anonymous statistics kept after
   the deletion).
@@ -159,7 +159,12 @@ after the deadline the place is drawn again. The managers get the address by ema
 and in the CSV export.
 
 **Kinds of prizes** (per prize): sent by post (default), **No shipping** (course, voucher code: no address asked) or
-**Shipping by a partner company** (the partner gets name and address; named in the terms and the privacy notice).
+**Shipping by a partner company** (the partner gets name and address; named in the terms and the privacy notice). The
+partner companies are managed once on the page *Partner companies* of the prize draw management and chosen at the
+prize. Every draw shows a setup check at the top of its page editor.
+With **Mark prizes as sent** on, the link in the email to the managers marks the data as transmitted by yourself or
+sends name and address of the winners to the partner by email (email address of the partner company,
+password and a check before sending); the status shows which way was used.
 
 **Mark prizes as sent** (configuration, off by default): a button *Prize sent* per winner, with shipping company and
 tracking number. The email about a confirmed prize contains a personal link for each manager: the page lists all open

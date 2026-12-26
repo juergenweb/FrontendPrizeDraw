@@ -64,6 +64,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->assertNull($this->api('templates')->get(FrontendPrizeDraw::TEMPLATE));
         $this->assertNull($this->api('fields')->get('fpd_prizes'));
         $this->assertFalse($tableExists());
+        $this->assertSame(0, (int)$this->api('roles')->get(FrontendPrizeDraw::ADMIN_ROLE)->id, 'the role is removed');
 
         // one call installs both modules
         $modules->refresh();
@@ -71,6 +72,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->assertTrue($modules->isInstalled('ProcessFrontendPrizeDraw'));
         $this->assertNotNull($this->api('templates')->get(FrontendPrizeDraw::TEMPLATE));
         $this->assertTrue($tableExists());
+        $this->assertGreaterThan(0, (int)$this->api('roles')->get(FrontendPrizeDraw::ADMIN_ROLE)->id, 'the role is created again');
         $this->assertGreaterThan(0, $this->createDraw()->id);
         $this->removeSeeds();
     }

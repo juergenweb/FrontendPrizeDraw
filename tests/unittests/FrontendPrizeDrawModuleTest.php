@@ -162,7 +162,9 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     {
         $info = ProcessFrontendPrizeDraw::getModuleInfo();
         $this->assertSame(['FrontendPrizeDraw'], $info['requires'], 'uninstalling the main module removes the admin page too');
-        $this->assertSame(ProcessFrontendPrizeDraw::PERMISSION, $info['permission']);
+        $this->assertArrayNotHasKey('permission', $info, 'not a permission: the managers get access to their draws (permissionMethod)');
+        $this->assertSame('hasAccess', $info['permissionMethod']);
+        $this->assertTrue(method_exists(ProcessFrontendPrizeDraw::class, 'hasAccess'));
         $this->assertArrayHasKey(ProcessFrontendPrizeDraw::PERMISSION, $info['permissions']);
         $this->assertSame('setup', $info['page']['parent']);
         $this->assertSame('prize-draws', $info['page']['name']);
@@ -213,7 +215,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     public function testPrizeFields(): void
     {
         $definitions = (new \ReflectionMethod(FrontendPrizeDraw::class, 'getPrizeFieldDefinitions'))->invoke(new FrontendPrizeDraw());
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_title', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], array_keys($definitions));
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_title', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_bypartner', 'fpd_prize_partner_ref'], array_keys($definitions));
         $this->assertSame('FieldtypeInteger', $definitions['fpd_prize_value']['type'], 'whole euros');
         $this->assertSame(1, $definitions['fpd_prize_title']['required'], 'the title is required');
         $this->assertArrayNotHasKey('required', $definitions['fpd_prize_description'], 'the description is optional');
@@ -263,6 +265,14 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame('FieldtypeCheckbox', $definitions['fpd_answer_free']['type']);
         $this->assertStringContainsString('fpd_answer_free=0', $definitions['fpd_answer_options']['showIf'], 'options only for choice questions');
         $this->assertStringContainsString('fpd_answer_free=1', $definitions['fpd_correct_answers']['showIf'], 'correct answers only for free text');
+
+        // optional hint below the question: editor field, only with a question, one text per language
+        $this->assertSame('fpd_question_hint', $names[$position + 4], 'after the answers');
+        $this->assertSame('InputfieldCKEditor', $definitions['fpd_question_hint']['inputfieldClass']);
+        $this->assertSame("fpd_question!=''", $definitions['fpd_question_hint']['showIf']);
+        $this->assertEmpty($definitions['fpd_question_hint']['required'] ?? 0, 'optional');
+        $this->assertContains('fpd_question_hint', FrontendPrizeDraw::LANGUAGE_FIELDS);
+        $this->assertContains('fpd_question_hint', FrontendPrizeDraw::EDITOR_GROUPS['fpd_group_participation']);
     }
 
     public function testDefaultConfiguration(): void
@@ -543,7 +553,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         foreach (['fpd_description', 'fpd_organizer', 'fpd_question', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_extra_fields', 'fpd_prize_title', 'fpd_prize_description'] as $name) {
             $this->assertContains($name, FrontendPrizeDraw::LANGUAGE_FIELDS, $name . ' per language');
         }
-        $this->assertCount(12, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ subject and text of the winner and the "not won" email');
+        $this->assertCount(13, FrontendPrizeDraw::LANGUAGE_FIELDS, '+ hint of the question, subject and text of the winner and the "not won" email');
         $this->assertSame('InputfieldCKEditor', $definitions['fpd_prize_description']['inputfieldClass'], 'the editor of the prizes stays');
         $this->assertNotEmpty($definitions['fpd_answer_options']['notes'], 'hint: same answers in every language');
     }

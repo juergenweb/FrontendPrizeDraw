@@ -122,8 +122,9 @@ final class TermsTest extends TestCase
     public function testPartnerCompany(): void
     {
         $module = $this->module();
+        $module->set('partnerCompanies', [['id' => 3, 'name' => 'Muster GmbH', 'address' => 'Hauptstraße 1, 4020 Linz', 'email' => '']]);
         $bike = new Page(['fpd_prize_from' => 1, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Fahrrad']);
-        $voucher = new Page(['fpd_prize_from' => 2, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Gutschein', 'fpd_prize_partner' => "Muster GmbH\nHauptstraße 1, 4020 Linz"]);
+        $voucher = new Page(['fpd_prize_from' => 2, 'fpd_prize_to' => null, 'fpd_prize_description' => 'Gutschein', 'fpd_prize_bypartner' => 1, 'fpd_prize_partner_ref' => 3]);
         $html = $this->render($module, $this->draw(['fpd_prizes' => [$bike, $voucher]]));
         $this->assertStringContainsString('Gutschein (shipping by Muster GmbH)</li>', $html, 'marked with the first line');
         $this->assertStringNotContainsString('Fahrrad (shipping by', $html);

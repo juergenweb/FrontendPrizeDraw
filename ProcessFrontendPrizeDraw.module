@@ -55,10 +55,11 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.8.1',
+            'version' => '1.9.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
-            'permission' => self::PERMISSION,
+            // access: superusers, role prizedraw-admin and the managers of at least one draw (see hasAccess())
+            'permissionMethod' => 'hasAccess',
             'permissions' => [self::PERMISSION => __('Manage prize draws (FrontendPrizeDraw)', __FILE__)],
             'page' => [
                 'name' => 'prize-draws',
@@ -66,6 +67,35 @@ class ProcessFrontendPrizeDraw extends Process
                 'title' => __('Prize draws', __FILE__),
             ],
         ];
+    }
+
+    /**
+     * May the user open the admin page "Prize draws"? Superusers, users with the role prizedraw-admin and the
+     * prize draw managers of at least one draw (they only see their draws). Called by ProcessWire (permissionMethod).
+     * @param array $data ['wire' => ProcessWire, 'page' => Page, 'user' => User, 'info' => array]
+     * @return bool
+     */
+    public static function hasAccess(array $data): bool
+    {
+        $user = $data['user'] ?? null;
+        $wire = $data['wire'] ?? null;
+        if (!$user instanceof User || !$wire) {
+            return false;
+        }
+        $module = $wire->modules->get('FrontendPrizeDraw');
+        return $module instanceof FrontendPrizeDraw && $module->hasAdminAccess($user);
+    }
+
+    /**
+     * Pages for all draws (partner companies, reports): only prize draw administrators
+     * @return void
+     * @throws WirePermissionException
+     */
+    protected function requireAdmin(): void
+    {
+        if (!$this->prizeDraw()->isPrizeDrawAdmin()) {
+            throw new WirePermissionException($this->_('Only prize draw administrators have access to this page.'));
+        }
     }
 
     /**
@@ -733,16 +763,19 @@ class ProcessFrontendPrizeDraw extends Process
         $template = $this->wire('templates')->get(FrontendPrizeDraw::TEMPLATE);
         $parent = $module->getDrawsParent();
         $stats = $module->participants()->statsForAllDraws();
-        $draws = $module->getDraws();
+        // prize draw managers only see the draws they manage
+        $isAdmin = $module->isPrizeDrawAdmin();
+        $draws = $module->getAccessibleDraws();
 
         $addButton = '';
-        if ($parent->id && $template) {
+        if ($isAdmin && $parent->id && $template) {
             $addButton = $this->linkButton($adminUrl . 'page/add/?parent_id=' . $parent->id . '&template_id=' . $template->id, $this->_('Add new prize draw'), 'plus', 'blue');
         }
 
+        $partnersButton = $isAdmin ? $this->linkButton('./partners/', $this->_('Partner companies'), 'handshake-o', 'slate', true) : '';
         if (!$draws->count()) {
             return $this->card($this->_('Prize draws'), 'gift', 'blue',
-                '<p class="FpdCard__text">' . $this->_('There are no prize draws yet.') . '</p><div class="FpdActions">' . $addButton . '</div>');
+                '<p class="FpdCard__text">' . $this->_('There are no prize draws yet.') . '</p><div class="FpdActions">' . $addButton . $partnersButton . '</div>');
         }
 
         /** @var MarkupAdminDataTable $table */
@@ -801,10 +834,10 @@ class ProcessFrontendPrizeDraw extends Process
 
         $privacyButton = $module->canHandlePrivacyRequests() ? $this->linkButton('./privacy/', $this->_('Data protection requests'), 'shield', 'slate', true) : '';
         return $this->renderTodos($draws)
-            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . $privacyButton . '</div>',
+            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . $privacyButton . $partnersButton . '</div>',
             $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'))
             . $this->renderComparison($draws, $stats)
-            . $this->renderPrizeValues($draws);
+            . ($isAdmin ? $this->renderPrizeValues($draws) : ''); // values of all draws and the year report
     }
 
     /**
@@ -928,6 +961,9 @@ class ProcessFrontendPrizeDraw extends Process
         if (!$draw->id) {
             throw new Wire404Exception($this->_('Prize draw not found'));
         }
+        if (!$this->prizeDraw()->canAccessDraw($draw)) {
+            throw new WirePermissionException($this->_('You do not have access to this prize draw.'));
+        }
         return $draw;
     }
 
@@ -972,18 +1008,31 @@ class ProcessFrontendPrizeDraw extends Process
                     if (!$participant) {
                         throw new WireException($this->_('This participant does not exist (any more).'));
                     }
-                    $module->setPublishConsent($draw, (int)$participant['id'], false);
+                    $module->setPublishConsent($draw, (int)$participant['id'], false, $this->wire('user'));
                     $this->message((int)$participant['is_winner']
                         ? $this->_('The name of the winner is no longer published: the page shows "Winner (anonymous)".')
                         : sprintf($this->_('The consent of %s to the publication of the name has been withdrawn: if %s wins, the page shows "Winner (anonymous)".'),
                             $participant['firstname'] . ' ' . $participant['lastname'], $participant['firstname'] . ' ' . $participant['lastname']));
                     break;
+                case 'showname':
+                    // undo of "Hide name" (hidden by mistake)
+                    if (!$module->showNameAgain($draw, (int)$input->post('participant'), $this->wire('user'))) {
+                        throw new WireException($this->_('The name cannot be shown again: it was not hidden in the management, or the participant withdrew the consent.'));
+                    }
+                    $this->message($this->_('The name is published again.'));
+                    break;
                 case 'hidepublished':
                     // after the deletion of the personal data: only the kept short name of the place
-                    if (!$module->hidePublishedName($draw, (int)$input->post('place'))) {
+                    if (!$module->hidePublishedName($draw, (int)$input->post('place'), $this->wire('user'))) {
                         throw new WireException($this->_('There is no published name for this place (any more).'));
                     }
                     $this->message($this->_('The name of the winner is no longer published: the page shows "Winner (anonymous)".'));
+                    break;
+                case 'showpublished':
+                    if (!$module->showPublishedNameAgain($draw, (int)$input->post('place'), $this->wire('user'))) {
+                        throw new WireException($this->_('The name cannot be shown again: it was not hidden in the management, or the participant withdrew the consent.'));
+                    }
+                    $this->message($this->_('The name is published again.'));
                     break;
                 case 'shipped':
                 case 'notshipped':
@@ -996,7 +1045,7 @@ class ProcessFrontendPrizeDraw extends Process
                     // shipping company and tracking number only for prizes sent by ourselves
                     $module->markPrizeShipped($draw, $participantId, $action === 'shipped', null,
                         $partner === '' ? mb_substr(trim((string)$input->post('fpd_tracking')), 0, 128) : '',
-                        $partner === '' ? (string)$input->post('fpd_carrier') : '');
+                        $partner === '' ? (string)$input->post('fpd_carrier') : '', $partner !== '' ? 'manual' : '');
                     $this->message($action === 'shipped'
                         ? ($partner !== '' ? sprintf($this->_('The prize has been marked as passed on to %s.'), $partner) : $this->_('The prize has been marked as sent.')) . ($shippedWinner && $module->informsAboutShipping($draw, $shippedWinner) ? ' ' . $this->_('The winner has been informed by email.') : '')
                         : $this->_('The prize has been marked as not sent.'));
@@ -1149,6 +1198,7 @@ class ProcessFrontendPrizeDraw extends Process
         $subject->label = $this->_('Subject');
         $subject->icon = 'envelope-o';
         $subject->required = true;
+        $subject->attr('maxlength', \ProcessWire\FrontendPrizeDraw::MAX_MESSAGE_SUBJECT);
         $subject->attr('value', (string)($draft['subject'][0] ?? ''));
 
         $class = (string)($this->wire('fields')->get('fpd_cancel_reason')?->get('inputfieldClass') ?: 'InputfieldCKEditor');
@@ -1294,9 +1344,17 @@ class ProcessFrontendPrizeDraw extends Process
                     ? $this->badge($winner['name'], 'slate', 'user-secret')
                     : $sanitizer->entities($winner['name']),
                 $sanitizer->entities($winner['prize']),
-                $winner['anonymous'] ? '' : '<div class="FpdWinnerActions">'
-                    . $this->renderActionButton('hidepublished', $this->_('Hide name'), 'user-secret', 'slate', ['place' => $winner['place']], '', false, true, true)
-                    . '</div>',
+                match (true) {
+                    !$winner['anonymous'] => '<div class="FpdWinnerActions">'
+                        . $this->renderActionButton('hidepublished', $this->_('Hide name'), 'user-secret', 'slate', ['place' => $winner['place']], '', false, true, true)
+                        . '</div>',
+                    // hidden here by mistake: undo
+                    ($winner['hidden_by'] ?? null) !== null => '<div class="FpdWinnerActions">'
+                        . $this->renderActionButton('showpublished', $this->_('Show name again'), 'user', 'slate', ['place' => $winner['place']], '', false, true, true,
+                            $this->showNameQuestion((string)($winner['hidden_name'] ?? '')))
+                        . '</div>',
+                    default => '',
+                },
             ]);
         }
         $intro = '<p class="detail">' . $sanitizer->entities($this->_('Only the first name and the first letter of the last name of the winners who agreed to the publication are kept after the deletion. If a winner withdraws the consent, click "Hide name".')) . '</p>';
@@ -1327,7 +1385,8 @@ class ProcessFrontendPrizeDraw extends Process
             $shipment = $tracking !== '' ? ($carrier !== '' ? $carrier . ': ' . $tracking : sprintf($this->_('Tracking number: %s'), $tracking)) : $carrier;
             $title = trim(($by !== '' ? sprintf($this->_('marked by %s'), $by) : '') . ($shipment !== '' ? ' · ' . $shipment : ''), ' ·');
             $out .= ($partner !== ''
-                    ? $this->badge(sprintf($this->_('passed on to %1$s on %2$s'), $partner, $date) . ($by !== '' ? ' (' . $by . ')' : ''), 'green', 'share', $title)
+                    ? $this->badge($module->partnerStatus($draw, $winner) . ($by !== '' ? ' (' . $by . ')' : ''), 'green', 'share',
+                        trim($title . (trim((string)($winner['partner_email'] ?? '')) !== '' ? ' · ' . $winner['partner_email'] : ''), ' ·'))
                     : $this->badge(sprintf($this->_('sent on %s'), $date) . ($by !== '' ? ' (' . $by . ')' : ''), 'green', 'truck', $title)
                         . $this->renderTrackingBadge($winner, $shipment)
                         . $this->renderShipBox($winner, 'shipupdate', $this->_('Shipment'), 'pencil', 'slate', $draw && $module->informsAboutShipping($draw, $winner)))
@@ -1340,11 +1399,48 @@ class ProcessFrontendPrizeDraw extends Process
         if ((int)($winner['publish_consent'] ?? 1)) {
             // the winner asked the managers not to publish the name (withdrawal of the consent)
             $out .= $this->renderActionButton('hidename', $this->_('Hide name'), 'user-secret', 'slate', ['participant' => $winner['id']], '', false, true, true);
+        } elseif ($this->nameHiddenBy($winner) !== '') {
+            // hidden here by mistake: undo
+            $out .= $this->renderActionButton('showname', $this->_('Show name again'), 'user', 'slate', ['participant' => $winner['id']], '', false, true, true,
+                $this->showNameQuestion(trim($winner['firstname'] . ' ' . $winner['lastname'])));
         }
         if (empty($winner['claimed_at'])) {
-            $out .= $this->renderActionButton('redraw', $this->_('Draw a replacement'), 'refresh', 'orange', ['participant' => $winner['id']], '', false, true, true);
+            [$question, $until] = $this->redrawQuestion($winner);
+            $out .= $this->renderActionButton('redraw', $this->_('Draw a replacement'), 'refresh', 'orange', ['participant' => $winner['id']], '', false, true, true, $question, $until);
         }
         return '<div class="FpdWinnerActions">' . $out . '</div>';
+    }
+
+    /**
+     * Question in the browser before a replacement is drawn for a winner who has not confirmed the prize:
+     * while the deadline to confirm is running (with name and date) and if there is no deadline at all;
+     * no question once the deadline has passed
+     * @param array $winner
+     * @param int|null $now
+     * @return array [question (empty: no question), deadline (timestamp, 0 if none): the browser no longer asks after it]
+     */
+    public function redrawQuestion(array $winner, ?int $now = null): array
+    {
+        $now ??= time();
+        $name = trim($winner['firstname'] . ' ' . $winner['lastname']);
+        $deadline = !empty($winner['claim_deadline']) ? (int)strtotime((string)$winner['claim_deadline']) : 0;
+        if (!$deadline) {
+            return [sprintf($this->_('There is no deadline for %s to confirm the prize. Exclude %s and draw a replacement?'), $name, $name), 0];
+        }
+        if ($deadline <= $now) {
+            return ['', 0];
+        }
+        return [sprintf($this->_('%s can still confirm the prize until %s. Exclude anyway and draw a replacement?'), $name, $this->formats()->formatDateTime($deadline)), $deadline];
+    }
+
+    /**
+     * Script that asks once more before a form with data-fpd-confirm is sent
+     */
+    protected function addConfirmScript(): void
+    {
+        $config = $this->wire('config');
+        $file = 'assets/admin/confirm.js';
+        $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
     }
 
     /**
@@ -1394,7 +1490,7 @@ class ProcessFrontendPrizeDraw extends Process
                 . '<select id="fpd-carrier-' . $action . '-' . $id . '" name="fpd_carrier" class="uk-select">' . $options . '</select>';
         }
         $fields .= '<label for="fpd-tracking-' . $action . '-' . $id . '">' . $sanitizer->entities($this->_('Tracking number (optional)')) . '</label>'
-            . '<input type="text" id="fpd-tracking-' . $action . '-' . $id . '" name="fpd_tracking" maxlength="128" class="uk-input" value="'
+            . '<input type="text" id="fpd-tracking-' . $action . '-' . $id . '" name="fpd_tracking" maxlength="40" pattern="[A-Za-z0-9 \-]{5,40}" title="' . $sanitizer->entities($this->prizeDraw()->trackingNumberRule()) . '" class="uk-input" value="'
             . ($update ? $sanitizer->entities((string)($winner['tracking_number'] ?? '')) : '') . '">';
         if ($informOption) {
             $fields .= '<label class="FpdShipBox__check"><input type="checkbox" name="fpd_inform" value="1" class="uk-checkbox"> '
@@ -1423,7 +1519,7 @@ class ProcessFrontendPrizeDraw extends Process
      * @param bool $small
      * @return string
      */
-    protected function renderActionButton(string $action, string $label, string $icon, string $color = 'blue', array $hidden = [], string $extra = '', bool $disabled = false, bool $outline = false, bool $small = false): string
+    protected function renderActionButton(string $action, string $label, string $icon, string $color = 'blue', array $hidden = [], string $extra = '', bool $disabled = false, bool $outline = false, bool $small = false, string $confirm = '', int $confirmUntil = 0): string
     {
         $sanitizer = $this->wire('sanitizer');
         $fields = $this->wire('session')->CSRF->renderInput();
@@ -1433,7 +1529,13 @@ class ProcessFrontendPrizeDraw extends Process
         $class = 'FpdBtn Fpd--' . $color . ($outline ? ' FpdBtn--outline' : '') . ($small ? ' FpdBtn--small' : '');
         $button = '<button type="submit" name="fpd_action" value="' . $sanitizer->entities($action) . '" class="' . $class . '"' . ($disabled ? ' disabled' : '') . '>'
             . '<i class="fa fa-' . $icon . '" aria-hidden="true"></i> ' . $sanitizer->entities($label) . '</button>';
-        return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '">' . $fields . $extra . $button . '</form>';
+        $attributes = '';
+        if ($confirm !== '') {
+            // question in the browser before the form is sent (until the given time, if any)
+            $this->addConfirmScript();
+            $attributes = ' data-fpd-confirm="' . $sanitizer->entities($confirm) . '"' . ($confirmUntil ? ' data-fpd-confirm-until="' . $confirmUntil . '"' : '');
+        }
+        return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '"' . $attributes . '>' . $fields . $extra . $button . '</form>';
     }
 
     /**
@@ -1616,7 +1718,8 @@ class ProcessFrontendPrizeDraw extends Process
                     $sanitizer->entities($sanitizer->truncate((string)($prize['title'] ?? ''), 80))
                         . (($prize['shipping'] ?? true) ? '' : ' ' . $this->badge($this->_('no shipping'), 'slate', 'envelope-o')),
                     '<strong>' . $sanitizer->entities($winner['firstname'] . ' ' . $winner['lastname']) . '</strong>'
-                        . ((int)($winner['publish_consent'] ?? 1) ? '' : ' ' . $this->badge($this->_('anonymous'), 'slate', 'user-secret', $this->_('No consent to the publication: the page shows "Winner (anonymous)".'))),
+                        . ((int)($winner['publish_consent'] ?? 1) ? '' : ' ' . $this->badge($this->_('anonymous'), 'slate', 'user-secret', $this->_('No consent to the publication: the page shows "Winner (anonymous)".')
+                            . ($this->nameHiddenBy($winner) !== '' ? ' ' . sprintf($this->_('Hidden by %s.'), $this->nameHiddenBy($winner)) : ''))),
                     $sanitizer->entities($winner['email'])],
                     $details ? [implode('<br>', array_map(fn($pair) => '<span class="FpdMuted">' . $sanitizer->entities($pair[0]) . ':</span> '
                         . nl2br($sanitizer->entities($pair[1]), false), $details[$key] ?? []))] : [],
@@ -1773,16 +1876,50 @@ class ProcessFrontendPrizeDraw extends Process
      */
     protected function renderHideNameButton(array $participant): string
     {
-        if (!(int)($participant['publish_consent'] ?? 0) || (int)$participant['is_winner']) {
+        if ((int)$participant['is_winner']) {
             return '';
         }
         $sanitizer = $this->wire('sanitizer');
+        if (!(int)($participant['publish_consent'] ?? 0)) {
+            if ($this->nameHiddenBy($participant) === '') {
+                return ''; // no consent given or withdrawn by the participant
+            }
+            // hidden here by mistake: undo
+            return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '#' . self::ANCHOR_PREFIX . 'participants"'
+                . ' data-fpd-confirm="' . $sanitizer->entities($this->showNameQuestion(trim($participant['firstname'] . ' ' . $participant['lastname']))) . '">'
+                . $this->wire('session')->CSRF->renderInput()
+                . '<input type="hidden" name="participant" value="' . (int)$participant['id'] . '">'
+                . '<button type="submit" name="fpd_action" value="showname" class="FpdBtn Fpd--slate FpdBtn--outline FpdBtn--small"'
+                . ' title="' . $sanitizer->entities(sprintf($this->_('Hidden by %s.'), $this->nameHiddenBy($participant))) . '">'
+                . '<i class="fa fa-user" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Show name again')) . '</button></form>';
+        }
         return '<form method="post" action="./?id=' . (int)$this->wire('input')->get('id') . '#' . self::ANCHOR_PREFIX . 'participants">'
             . $this->wire('session')->CSRF->renderInput()
             . '<input type="hidden" name="participant" value="' . (int)$participant['id'] . '">'
             . '<button type="submit" name="fpd_action" value="hidename" class="FpdBtn Fpd--slate FpdBtn--outline FpdBtn--small"'
             . ' title="' . $sanitizer->entities($this->_('The participant agreed to the publication of the name. Withdraw the consent, e.g. after a request by email: if the participant wins, the page shows "Winner (anonymous)".')) . '">'
             . '<i class="fa fa-user-secret" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Hide name')) . '</button></form>';
+    }
+
+    /**
+     * Who hid the name of a participant in the management ("Hide name"), empty if the participant withdrew the
+     * consent or never gave it (then the name cannot be shown again)
+     * @param array $participant
+     * @return string
+     */
+    protected function nameHiddenBy(array $participant): string
+    {
+        return (int)($participant['publish_consent'] ?? 1) || !empty($participant['anonymized_at']) ? '' : trim((string)($participant['name_hidden_by'] ?? ''));
+    }
+
+    /**
+     * Question in the browser before a hidden name is shown again
+     * @param string $name
+     * @return string
+     */
+    protected function showNameQuestion(string $name): string
+    {
+        return sprintf($this->_('Show the name of %s on the page again? Only if it was hidden by mistake: the person agreed to the publication and has not withdrawn the consent.'), $name);
     }
 
     /**
@@ -2091,6 +2228,7 @@ class ProcessFrontendPrizeDraw extends Process
      */
     public function ___executeReport(): void
     {
+        $this->requireAdmin();
         $input = $this->wire('input');
         $year = (int)$input->get('year');
         if ($year < 2000 || $year > 2100) {
@@ -2105,6 +2243,148 @@ class ProcessFrontendPrizeDraw extends Process
         header('Content-Length: ' . strlen($pdf));
         echo $pdf;
         exit;
+    }
+
+    // ------------------------------------------------------------------ partner companies
+
+    /**
+     * Partner companies that send prizes directly to the winners: list, new, edit, delete. They are chosen at the
+     * prizes of the prize draws.
+     * @return string
+     */
+    public function ___executePartners(): string
+    {
+        $this->requireAdmin();
+        $this->processPartnerActions();
+        $this->headline($this->_('Partner companies'));
+        if ($this->wire('breadcrumbs')) {
+            $this->breadcrumb('../', $this->_('Prize draws'));
+        }
+        return $this->renderPartnersPage((int)$this->wire('input')->get('edit'));
+    }
+
+    /**
+     * The page of the partner companies
+     * @param int $edit id of the partner in the form (0: new)
+     * @return string
+     */
+    public function renderPartnersPage(int $edit = 0): string
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $module = $this->prizeDraw();
+        $e = fn(string $text) => $sanitizer->entities($text);
+        $csrf = $this->wire('session')->CSRF->renderInput();
+        $partners = $module->getPartners();
+        $config = $this->wire('config');
+        $file = 'assets/admin/confirm.js';
+        $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
+
+        $intro = '<p class="FpdCard__text">' . $e($this->_('Companies that send prizes directly to the winners. Choose them at the prize ("Shipping by a partner company"). Name and address appear in the terms of participation and the data protection notice; with the email address the data of the winners can be sent to the company from the email to the prize draw managers.')) . '</p>';
+        if (!$partners) {
+            $list = $intro . '<p class="FpdCard__text">' . $e($this->_('No partner companies have been created yet.')) . '</p>';
+        } else {
+            /** @var MarkupAdminDataTable $table */
+            $table = $this->wire('modules')->get('MarkupAdminDataTable');
+            $table->setEncodeEntities(false);
+            $table->setSortable(false);
+            $table->headerRow([$this->_('Name'), $this->_('Address'), $this->_('Contact person'), $this->_('Email address'), $this->_('Used in'), '']);
+            foreach ($partners as $partner) {
+                $usage = $module->getPartnerUsage($partner['id']);
+                $links = [];
+                foreach ($usage as $draw) {
+                    $links[] = '<a href="' . $e($draw->editUrl()) . '">' . $e((string)$draw->getUnformatted('title') ?: $draw->title) . '</a>';
+                }
+                $actions = $this->linkButton('./?edit=' . $partner['id'] . '#' . self::ANCHOR_PREFIX . FrontendPrizeDraw::PARTNER_FORM_ANCHOR, $this->_('Edit'), 'pencil', 'slate', true);
+                if (!$usage) {
+                    $actions .= '<form method="post" action="./" style="display:inline" data-fpd-confirm="' . $e(sprintf($this->_('Delete the partner company "%s"?'), $partner['name'])) . '">' . $csrf
+                        . '<input type="hidden" name="fpd_partner" value="' . $partner['id'] . '">'
+                        . '<button type="submit" name="fpd_action" value="delete" class="FpdBtn Fpd--red FpdBtn--outline"><i class="fa fa-trash" aria-hidden="true"></i> ' . $e($this->_('Delete')) . '</button></form>';
+                }
+                $table->row([
+                    '<strong>' . $e($partner['name']) . '</strong>',
+                    nl2br($e($partner['address']), false),
+                    $e($module->partnerContactName($partner)),
+                    $partner['email'] !== '' ? $e($partner['email']) : $this->badge($this->_('none'), 'amber', 'exclamation-triangle', $this->_('Without an email address the data of the winners can only be transmitted by yourself.')),
+                    $links ? implode(', ', $links) : '<span class="detail">' . $e($this->_('not used')) . '</span>',
+                    '<div class="FpdWinnerActions">' . $actions . '</div>',
+                ]);
+            }
+            $list = $intro . $table->render();
+        }
+        $out = $this->card($this->_('Partner companies'), 'handshake-o', 'blue', $list, $this->badge((string)count($partners), 'blue', 'building-o'));
+
+        // form: new or edit (after an error with the entered data)
+        $partner = $edit ? ($partners[$edit] ?? null) : null;
+        $draft = (array)($this->wire('session')->getFor($this, 'partnerDraft') ?: []);
+        $this->wire('session')->removeFor($this, 'partnerDraft');
+        $value = fn(string $key) => (string)($draft[$key] ?? $partner[$key] ?? '');
+        $field = fn(string $name, string $label, string $html, string $notes = '') => '<div class="FpdField"><label for="fpd_partner_' . $name . '"><strong>' . $e($label) . '</strong></label>'
+            . $html . ($notes !== '' ? '<p class="detail">' . $e($notes) . '</p>' : '') . '</div>';
+        $form = '<form method="post" action="./" class="FpdPartnerForm">' . $csrf
+            . '<input type="hidden" name="fpd_partner" value="' . ($partner ? $partner['id'] : 0) . '">'
+            . $field('name', $this->_('Name') . ' *', '<input type="text" id="fpd_partner_name" name="fpd_partner_name" class="uk-input" required maxlength="120" value="' . $e($value('name')) . '">',
+                $this->_('Shown at the prize in the terms of participation, e.g. "Muster GmbH".'))
+            . $field('address', $this->_('Address'), '<textarea id="fpd_partner_address" name="fpd_partner_address" class="uk-textarea" rows="3" maxlength="500">' . $e($value('address')) . '</textarea>',
+                $this->_('Street, postal code and city. Named in the data protection notice as recipient of the name and the postal address of the winners.'))
+            . $field('email', $this->_('Email address'), '<input type="email" id="fpd_partner_email" name="fpd_partner_email" class="uk-input" maxlength="250" value="' . $e($value('email')) . '">',
+                $this->_('Optional: the data of the winners can then be sent to the company by email. It can still be changed before sending.'))
+            . '<fieldset class="FpdPartnerForm__contact"><legend><strong>' . $e($this->_('Contact person')) . '</strong></legend>'
+            . '<div class="FpdPartnerForm__row">'
+            . $field('salutation', $this->_('Salutation'), '<select id="fpd_partner_salutation" name="fpd_partner_salutation" class="uk-select">'
+                . implode('', array_map(fn(string $key, string $label) => '<option value="' . $key . '"' . ($value('salutation') === $key ? ' selected' : '') . '>' . $e($label) . '</option>',
+                    FrontendPrizeDraw::PARTNER_SALUTATIONS, [$this->_('Not specified'), $this->_('Mr'), $this->_('Ms')])) . '</select>')
+            . $field('firstname', $this->_('First name'), '<input type="text" id="fpd_partner_firstname" name="fpd_partner_firstname" class="uk-input" maxlength="80" value="' . $e($value('firstname')) . '">')
+            . $field('lastname', $this->_('Last name'), '<input type="text" id="fpd_partner_lastname" name="fpd_partner_lastname" class="uk-input" maxlength="80" value="' . $e($value('lastname')) . '">')
+            . '</div><p class="detail">' . $e($this->_('Optional: used for the salutation of the emails to the partner company, e.g. "Hello Mr Muster,". Without a name: "Hello,".')) . '</p></fieldset>'
+            . '<div class="FpdActions"><button type="submit" name="fpd_action" value="save" class="FpdBtn Fpd--blue"><i class="fa fa-check" aria-hidden="true"></i> ' . $e($partner ? $this->_('Save') : $this->_('Add partner company')) . '</button>'
+            . ($partner ? $this->linkButton('./', $this->_('Cancel'), 'times', 'slate', true) : '') . '</div></form>';
+        if ($partner && $module->getPartnerUsage($partner['id'])) {
+            $form = $this->note($e($this->_('Changes apply to every prize draw with this partner company, also to the terms of participation and the data protection notice of running prize draws.')), 'amber') . $form;
+        }
+        $out .= $this->card($partner ? sprintf($this->_('Edit "%s"'), $partner['name']) : $this->_('New partner company'), $partner ? 'pencil' : 'plus', 'green', $form, anchor: FrontendPrizeDraw::PARTNER_FORM_ANCHOR);
+        return $out;
+    }
+
+    /**
+     * Save or delete a partner company (POST of the page of the partner companies)
+     * @return void
+     */
+    protected function processPartnerActions(): void
+    {
+        $input = $this->wire('input');
+        $action = (string)$input->post('fpd_action');
+        if ($action === '') {
+            return;
+        }
+        $session = $this->wire('session');
+        $module = $this->prizeDraw();
+        $id = (int)$input->post('fpd_partner');
+        try {
+            $session->CSRF->validate();
+            if ($action === 'save') {
+                $data = ['name' => (string)$input->post('fpd_partner_name'), 'address' => (string)$input->post('fpd_partner_address'), 'email' => (string)$input->post('fpd_partner_email'),
+                    'salutation' => (string)$input->post('fpd_partner_salutation'), 'firstname' => (string)$input->post('fpd_partner_firstname'), 'lastname' => (string)$input->post('fpd_partner_lastname')];
+                $saved = $module->savePartner($data, $id);
+                $this->message(sprintf($id ? $this->_('The partner company "%s" has been saved.') : $this->_('The partner company "%s" has been added.'), $module->getPartner($saved)['name'] ?? ''));
+                $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Partner company %d %s by %s.', $saved, $id ? 'changed' : 'added', (string)$this->wire('user')->name));
+            } elseif ($action === 'delete') {
+                $partner = $module->getPartner($id);
+                if ($partner && $module->deletePartner($id)) {
+                    $this->message(sprintf($this->_('The partner company "%s" has been deleted.'), $partner['name']));
+                    $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Partner company %d deleted by %s.', $id, (string)$this->wire('user')->name));
+                } else {
+                    $this->error($this->_('The partner company cannot be deleted: it is used by a prize.'));
+                }
+            }
+        } catch (WireException $e) {
+            $this->error($e->getMessage());
+            if ($action === 'save') {
+                // back to the form with the entered data
+                $session->setFor($this, 'partnerDraft', $data ?? []);
+                $session->redirect('./' . ($id ? '?edit=' . $id : '') . '#' . self::ANCHOR_PREFIX . FrontendPrizeDraw::PARTNER_FORM_ANCHOR);
+            }
+        }
+        $session->redirect('./');
     }
 
     // ------------------------------------------------------------------ data protection requests

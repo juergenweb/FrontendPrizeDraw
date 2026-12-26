@@ -86,6 +86,9 @@
         "2dc773745c8f3c1edd3c6f373ef21915": {
             "text": "Bitte bestätige deine Teilnahme"
         },
+        "fa482b662a9cb6517a57395fbc4b0790": {
+            "text": "Die Sendungsnummer darf nur Buchstaben, Ziffern, Leerzeichen und Bindestriche enthalten (5 bis 40 Zeichen)."
+        },
         "db871cdc75525dd0f5b2e7b166c54c8f": {
             "text": "%1$s Preis „%2$s“ für %3$s"
         },
@@ -124,6 +127,9 @@
         },
         "aa897e6e622547cc7f2bad74e84fb45c": {
             "text": "Noch nicht alle bestätigten Preise sind als versendet markiert."
+        },
+        "4f40f0bec1867693e4cf90a65244952e": {
+            "text": "Du erhältst eine Kopie dieser E-Mail als technische Aufsicht der Gewinnspiele."
         },
         "6f8522e0610541f1ef215a22ffa66ff6": {
             "text": "Montag"
@@ -203,11 +209,56 @@
         "627add44c59a897711827aa096e55f33": {
             "text": "Titel für das Gewinnspiel"
         },
+        "dac59b935e6f3f2aa6da4236e169974d": {
+            "text": "Nur Superuser und Benutzer mit der Rolle prizedraw-admin können die Gewinnspielverwalter ändern."
+        },
+        "52a5f4710734ef8126909cc7533f07af": {
+            "text": "Es sind noch keine Partner angelegt."
+        },
+        "62330987a8d4c001a96906c5680b7cd4": {
+            "text": "Partner anlegen"
+        },
+        "7fd3e55dcfcd4966c2e25fdf25a4546d": {
+            "text": "Gelöschter Partner (%d)"
+        },
+        "63e1c8fbf3c3851ff36d4ca6de1dbe53": {
+            "text": "Partner verwalten"
+        },
         "5beeae7b778a17a69026dc77ec7ddc34": {
             "text": "Neuer Preis"
         },
         "a44eac84bef5aba154f5c8a8ff64101a": {
             "text": "%s Preis"
+        },
+        "84232d3671a2f23ff61da9bc52f7e5ca": {
+            "text": "Bitte gib den Namen des Partners ein."
+        },
+        "355aea3f1c2b10f3f82819ef338ecc22": {
+            "text": "„%s“ ist keine gültige E-Mail-Adresse."
+        },
+        "34272c88bdd577b9b5b9a972bc0b43c7": {
+            "text": "Diesen Partner gibt es nicht (mehr)."
+        },
+        "8e5fc948fd232aa16143f71036667b17": {
+            "text": "Es gibt bereits einen Partner mit dem Namen „%s“."
+        },
+        "54948aad9dc8447c26e7f104942f8ae5": {
+            "text": "Herr %s"
+        },
+        "cd38d78d0d28e6492d4d97b086b83e0d": {
+            "text": "Frau %s"
+        },
+        "f409b443e553326169a15440c7bcd26a": {
+            "text": "Hallo Herr %s,"
+        },
+        "b6afa0be706056d3c7e7224d7417dcb7": {
+            "text": "Hallo Frau %s,"
+        },
+        "149e85b5ce22608aae24617696021124": {
+            "text": "Hallo %s,"
+        },
+        "70febc419840ffab3c91c81e9134e375": {
+            "text": "Hallo,"
         },
         "772eb1aca12e4213f13379ef2e61c4e7": {
             "text": "Bitte mindestens einen Preis hinzufügen."
@@ -398,8 +449,29 @@
         "bd0d2d1ab5886effbfd2c29846dc7c00": {
             "text": "%1$d Testmails wurden an %2$s verschickt."
         },
+        "25a580e81f41d31eb74a8e4c44edaffd": {
+            "text": "Das Ende der Teilnahme muss nach dem Beginn liegen. Beginn und Ende wurden nicht gespeichert."
+        },
+        "f4fd370318a85205b39b665f3fda4b64": {
+            "text": "Der %s wird von einem Partnerunternehmen versendet, es ist aber kein Partnerunternehmen ausgewählt: Wähle eines aus oder entferne das Häkchen bei „Versand durch Partnerunternehmen“. Diese Einstellung wurde nicht gespeichert."
+        },
+        "b122cbfef1daa40c92c3423664b814d2": {
+            "text": "Die Seite „%s“ mit den Teilnahmebedingungen ist nicht öffentlich (unveröffentlicht oder für Gäste nicht sichtbar): Die Teilnehmer können die Bedingungen nicht lesen."
+        },
+        "1f2bb1b3d2ddf64eb8c235122921d3b6": {
+            "text": "Deine Änderung dieses Textes wurde nicht gespeichert."
+        },
         "f07eb70047924ed7999ec55750bc96b4": {
             "text": "Deine Änderung der Felder wurde nicht gespeichert."
+        },
+        "128d9d25e7cd2ab86f572724731acfb9": {
+            "text": "Das Gewinnspiel wurde nicht veröffentlicht: Wähle zuerst mindestens einen Gewinnspielverwalter mit E-Mail-Adresse aus."
+        },
+        "11cabab8f3a0700a959f2b45b94426b1": {
+            "text": "Ein veröffentlichtes Gewinnspiel braucht mindestens einen Gewinnspielverwalter mit E-Mail-Adresse: Die Gewinnspielverwalter wurden nicht geändert."
+        },
+        "bb280e36957867d0c4f5fc8fe5bf88f7": {
+            "text": "Die Teilnahme ist bereits am %s zu Ende gegangen: Niemand kann mehr teilnehmen."
         },
         "c5d7b7a3f877a2d29d148fe6fed851fc": {
             "text": "Die Teilnahme hat bereits begonnen: Felder können nicht mehr hinzugefügt, entfernt oder geändert werden (Typ, Pflichtfeld, Anzahl der Auswahlwerte), damit alle Teilnehmenden dieselben Felder beantworten. Nur die Bezeichnungen und die Texte der Auswahlwerte können noch korrigiert werden."
@@ -433,6 +505,93 @@
         },
         "0c8ed89ae2fcabcb32eda5bcb0fbd29f": {
             "text": "Dieses Gewinnspiel hat bereits Teilnehmer und kann deshalb nicht mehr auf Entwurf gesetzt werden. Um es zu stoppen, brich es auf der Verwaltungsseite ab."
+        },
+        "4ed5a09a91e2afb13fc14342a339aaea": {
+            "text": "%s ist die technische Aufsicht der Gewinnspiele und kann nicht gleichzeitig Gewinnspielverwalter sein. Der Benutzer wurde aus den Gewinnspielverwaltern entfernt."
+        },
+        "5a2bcf191b7cd0d39f5c24b417a3e504": {
+            "text": "Die technische Aufsicht wurde nicht gespeichert: Dieser Benutzer ist Gewinnspielverwalter von %s. Die technische Aufsicht kann nicht gleichzeitig Gewinnspielverwalter sein."
+        },
+        "1a4621a1cc1cd7e2cc9b36fb1b80d746": {
+            "text": "Unbekannter Platzhalter %1$s (erlaubt: %2$s)."
+        },
+        "754cf6df8918e6e284866878c0dbc13d": {
+            "text": "Unbekannte Platzhalter %1$s (erlaubt: %2$s)."
+        },
+        "62f8b2e82f638e0693e6385006bb0650": {
+            "text": "Der Platzhalter %s fehlt: Ohne ihn kann niemand bestätigen."
+        },
+        "1d1c66b32d95adada82f35dba8ebe44f": {
+            "text": "Die Platzhalter %s fehlen: Ohne sie kann niemand bestätigen."
+        },
+        "a424fad26e5a4b15814fa0ff12cc049e": {
+            "text": "Glückwunschbrief"
+        },
+        "c7892ebbb139886662c6f2fc8c450710": {
+            "text": "Betreff"
+        },
+        "9dffbf69ffba8bc38bc4e01abf4b1675": {
+            "text": "Text"
+        },
+        "5c8de6f894682fdb1786037b2040a26e": {
+            "text": "Grußformel"
+        },
+        "fc64885021b5f93293af572b1061257c": {
+            "text": "Beschriftung über dem Gewinn"
+        },
+        "1e243ddfcfe5a42e0b619bb897fec20e": {
+            "text": "Zeile %d: Der Name fehlt"
+        },
+        "006331b859bb41a11a56e7bfaa777831": {
+            "text": "Zeile %1$d: „%2$s“ steht schon in Zeile %3$d"
+        },
+        "41876c96b80866818a4aa23e2e6df71c": {
+            "text": "Zeile %d: Die Adresse der Sendungsverfolgung muss mit https:// beginnen"
+        },
+        "f7b0fc179b95cb2236f73150099a243b": {
+            "text": "Zeile %d: Die Adresse der Sendungsverfolgung enthält kein {tracking}"
+        },
+        "79ab52c0132f9884a5417e9cd66edfc7": {
+            "text": "Versanddienste"
+        },
+        "a221d55df8c8c27c5c97deac2fdbb326": {
+            "text": "Sprungmarke der Links in den E-Mails"
+        },
+        "5a9ca3bc458dd67e42eb69683e5ccc02": {
+            "text": "nur Buchstaben, Ziffern, - und _, beginnend mit einem Buchstaben und ohne #."
+        },
+        "6d859898b11eb9bc3a81d63696ab0e6a": {
+            "text": "Schlüssel der Webcron-URL"
+        },
+        "afe1e2a5cef9ff3d59edd056403a450d": {
+            "text": "mindestens %d Zeichen, nur Buchstaben, Ziffern, - und _. Leere das Feld, um einen neuen Schlüssel zu erhalten."
+        },
+        "cdea514abb083968d2e91c094a247e71": {
+            "text": "Die Superuser werden nach %1$d Tag(en) informiert, die Gewinner werden aber schon nach %2$d Tag(en) automatisch ausgelost: Die Information kommt zu spät. Wähle für die Information weniger Tage als für die automatische Auslosung."
+        },
+        "185ef31ad2bcfb62d6a7c37b74b86389": {
+            "text": "Die Verwalter werden erst nach %1$d Stunde(n) an die Auslosung erinnert, die Superuser werden aber schon nach %2$d Tag(en) informiert. Wähle für die Erinnerung weniger Stunden."
+        },
+        "cc12a1f0b3e57c9704207c41177f6a97": {
+            "text": "Die Verwalter werden erst nach %1$d Stunde(n) an die Auslosung erinnert, die Gewinner werden aber schon nach %2$d Tag(en) automatisch ausgelost. Wähle für die Erinnerung weniger Stunden."
+        },
+        "6d4f486e673808f2cc9085433cc0b860": {
+            "text": "„Trotzdem löschen nach“ (%d Tage) wirkt nicht: Das automatische Löschen der personenbezogenen Daten ist ausgeschaltet."
+        },
+        "0caa6c9816130fe4af0737e6d1c78e80": {
+            "text": "„Trotzdem löschen nach“ ist %d Tag(e): Die Verwalter werden alle 7 Tage an nicht versendete Preise erinnert, die Daten würden also vor jeder Erinnerung gelöscht. Wähle mindestens 7 Tage."
+        },
+        "614ca3a114b9e77f0d1066f5f31a6a11": {
+            "text": "Pause zwischen zwei E-Mails (Millisekunden)"
+        },
+        "3bb35ee4097695a9b0b7e5d0dd7136ff": {
+            "text": "0 bis %d."
+        },
+        "32218fb6a5107f3682ff252944447f02": {
+            "text": "Dieser Wert wurde nicht gespeichert."
+        },
+        "fda7918543cd4b1df1eca6f2b5764e42": {
+            "text": "Nicht gespeichert, bitte korrigieren:"
         },
         "faae6f48472b456fe427f4eeb416b3a8": {
             "text": "Die Preise"
@@ -545,6 +704,9 @@
         "ed2af4be7e1b06c8b98b4d617a2d74eb": {
             "text": "Die vorige Nachricht wird noch versendet. Eine neue Nachricht kann gesendet werden, sobald sie fertig ist."
         },
+        "ae51394830a8d0f32acce287a4acf9dc": {
+            "text": "Der Betreff der Nachricht darf höchstens %d Zeichen haben."
+        },
         "5b164bf26f2d63f6de3daf52c0e8c8bb": {
             "text": "Bitte Betreff und Text der Nachricht eingeben (mindestens in der Standardsprache)."
         },
@@ -602,6 +764,9 @@
         "5c8880d47c2b25d30226e9121bf8ff25": {
             "text": "Du möchtest den Gewinn nicht? Dann verzichte hier darauf."
         },
+        "f25fc01a73ff4c8c33dfb078783dd984": {
+            "text": "Die Zusammenfassung ist abgelaufen (nach %d Minuten). Bitte gib deine Angaben noch einmal ein."
+        },
         "d7155ad2561ac458cfe9c6b9880d6abe": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nDieser Preis wird nicht per Post verschickt, deshalb gibt es keine Postanschrift. Telefon für Rückfragen: {phone}\n\nBitte übergib den Preis jetzt, z. B. indem du die Zugangsdaten oder den Gutscheincode an {email} schickst."
         },
@@ -611,14 +776,14 @@
         "13fce268694bb3406d612e39afb0d649": {
             "text": "Markiere ihn danach auf der Verwaltungsseite als versendet."
         },
-        "a6ff2dfda7a839cae83e9c8f00b8315e": {
-            "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nDieser Preis wird von {partner} versendet. Bitte gib Name und Postanschrift des Gewinners an {partner} weiter:\n\n{winner}\n{address}\n\nTelefon: {phone}"
+        "1f239cfc88718d8a468d1660762e3820": {
+            "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nDieser Preis wird von {partner} versendet. Bitte gib Name und Postanschrift des Gewinners an {partner} weiter:\n\n{address}\n\nTelefon: {phone}"
         },
-        "85b6e3ced42bb3daa9cabc68313a82af": {
-            "text": "Markiere ihn danach über den folgenden Link als weitergegeben (dabei wird dein Passwort abgefragt). {shippedlink}"
+        "d97df16d33a22abda32fa4930996df32": {
+            "text": "Über den folgenden Link kannst du die Daten an {partner} senden (dabei wird dein Passwort abgefragt). Der Preis wird danach als weitergegeben markiert. {shippedlink}"
         },
-        "5a7af6eed489e1c466015bcb51bb80ef": {
-            "text": "Preis wurde weitergegeben"
+        "e3c6b67681534dab6f935e484a7cd5e9": {
+            "text": "Daten an den Partner senden"
         },
         "a09c5f3e8e0eadfffc1f50e153713c7c": {
             "text": "Hallo {name},\n\n{winner} ({email}) hat den {place} Preis von „{title}“ bestätigt:\n\n{prize}\n\nPostanschrift:\n{address}\n\nTelefon: {phone}\n\nDu kannst den Preis jetzt verschicken."
@@ -754,18 +919,6 @@
         },
         "a6c3c8e5dcabaed476d894ac1c0b98e6": {
             "text": "Z. B. ergibt „Linz“ die Zeile „Linz, 23.12.2026“. Leer: nur das Datum."
-        },
-        "c7892ebbb139886662c6f2fc8c450710": {
-            "text": "Betreff"
-        },
-        "9dffbf69ffba8bc38bc4e01abf4b1675": {
-            "text": "Text"
-        },
-        "5c8de6f894682fdb1786037b2040a26e": {
-            "text": "Grußformel"
-        },
-        "fc64885021b5f93293af572b1061257c": {
-            "text": "Beschriftung über dem Gewinn"
         },
         "6b832bd5ecbb4999ce300b1875ed53ed": {
             "text": "Eine Leerzeile beginnt einen neuen Absatz. Steht {prize} allein in einem Absatz, wird der Gewinn in einem hervorgehobenen Feld angezeigt. Leeres Feld: der Text des Moduls (hellgrau angezeigt)."
@@ -1220,6 +1373,9 @@
         "1b2d82db02998da717193eba17ae6f18": {
             "text": "Zuständige Datenschutzbehörde:"
         },
+        "741bc253ba56cbe6513ab880aa5a12f3": {
+            "text": "Nur Superuser können die Konfiguration der Gewinnspiele ändern."
+        },
         "69bf324d1b86e106ca2b97011304dc34": {
             "text": "Datenschutz-Anfragen zu Gewinnspielen beantworten (FrontendPrizeDraw)"
         },
@@ -1292,6 +1448,9 @@
         "5068c162a60b5859f973f701333f45c5": {
             "text": "Sendungsnummer"
         },
+        "b0b1fbef7966d2f72beba217cb01fb1d": {
+            "text": "Übermittlung an das Partnerunternehmen"
+        },
         "32aa1c925e22ef888c9641e251462999": {
             "text": "Auskunft über die gespeicherten Daten"
         },
@@ -1328,11 +1487,83 @@
         "e0a5ee0e0a74e73764f1570bf9bc48c8": {
             "text": "Dieser Link ist nicht (mehr) gültig."
         },
+        "fa7b487edc3d66092c440ec15b7af719": {
+            "text": "Alle bestätigten Preise von %s wurden bereits weitergegeben."
+        },
         "bb128b261fa2b1572c6c2af68c88ce37": {
             "text": "Alle bestätigten Preise dieses Gewinnspiels sind als versendet markiert."
         },
         "d278ea6da22855ba3ec97b1af2be65bd": {
             "text": "Diese bestätigten Preise sind noch nicht als versendet markiert. Hake die Preise an, die du versendet (oder an das Partnerunternehmen weitergegeben) hast, und bestätige mit deinem Passwort. Versanddienst und Sendungsnummer sind freiwillig; der Gewinner bekommt sie in der E-Mail über den Versand, mit dem Link zur Sendungsverfolgung."
+        },
+        "6f70f0d72f11c01d57a50a52e0848ccf": {
+            "text": "Die Bestätigung ist abgelaufen (nach %d Minuten). Bitte prüfe die Daten noch einmal und bestätige mit deinem Passwort."
+        },
+        "8a12c6d454b7401f676ef62de5624939": {
+            "text": "Es wurde nichts markiert: Die Preise wurden vielleicht inzwischen von jemand anderem weitergegeben."
+        },
+        "4673e423684ab4b2c385cdf27ccaec39": {
+            "text": "Diese Preise sind jetzt als selbst an %s übermittelt markiert:"
+        },
+        "58a1c0b6bf96bcf357e7546bf8fb52cd": {
+            "text": "Name und Postanschrift der Gewinner gehen an %s. Wähle, ob du die Daten selbst übermittelst oder ob sie jetzt automatisch per E-Mail gesendet werden, und bestätige mit deinem Passwort. Bevor etwas versendet wird, siehst du noch einmal, was an wen geht."
+        },
+        "5ce045febb2c8b5d70ab1255f8d4aabd": {
+            "text": "Frist: %s"
+        },
+        "84bc36cb6b0a760b398140a689dc2668": {
+            "text": "%1$d von %2$d Gewinnern von %3$s haben den Preis bestätigt. Noch nicht bestätigt:"
+        },
+        "772920f8fdead0fc6438333cf7168ec1": {
+            "text": "Du kannst die Daten jetzt übermitteln und später Bestätigte nachreichen, oder warten, bis alle bestätigt haben."
+        },
+        "eaff7dbe7f929f72e147f5d6cdac2609": {
+            "text": "am %2$s selbst an %1$s übermittelt"
+        },
+        "9c271f5b56d6e92fdbd2e87c9a97da60": {
+            "text": "am %2$s automatisch per E-Mail an %1$s übermittelt"
+        },
+        "47b648ccbcab62ebedeef9ae549cf072": {
+            "text": "am %2$s an %1$s weitergegeben"
+        },
+        "419e9f180bcb9992797f0d63e5108d02": {
+            "text": "selbst übermittelt"
+        },
+        "0f6d430616d0378505cade6669cb3a7e": {
+            "text": "automatisch per E-Mail übermittelt (%s)"
+        },
+        "f336fc508544acb2258f1cff96404071": {
+            "text": "%1$s Preis „%2$s“"
+        },
+        "5cc9ff8f3e12e8d5b34e6d8b8f6ff4d2": {
+            "text": "Telefon: %s"
+        },
+        "4c4b153ab35bd60e87101aae8e60c662": {
+            "text": "{greeting}\n\nwie vereinbart übermittle ich die bereits bestätigten Adressen der Gewinner aus dem Gewinnspiel „{title}“, damit die Gewinne verschickt werden können:\n\n{winners}\n\n{pending}\n\nBitte verwende diese Daten nur für den Versand der Gewinne und lösche sie, sobald alles verschickt ist.\n\n{questions}\n\nVielen Dank für deine Unterstützung!\n\nLiebe Grüße"
+        },
+        "9d571ddce21f52fd13fa79ea60fe384f": {
+            "text": "Die Adressen der übrigen Gewinner übermittle ich, sobald diese ihren Gewinn ebenfalls bestätigt haben."
+        },
+        "c94a023efb3ab118c4a433f52e88fd8e": {
+            "text": "Preise aus „{title}“: Adressen der Gewinner"
+        },
+        "6d468a35654f5067faa026cd6652e199": {
+            "text": "Adressen der Gewinner"
+        },
+        "cf65030b6189e99bae24fac4083a7148": {
+            "text": "Wenn du Fragen hast, antworte einfach auf diese E-Mail."
+        },
+        "bc59df27a465108238814cf47d16a403": {
+            "text": "%1$s oder %2$s"
+        },
+        "5f9f7079bc4a8fbd4774f7b8fc6ca4e1": {
+            "text": "Wenn du Fragen hast, schreib einfach an %s."
+        },
+        "b368cb2f858adb941e43d28e40d42845": {
+            "text": "Die Daten zu diesem Preis wurden bereits am %2$s von %3$s selbst an %1$s übermittelt."
+        },
+        "c467683dd599c3b8748c6c88c5a32fa8": {
+            "text": "Die Daten zu diesem Preis wurden bereits am %2$s von %3$s automatisch per E-Mail an %1$s (%4$s) übermittelt."
         },
         "9755ebf999cad8bad54246d658c45d9d": {
             "text": "Dieser Preis wurde bereits am %2$s von %3$s an %1$s weitergegeben."
@@ -1646,6 +1877,9 @@
         "bf28b7d794223a5c1d7a86dc20a24eaf": {
             "text": "Gewinner informiert"
         },
+        "5f29772a96346ca05e76385622e0ad3d": {
+            "text": "Adressen der Gewinner an das Partnerunternehmen"
+        },
         "61409aa1fd47d4a5332de23cbf59a36f": {
             "text": "Max"
         },
@@ -1934,9 +2168,6 @@
         "5bfe6a369b802afdb9bb4909ac726c2d": {
             "text": "Von FrontendForms übernehmen"
         },
-        "a221d55df8c8c27c5c97deac2fdbb326": {
-            "text": "Sprungmarke der Links in den E-Mails"
-        },
         "15b01e8652a7737df4a21a3594f04745": {
             "text": "Id des Elements auf der Seite, zu dem die Links in den E-Mails (Bestätigen, Zurückziehen, Name, Gewinn, Gewinner) springen, z. B. die Box mit der Überschrift des Gewinnspiels in deinem Template. Leer: das Gewinnspiel selbst (Id „prizedraw-{page}-{draw}“)."
         },
@@ -1964,6 +2195,18 @@
         "6060c6016b689612cc771780dc5965fe": {
             "text": "Benutzer mit einer dieser Rollen können als Verantwortliche eines Gewinnspiels ausgewählt werden. Nichts angehakt: jeder Benutzer mit einer anderen Rolle als guest."
         },
+        "a6fbf9ce8ac99d73025f9d982d33baf0": {
+            "text": "Technische Aufsicht"
+        },
+        "47ce3ab880907fbf313ea345ed8cd050": {
+            "text": "Erhält eine Kopie jeder E-Mail an die Gewinnspielverwalter und kann in der Gewinnspielverwaltung bei allen Gewinnspielen alles erledigen (nicht die Modulkonfiguration), z. B. um einem Verwalter zu helfen. Sie wird nirgends als Verwalter angezeigt. Nur Benutzer mit E-Mail-Adresse und einer anderen Rolle als guest und registered."
+        },
+        "0df6e382e13fb320c554969c7fdd05c4": {
+            "text": "Die Kopien enthalten personenbezogene Daten der Gewinner (Namen, Adressen): Wähle nur eine Person, die diese sehen darf."
+        },
+        "6adf97f83acf6453d4a6a4b1070f3754": {
+            "text": "Keines"
+        },
         "e027a9a1bc6644e13097c3e8549c8cb2": {
             "text": "Eingeloggte Benutzer"
         },
@@ -1975,9 +2218,6 @@
         },
         "b7495202067e02a2e73c850febaa77fa": {
             "text": "Feld mit dem Nachnamen"
-        },
-        "6adf97f83acf6453d4a6a4b1070f3754": {
-            "text": "Keines"
         },
         "024204155b06d7250b8a703e4b4dfa86": {
             "text": "Das Benutzer-Template hat noch keine Textfelder: Füge eines unter Setup > Templates > user hinzu."
@@ -2020,9 +2260,6 @@
         },
         "3cbe84f5cd049a4cf3654a5197816097": {
             "text": "Tage."
-        },
-        "79ab52c0132f9884a5417e9cd66edfc7": {
-            "text": "Versanddienste"
         },
         "62459274cb26b6b60f4617693d47a8fc": {
             "text": "Einer pro Zeile: Name, ein senkrechter Strich und die Adresse der Sendungsverfolgung, {tracking} steht für die Sendungsnummer. Wenn ein Preis als versendet markiert wird (auf der Verwaltungsseite oder mit dem Link in der E-Mail), wird der Versanddienst gewählt (der erste ist vorausgewählt) und die Sendungsnummer eingegeben; der Gewinner bekommt in der E-Mail über den Versand den Link zur Sendungsverfolgung."
@@ -2093,8 +2330,8 @@
         "7cf9f289a90523fd7690c7ef0fbc528a": {
             "text": "Beachte die Limits deines Mailanbieters (oft 100 bis 500 E-Mails pro Stunde)."
         },
-        "614ca3a114b9e77f0d1066f5f31a6a11": {
-            "text": "Pause zwischen zwei E-Mails (Millisekunden)"
+        "b8d9baf65cac389b876df6981a46f91c": {
+            "text": "Höchstens %d."
         },
         "d16dd01adf735ed9b87eebff5fc39ce5": {
             "text": "Intervall"
@@ -2104,9 +2341,6 @@
         },
         "2bc2c71b80c900d4b900686735e23c73": {
             "text": "alle %d Minuten"
-        },
-        "6d859898b11eb9bc3a81d63696ab0e6a": {
-            "text": "Schlüssel der Webcron-URL"
         },
         "6bfc1d0fa916357cc9ba41d09cbfd64b": {
             "text": "Geheimer Teil der Webcron-URL. Leeren und speichern, um einen neuen Schlüssel zu erzeugen."
@@ -2156,6 +2390,33 @@
         "5cd2eb53229d74865d8dedb9c56771d2": {
             "text": "Der Glückwunschbrief ist eingeschaltet, aber auf dem Server fehlt die PHP-Erweiterung „zip“: Es kann kein Brief erstellt werden."
         },
+        "6fe38b1e67aa7d6fb776f0139bf4522e": {
+            "text": "Es ist kein Gewinnspiel-Verantwortlicher mit E-Mail-Adresse ausgewählt: Niemand bekommt die E-Mails zu diesem Gewinnspiel."
+        },
+        "f6a420e93d02e3ad142c80413441d83e": {
+            "text": "Der Beginn der Teilnahme fehlt."
+        },
+        "f29d564a8e57f6d09543ec7d15b1c3ff": {
+            "text": "Das Ende der Teilnahme fehlt."
+        },
+        "523ac4a16732106e7a70de8c58aeb478": {
+            "text": "Das Ende der Teilnahme liegt nicht nach dem Beginn."
+        },
+        "1934a4a1ccf673fe38323bd22a9e7aa7": {
+            "text": "Es ist noch kein Preis eingetragen."
+        },
+        "885f647ab694a598c4e031c365d894e6": {
+            "text": "Der %s hat keinen Titel."
+        },
+        "003daa571a907432a8eec0b4040240f6": {
+            "text": "Der %s wird von einem Partnerunternehmen versendet, aber es ist kein Partner ausgewählt."
+        },
+        "15bbe55f5ffe9dc4a1095055400252bf": {
+            "text": "Der %s wird von einem Partnerunternehmen versendet, aber es sind noch keine Partner angelegt."
+        },
+        "261c87ed56ca7d719b1ca790b33ebcaf": {
+            "text": "Der Partner %s hat keine E-Mail-Adresse: Die Daten der Gewinner kannst du nur selbst übermitteln."
+        },
         "f688e45e5c6d0efda202b63ef9df5787": {
             "text": "Einrichtungs-Check"
         },
@@ -2173,6 +2434,12 @@
         },
         "e87d48b50356ab7226ecc7139e0ebc75": {
             "text": "%d Hinweise"
+        },
+        "ae30b07899171dd4461dd058f8dc2ae3": {
+            "text": "zum Feld"
+        },
+        "1054f111e0c04fefc7caf12c4451816a": {
+            "text": "Partner"
         },
         "2b0b6ad32bb01b9830d8a2f2c5b3509b": {
             "text": "zu „%s“"
@@ -2294,6 +2561,12 @@
         "1b37b1e9a2086e42229771f3ab996a05": {
             "text": "Mehrere richtige Antworten mit | trennen, z. B. „Wien|Vienna“. Groß-/Kleinschreibung und Leerzeichen spielen keine Rolle."
         },
+        "d11c7e9c409c6ca80008c5dd01d44d1e": {
+            "text": "Hinweis"
+        },
+        "68ffaeb8b244dd62afb331857d5c7711": {
+            "text": "Optionaler Tipp für die Antwort, der den Teilnehmern unter der Gewinnfrage angezeigt wird. Leer lassen für keinen Hinweis."
+        },
         "c99bffcf0921a9943d80a8fd738c4abf": {
             "text": "Zusätzliche Formularfelder"
         },
@@ -2405,11 +2678,17 @@
         "b5b8d60713305ee95f6c75b2c077a299": {
             "text": "Versand durch Partnerunternehmen"
         },
-        "d9475f444b3e53e24a2509b336de1920": {
-            "text": "Nur wenn ein Partnerunternehmen diesen Gewinn direkt an den Gewinner versendet: Name und Anschrift des Unternehmens, z. B. „Muster GmbH, Hauptstraße 1, 4020 Linz“. Leer lassen, wenn der Veranstalter den Gewinn selbst versendet."
+        "ef14c182cd2bd87ffc90e199b706e025": {
+            "text": "Anhaken, wenn ein Partnerunternehmen diesen Preis direkt an den Gewinner versendet."
         },
-        "f9b622e868c4c7173ed15b68eac0b512": {
-            "text": "In den Teilnahmebedingungen wird der Gewinn mit der ersten Zeile gekennzeichnet, im Datenschutzhinweis wird das Unternehmen als Empfänger von Name und Postanschrift des Gewinners genannt."
+        "109b25b49e0fbe8f7600cbf0017f6e9c": {
+            "text": "Der Preis wird in den Teilnahmebedingungen mit dem Namen des Unternehmens gekennzeichnet, im Datenschutzhinweis wird das Unternehmen als Empfänger von Name und Postanschrift des Gewinners genannt."
+        },
+        "d6c60fa5afd10ee63488f05cc00d014c": {
+            "text": "Partnerunternehmen"
+        },
+        "513d528c9a0e8ee73bdb3c71a3aa08eb": {
+            "text": "Die Partner mit Anschrift und E-Mail-Adresse verwaltest du in der Gewinnspielverwaltung (Button „Partner“)."
         }
     }
 }

@@ -167,6 +167,16 @@ final class MessageTest extends TestCase
         } catch (WireException $e) {
             $this->assertSame($this->t('Please enter the subject and the text of the message (at least in the default language).'), $e->getMessage());
         }
+        // a subject of more than 200 characters: neither a test email nor the message
+        $long = ['subject' => [0 => 'Short', 1 => str_repeat('x', 201)]] + $this->message();
+        foreach (['sendMessage', 'sendTestMessage'] as $method) {
+            try {
+                $this->module()->$method($draw, $long);
+                $this->fail('subject too long: ' . $method);
+            } catch (WireException $e) {
+                $this->assertSame(sprintf($this->t('The subject of the message can have at most %d characters.'), 200), $e->getMessage());
+            }
+        }
         try {
             $this->module()->sendMessage($draw, $this->message('winners'));
             $this->fail('no winners yet');
@@ -206,6 +216,37 @@ final class MessageTest extends TestCase
         $this->assertStringContainsString('Hello ' . $this->t('Jane') . ', the form was offline', $this->mails[0]->body, 'sample participant');
         $this->assertSame(0, $this->module()->participants()->countQueuedMessages($draw->id), 'nothing is queued');
         $this->assertSame([], $this->module()->getMessageHistory($draw), 'not in the history');
+    }
+
+    /** Email to the partner company: questions go to the managers of the prize draw, otherwise to the contact address */
+    public function testPartnerQuestionsGoToTheManagers(): void
+    {
+        $users = [];
+        $role = $this->api('roles')->get(self::ROLE)->id ? $this->api('roles')->get(self::ROLE) : $this->api('roles')->add(self::ROLE);
+        foreach (['manager@example.com', 'manager2@example.com'] as $email) {
+            $user = $this->api('users')->add('fpd-test-partnerq-' . bin2hex(random_bytes(3)));
+            $user->of(false);
+            $user->email = $email;
+            $user->addRole($role);
+            $this->api('users')->save($user);
+            $users[] = $user;
+        }
+        try {
+            $this->setAdminRoles([self::ROLE]);
+            $module = $this->module();
+            $draw = $this->drawWithParticipants(1, ['fpd_admin' => $users[0]]);
+            $this->assertSame(sprintf($this->t('If you have any questions, simply write to %s.'), 'manager@example.com'), $module->partnerQuestionsText($draw));
+            $draw = $this->drawWithParticipants(1, ['fpd_admin' => $users]);
+            $this->assertSame(sprintf($this->t('If you have any questions, simply write to %s.'), sprintf($this->t('%1$s or %2$s'), 'manager@example.com', 'manager2@example.com')), $module->partnerQuestionsText($draw));
+            $draw = $this->drawWithParticipants(1);
+            $contact = $module->getContactEmail();
+            $this->assertSame($contact !== '' ? sprintf($this->t('If you have any questions, simply write to %s.'), $contact) : $this->t('If you have any questions, simply reply to this email.'),
+                $module->partnerQuestionsText($draw), 'no manager: the contact address');
+        } finally {
+            foreach ($users as $user) {
+                $this->api('users')->delete($user);
+            }
+        }
     }
 
     /** Test email of the cancellation: only to the manager, with the placeholders filled in; the draw is not cancelled */

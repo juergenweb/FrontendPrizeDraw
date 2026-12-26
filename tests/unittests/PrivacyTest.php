@@ -123,8 +123,10 @@ final class PrivacyTest extends TestCase
     public function testPartnerCompanyIsNamedAsRecipient(): void
     {
         $module = $this->module();
+        $module->set('partnerCompanies', [['id' => 1, 'name' => 'Muster GmbH', 'address' => "Hauptstraße 1\r\n\n4020 Linz", 'email' => ''],
+            ['id' => 2, 'name' => 'Verlag Beispiel', 'address' => '', 'email' => '']]);
         $bike = new Page(['fpd_prize_from' => 1, 'fpd_prize_description' => 'Fahrrad']);
-        $partner = new Page(['fpd_prize_from' => 2, 'fpd_prize_description' => 'Gutschein', 'fpd_prize_partner' => "Muster GmbH\r\nHauptstraße 1\n\n4020 Linz"]);
+        $partner = new Page(['fpd_prize_from' => 2, 'fpd_prize_description' => 'Gutschein', 'fpd_prize_bypartner' => 1, 'fpd_prize_partner_ref' => 1]);
         $html = $this->render($module, $this->draw(['fpd_prizes' => [$bike, $partner]]));
         $this->assertStringContainsString('to the commissioned transport company, insofar as this is necessary to deliver the prize. For prizes that are sent directly by a partner company, we pass on the name and the postal address of the winner to this company: Muster GmbH, Hauptstraße 1, 4020 Linz.', $html);
 
@@ -132,11 +134,11 @@ final class PrivacyTest extends TestCase
         $this->assertStringNotContainsString('transport company', $html, 'only partner prizes: the organizer does not ship anything itself');
         $this->assertStringContainsString('to this company: Muster GmbH', $html);
 
-        $other = new Page(['fpd_prize_from' => 3, 'fpd_prize_description' => 'Buch', 'fpd_prize_partner' => 'Verlag Beispiel']);
+        $other = new Page(['fpd_prize_from' => 3, 'fpd_prize_description' => 'Buch', 'fpd_prize_bypartner' => 1, 'fpd_prize_partner_ref' => 2]);
         $html = $this->render($module, $this->draw(['fpd_prizes' => [$partner, $other]]));
         $this->assertStringContainsString('to the respective company: Muster GmbH, Hauptstraße 1, 4020 Linz; Verlag Beispiel.', $html);
 
-        $course = new Page(['fpd_prize_from' => 1, 'fpd_prize_description' => 'Kurs', 'fpd_prize_noshipping' => 1, 'fpd_prize_partner' => 'Muster GmbH']);
+        $course = new Page(['fpd_prize_from' => 1, 'fpd_prize_description' => 'Kurs', 'fpd_prize_noshipping' => 1, 'fpd_prize_bypartner' => 1, 'fpd_prize_partner_ref' => 1]);
         $html = $this->render($module, $this->draw(['fpd_prizes' => [$course]]));
         $this->assertStringNotContainsString('Muster GmbH', $html, 'a prize without shipping has no partner for the shipping');
 

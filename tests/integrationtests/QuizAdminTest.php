@@ -212,10 +212,11 @@ final class QuizAdminTest extends TestCase
         $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday - 10 * 86400, 'fpd_end' => $friday - 5 * 86400]); // ended, not drawn yet
         $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday - 10 * 86400, 'fpd_end' => $friday - 5 * 86400, 'fpd_drawn_at' => $friday - 4 * 86400]); // drawn
         $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday + 3600, 'fpd_end' => $friday + 7200]); // not started yet
+        $this->createDraw(['fpd_admin' => $this->admin, 'fpd_start' => $friday - 3 * 86400, 'fpd_end' => $friday + 3600, 'fpd_drawn_at' => $friday - 86400]); // drawn, end moved into the future afterwards
 
         $this->module()->sendDailyReports($friday);
         $about = fn(Page $draw) => array_values(array_filter($this->adminMails(), fn($mail) => preg_match('/[?&]id=' . $draw->id . '\\b/', $mail->body)));
-        $this->assertCount(1, $this->adminMails(), 'Friday (default): only while the form is shown, not before the start, not after the end (drawn or not)');
+        $this->assertCount(1, $this->adminMails(), 'Friday (default): only while the form is shown, not before the start, not after the end, not once the winners are drawn');
         $this->assertCount(1, $about($running));
         $this->assertMatchesRegularExpression('/' . preg_quote($this->t('This message is only for information about the progress of the registrations for this prize draw.'), '/') . '\R\R' . preg_quote($this->t('Manage the prize draw'), '/') . ': /', $about($running)[0]->body, 'the hint as own paragraph before the link');
         $this->assertStringContainsString($this->tLine("Hello {name},\n\nthe current numbers of \"{title}\":\n\nParticipants in total: {total}\nConfirmed: {confirmed}\nIn the draw (confirmed and correct answer): {eligible}\n\nParticipation ends on {end}.", 'confirmed', ['confirmed' => 3]), $about($running)[0]->body);
@@ -439,9 +440,9 @@ final class QuizAdminTest extends TestCase
         $draw = $this->createDraw(['fpd_admin' => $this->admin]);
         $this->assertSame('manager@example.com', $this->module()->getTestRecipient($draw));
 
-        $this->assertSame(22, $this->module()->sendTestMails($draw));
+        $this->assertSame(23, $this->module()->sendTestMails($draw));
 
-        $this->assertCount(22, $this->mails);
+        $this->assertCount(23, $this->mails);
         foreach ($this->mails as $mail) {
             $this->assertSame(['manager@example.com'], array_keys($mail->to), 'every email goes to the manager');
             $this->assertStringStartsWith('[TEST] ', $mail->subject);
@@ -470,7 +471,7 @@ final class QuizAdminTest extends TestCase
     public function testChosenTestEmails(): void
     {
         $draw = $this->createDraw(['fpd_admin' => $this->admin]);
-        $this->assertCount(22, $this->module()->getTestMailTypes(), 'one checkbox per email');
+        $this->assertCount(23, $this->module()->getTestMailTypes(), 'one checkbox per email');
         $this->assertSame(2, $this->module()->sendTestMails($draw, null, ['winner', 'drawreminder', 'unknown']));
         $this->assertCount(2, $this->mails);
         $this->assertStringContainsString('1st prize', $this->mails[0]->body, 'the winner email');
@@ -482,7 +483,7 @@ final class QuizAdminTest extends TestCase
     public function testTestEmailsWithoutManagerToAGivenAddress(): void
     {
         $draw = $this->createDraw();
-        $this->assertSame(22, $this->module()->sendTestMails($draw, 'someone@example.com'), 'the manager emails are sent as well');
+        $this->assertSame(23, $this->module()->sendTestMails($draw, 'someone@example.com'), 'the manager emails are sent as well');
         foreach ($this->mails as $mail) {
             $this->assertSame(['someone@example.com'], array_keys($mail->to));
         }
@@ -497,12 +498,12 @@ final class QuizAdminTest extends TestCase
         $this->assertStringContainsString('name="fpd_testmails"', $box->value);
         $this->assertStringContainsString('data-fpd-testmails', $box->value);
         $this->assertStringContainsString('manager@example.com', $box->value);
-        $this->assertSame(22, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $box->value), 'the same checkboxes as on the management page');
+        $this->assertSame(23, preg_match_all('/name="fpd_testmail_types\[\]" value="[a-z]+" checked/', $box->value), 'the same checkboxes as on the management page');
         $this->assertStringContainsString('data-fpd-mailpicker-all checked', $box->value);
         $this->assertStringContainsString('data-fpd-mailpicker-button', $box->value, 'the button that is disabled without a chosen email');
 
-        $this->assertSame(22, $this->module()->sendTestMailsFromEditor($draw), 'sent after the editor was saved');
-        $this->assertCount(22, $this->mails);
+        $this->assertSame(23, $this->module()->sendTestMailsFromEditor($draw), 'sent after the editor was saved');
+        $this->assertCount(23, $this->mails);
 
         $this->mails = [];
         $this->assertSame(2, $this->module()->sendTestMailsFromEditor($draw, ['winner', 'report', 'unknown']), 'only the chosen emails');
@@ -709,6 +710,20 @@ final class QuizAdminTest extends TestCase
         }
     }
 
+    /**
+     * The password field (Password of FrontendForms) asks for the existing password: no rules and no requirements text
+     * for a new password, so that an older or shorter password still works
+     */
+    private function assertExistingPasswordField(string $html): void
+    {
+        $this->assertSame(1, preg_match('/<input[^>]*type="password"[^>]*>/', $html, $match));
+        $this->assertStringNotContainsString('minlength', $match[0]);
+        $this->assertStringNotContainsString('pattern', $match[0]);
+        $this->assertStringContainsString('required', $match[0]);
+        $this->assertStringNotContainsString('The password must be at least', $html);
+        $this->assertStringNotContainsString('Das Passwort muss mindestens', $html);
+    }
+
     /** The link of the managers in the email about the confirmation: mark the prize as sent with the password */
     public function testPrizeSentWithTheLinkInTheEmail(): void
     {
@@ -745,6 +760,7 @@ final class QuizAdminTest extends TestCase
             $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
             $this->assertStringContainsString('id="fpd-ship-' . $draw->id . '"', $html, 'the form');
             $this->assertStringContainsString('type="password"', $html);
+            $this->assertExistingPasswordField($html);
             $this->assertStringContainsString($winner['firstname'] . ' ' . $winner['lastname'], $html, 'all open prizes');
             $this->assertStringContainsString($second['firstname'] . ' ' . $second['lastname'], $html);
             $this->assertMatchesRegularExpression('/value="' . $winner['id'] . '"[^>]*checked/', $html, 'the prize of the link is checked');
@@ -785,7 +801,7 @@ final class QuizAdminTest extends TestCase
             $this->assertMatchesRegularExpression('/^0-' . $this->admin->id . '-/', $query[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
             $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $query[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
             $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
-            $this->assertStringContainsString('value="' . $second['id'] . '" checked', str_replace(['  ', ' />'], [' ', '>'], $html), 'only one open prize: checked');
+            $this->assertMatchesRegularExpression('/value="' . $second['id'] . '"[^>]*checked/', $html, 'only one open prize: checked');
 
             // reminder about the open prize after some days, with the link for all open prizes
             $this->mails = [];
@@ -822,6 +838,177 @@ final class QuizAdminTest extends TestCase
             $module->set('trackShipping', $before);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM);
+        }
+    }
+
+    /** Prizes sent by a partner company: the link sends name and address to the partner after a check */
+    public function testDataOfTheWinnersIsSentToThePartner(): void
+    {
+        $module = $this->module();
+        $before = $module->get('trackShipping');
+        $beforeMail = $module->get('shippingMail');
+        $input = $this->api('input');
+        $get = $input->get;
+        try {
+            $module->set('trackShipping', 1);
+            $module->set('shippingMail', 0); // no email to the winners about the shipping: only the emails to the partner count
+            $draw = $this->endedDraw();
+            $items = [];
+            foreach ($module->getPrizes($draw) as $prize) {
+                $items[] = $prize['item'];
+            }
+            // 1st prize: Muster GmbH with a stored address, 2nd-3rd prize: Other AG without
+            $this->setPrizePartner($items[0], $this->addPartner('Muster GmbH', "Hauptstraße 9\n4020 Linz", 'partner@example.com'));
+            $this->setPrizePartner($items[1], $this->addPartner('Other AG', '', '', ['salutation' => 'mr', 'firstname' => 'Max', 'lastname' => 'Huber']));
+            $draw = $this->api('pages')->getFresh($draw->id);
+            $this->assertSame('partner@example.com', $module->getPrizeForPlace($draw, 1)['partner_email']);
+            $this->assertSame('', $module->getPrizeForPlace($draw, 2)['partner_email']);
+
+            $this->addConfirmedParticipants($draw, 3);
+            $module->drawWinners($draw);
+            $module->sendWinnerMails($draw);
+            $winners = [];
+            foreach ($module->participants()->winners($draw->id) as $row) {
+                $winners[(int)$row['place']] = $row;
+            }
+            $this->mails = [];
+            $claim = fn(int $place) => $this->assertTrue($module->claimPrize($draw, $winners[$place], ['street' => "Main Street $place", 'zip' => '1010', 'city' => 'Vienna', 'phone' => $place === 2 ? '+43 1 222' : '']));
+            $claim(2);
+            // not all winners of the partner have confirmed: a hint, sending is possible anyway
+            $progress = $module->partnerProgress($draw, 'Other AG');
+            $this->assertSame([2, 1], [$progress['total'], $progress['confirmed']]);
+            $this->assertSame([(int)$winners[3]['id']], array_map(fn($row) => (int)$row['id'], $progress['pending']));
+            // the email to the partner says that the addresses of the other winners follow
+            $pendingText = $this->t('The addresses of the other winners will follow as soon as they have also confirmed their prize.');
+            $mailsBefore = $this->mails;
+            $this->assertTrue($module->sendPartnerMail($draw, 'partner2@example.com', [$module->participants()->get($draw->id, (int)$winners[2]['id'])]));
+            $this->assertStringContainsString($pendingText, end($this->mails)->body);
+            $this->mails = $mailsBefore;
+            parse_str((string)parse_url($module->getShippedUrl($draw, $winners[2], $this->admin, true), PHP_URL_QUERY), $query2);
+            $get->set(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, $draw->id);
+            $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $query2[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
+            $get->set(\ProcessWire\FrontendPrizeDraw::PARTNER_PARAM, 1);
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString(sprintf($this->t('%1$d of %2$d winners of %3$s have confirmed the prize. Not confirmed yet:'), 1, 2, 'Other AG'), $html);
+            $this->assertStringContainsString($winners[3]['firstname'] . ' ' . $winners[3]['lastname'], $html, 'the open winner');
+            $this->assertStringContainsString(sprintf($this->t('deadline: %s'), $module->formatDate(strtotime((string)$module->participants()->get($draw->id, (int)$winners[3]['id'])['claim_deadline']))), $html);
+            $claim(1);
+            $claim(3);
+            $this->assertSame([], $module->partnerProgress($draw, 'Other AG')['pending']);
+            $this->assertStringNotContainsString('fpd-partner-progress', $module->render($draw), 'all confirmed: no hint');
+            // the link in the email to the managers opens the form for the partner
+            $url = $module->getShippedUrl($draw, $winners[2], $this->admin, true);
+            $this->assertStringContainsString(\ProcessWire\FrontendPrizeDraw::PARTNER_PARAM . '=1', $url);
+            $bodies = implode("\n", array_map(fn($mail) => $mail->bodyHTML, $this->adminMails()));
+            $this->assertStringContainsString('<a href="' . htmlspecialchars($url) . '">' . htmlspecialchars($this->t('Send the data to the partner')) . '</a>', $bodies);
+            $name = $winners[2]['firstname'] . ' ' . $winners[2]['lastname'];
+            $this->assertStringNotContainsString($name . "\n" . $name, implode("\n", array_map(fn($mail) => $mail->body, $this->adminMails())), 'the name only once (it is part of the address)');
+
+            parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+            $get->set(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, $draw->id);
+            $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $query[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
+            $get->set(\ProcessWire\FrontendPrizeDraw::PARTNER_PARAM, 1);
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString('id="fpd-partner-' . $draw->id . '"', $html, 'the form for the partner');
+            $this->assertStringContainsString('value="' . $winners[2]['id'] . '"', $html, 'the prize of the link');
+            $this->assertStringContainsString('value="' . $winners[3]['id'] . '"', $html, 'the other open prize of the same partner');
+            $this->assertStringNotContainsString('value="' . $winners[1]['id'] . '"', $html, 'not the prize of another partner');
+            $this->assertMatchesRegularExpression('/value="' . $winners[2]['id'] . '"[^>]*checked/', $html);
+            $this->assertStringContainsString($this->t('No email address is stored for this partner company.', [], 'src/PartnerForm.php'), $html);
+            $this->assertMatchesRegularExpression('/value="manual"[^>]*checked/', $html, 'no stored address: transmit yourself');
+            $this->assertStringContainsString('data-conditional-rules', $html, 'the email address only for the automatic transmission');
+            $this->assertStringContainsString('type="password"', $html);
+            $this->assertExistingPasswordField($html);
+            $this->assertStringNotContainsString(sprintf($this->t('(shipping by %s)'), 'Other AG'), $html, 'the partner is named in the question already');
+            // rules: only the open prizes, only the two methods, length of the address
+            $open = [(int)$winners[2]['id'] => ['label' => '2.', 'name' => 'A', 'partner' => 'P', 'winner' => $winners[2]]];
+            $partnerForm = new \FrontendPrizeDraw\PartnerForm($draw, $open, 0, $this->api('users')->get('admin'), $module, '/', 'token', 'P', '');
+            $rules = [];
+            foreach ($partnerForm->getFormElements() as $element) {
+                $rules[str_replace('fpd-partner-' . $draw->id . '-', '', (string)$element->getAttribute('name'))] = method_exists($element, 'getRules') ? $element->getRules() : [];
+            }
+            $this->assertSame([[(string)$winners[2]['id']]], $rules['winners']['subset']['options'] ?? null);
+            $this->assertSame([['manual', 'email']], $rules['method']['in']['options'] ?? null);
+            $this->assertSame([250], $rules['email']['lengthMax']['options'] ?? null);
+            $this->assertEmpty($module->participants()->get($draw->id, (int)$winners[2]['id'])['shipped_at'], 'opening the link changes nothing');
+
+            // the stored address of the partner is prefilled
+            parse_str((string)parse_url($module->getShippedUrl($draw, $winners[1], $this->admin, true), PHP_URL_QUERY), $query1);
+            $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $query1[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
+            $html1 = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertMatchesRegularExpression('/value="partner@example\.com"/', $html1);
+            $this->assertMatchesRegularExpression('/value="email"[^>]*checked/', $html1, 'stored address: automatically by email');
+            $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $query[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
+
+            // the signed data of step 1
+            $ids = [(int)$winners[2]['id'], (int)$winners[3]['id']];
+            $signed = $module->signPartnerPayload($draw, $this->admin, $ids, 'partner2@example.com');
+            $this->assertSame(['ids' => $ids, 'email' => 'partner2@example.com'], $module->verifyPartnerPayload($draw, $this->admin, $signed));
+            $this->assertNull($module->verifyPartnerPayload($draw, $this->admin, $signed . 'x'), 'changed');
+            $this->assertNull($module->verifyPartnerPayload($draw, $this->admin, $signed, time() + 16 * 60), 'expired');
+            $this->assertNull($module->verifyPartnerPayload($draw, $this->api('users')->get('guest'), $signed), 'another user');
+
+            // step 2: recipient, data and the confirmation
+            $input->post->set('fpd-partner-confirm-' . $draw->id . '-payload', $signed);
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $input->post->offsetUnset('fpd-partner-confirm-' . $draw->id . '-payload');
+            $this->assertStringContainsString('id="fpd-partner-confirm-' . $draw->id . '"', $html);
+            $this->assertStringContainsString('partner2@example.com', $html);
+            $this->assertStringContainsString('Main Street 2', $html, 'what is sent');
+            $this->assertStringContainsString('+43 1 222', $html);
+            $this->assertStringContainsString($this->t('I have checked the address. This personal data may go to this recipient.', [], 'src/PartnerConfirmForm.php'), $html);
+            $this->assertStringContainsString($this->t('No email address is stored for this partner company. Please check the address very carefully.', [], 'src/PartnerConfirmForm.php'), $html);
+            $this->assertEmpty($module->participants()->get($draw->id, (int)$winners[2]['id'])['shipped_at'], 'nothing sent yet');
+
+            // sending: one email with both winners, the prizes are passed on
+            $this->mails = [];
+            $sent = $module->sendPartnerData($draw, $ids, 'partner2@example.com', $this->admin);
+            $this->assertCount(2, $sent);
+            $partnerMails = array_values(array_filter($this->mails, fn($mail) => array_key_exists('partner2@example.com', $mail->to)));
+            $this->assertCount(1, $partnerMails, 'one email for all chosen winners');
+            $this->assertStringContainsString('Main Street 2', $partnerMails[0]->body);
+            $this->assertStringContainsString('Main Street 3', $partnerMails[0]->body);
+            $this->assertStringContainsString('+43 1 222', $partnerMails[0]->body);
+            $this->assertStringNotContainsString('Main Street 1', $partnerMails[0]->body, 'not the winner of the other partner');
+            $this->assertStringStartsWith(sprintf($this->t('Hello Mr %s,'), 'Huber'), trim($partnerMails[0]->body), 'salutation of the contact person');
+            $this->assertStringNotContainsString($pendingText, $partnerMails[0]->body, 'all addresses sent');
+            $this->assertStringContainsString($module->partnerQuestionsText($draw), $partnerMails[0]->body, 'whom to ask');
+            $this->assertStringNotContainsString("\n\n\n", $partnerMails[0]->body, 'no empty paragraph');
+            foreach ([2, 3] as $place) {
+                $row = $module->participants()->get($draw->id, (int)$winners[$place]['id']);
+                $this->assertNotEmpty($row['shipped_at'], 'passed on');
+                $this->assertSame($this->admin->name, $row['shipped_by']);
+                $this->assertSame(['email', 'partner2@example.com'], [$row['partner_method'], $row['partner_email']]);
+            }
+            $this->assertStringContainsString('partner2@example.com', $module->shippedText($draw, $row));
+            $this->assertSame(sprintf($this->t('sent to %1$s automatically by email on %2$s'), 'Other AG', date('d.m.Y')), $module->partnerStatus($draw, $row));
+
+            // an old link or a second click sends nothing twice
+            $this->mails = [];
+            $this->assertSame([], $module->sendPartnerData($draw, $ids, 'partner2@example.com', $this->admin));
+            $this->assertCount(0, $this->mails);
+            $this->assertStringContainsString(sprintf($this->t('All confirmed prizes of %s have been passed on.'), 'Other AG'), html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8'));
+            // only prizes of one partner per email
+            $this->assertSame([], $module->sendPartnerData($draw, [(int)$winners[1]['id']], ''), 'no address: nothing');
+
+            // transmitted by the manager: only marked, nothing sent
+            $this->mails = [];
+            $this->assertCount(1, $module->markPartnerDataManual($draw, [(int)$winners[1]['id'], (int)$winners[2]['id']], $this->admin), 'only the open prize');
+            $this->assertCount(0, $this->mails);
+            $row = $module->participants()->get($draw->id, (int)$winners[1]['id']);
+            $this->assertSame(['manual', null], [$row['partner_method'], $row['partner_email']]);
+            $this->assertSame(sprintf($this->t('The data for this prize has already been passed on to %1$s manually on %2$s by %3$s.'), 'Muster GmbH', date('d.m.Y'), $this->admin->name), $module->shippedText($draw, $row));
+            $this->assertSame([], $module->markPartnerDataManual($draw, [(int)$winners[1]['id']], $this->admin), 'not twice');
+            $csv = $module->winnersCsv($draw);
+            $this->assertStringContainsString($this->t('Transmission to the partner company'), $csv);
+            $this->assertStringContainsString($this->t('manually'), $csv);
+            $this->assertStringContainsString(sprintf($this->t('automatically by email (%s)'), 'partner2@example.com'), $csv);
+        } finally {
+            $module->set('trackShipping', $before);
+            $module->set('shippingMail', $beforeMail);
+            foreach ([\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, \ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, \ProcessWire\FrontendPrizeDraw::PARTNER_PARAM] as $name) {
+                $get->offsetUnset($name);
+            }
         }
     }
 

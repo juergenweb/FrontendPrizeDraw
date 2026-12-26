@@ -321,6 +321,30 @@ final class RulesTest extends TestCase
         $this->assertSame('', Rules::trackingUrl('https://gls.example.com/{tracking}', ''));
     }
 
+    /** Postal code: only a rough check for every country */
+    public function testZip(): void
+    {
+        foreach (['4020', '10115', '8001', 'SW1A 1AA', '1012 AB', 'A-4020', 'H3Z 2Y7', '00-950'] as $zip) {
+            $this->assertTrue(Rules::isZip($zip), $zip);
+        }
+        foreach (['', '4', ' -4020', '12345678901', 'https://x.example.com', '40_20', '<b>4020</b>', 'Wien, 1010'] as $zip) {
+            $this->assertFalse(Rules::isZip($zip), $zip);
+        }
+        $this->assertStringNotContainsString('i', Rules::ZIP_PATTERN, 'FrontendForms removes every "i" from the HTML5 pattern');
+    }
+
+    /** Tracking number: only a rough check of the characters, 5 to 40 */
+    public function testTrackingNumber(): void
+    {
+        foreach (['', 'RR123456785AT', '1Z 999 AA1 01 2345 6784', '00340434161094042557', 'AB-12', str_repeat('9', 40)] as $tracking) {
+            $this->assertTrue(Rules::isTrackingNumber($tracking), $tracking);
+        }
+        foreach (['1234', str_repeat('9', 41), 'https://track.example.com/123', 'AB_123', 'AB/123', '<b>12345</b>', 'Nummer: 12345', 'ÄÖÜ12345'] as $tracking) {
+            $this->assertFalse(Rules::isTrackingNumber($tracking), $tracking);
+        }
+        $this->assertStringNotContainsString('i', Rules::TRACKING_PATTERN, 'FrontendForms removes every "i" from the HTML5 pattern');
+    }
+
     public function testTheTokenOfTheLinkPrizeSent(): void
     {
         $token = Rules::shipToken(5, 42, 7, 'secret');

@@ -63,11 +63,14 @@ final class ParticipantRepositoryTest extends TestCase
             shipped_by TEXT NULL,
             tracking_number TEXT NULL,
             carrier TEXT NULL,
+            partner_method TEXT NULL,
+            partner_email TEXT NULL,
             erase_requested_at TEXT NULL,
             forfeited_at TEXT NULL,
             anonymized_at TEXT NULL,
             message_queued_at TEXT NULL,
             publish_consent INTEGER NOT NULL DEFAULT 1,
+            name_hidden_by TEXT NULL,
             created TEXT NULL,
             confirmed_at TEXT NULL,
             UNIQUE (draw_id, email)
@@ -484,6 +487,11 @@ final class ParticipantRepositoryTest extends TestCase
         $this->assertTrue($this->repository->setPublishConsent(10, $with, false));
         $this->assertSame(0, (int)$this->row($with)['publish_consent'], 'withdrawn');
         $this->assertFalse($this->repository->setPublishConsent(20, $without, true), 'only in the own draw');
+        $this->assertNull($this->row($with)['name_hidden_by'], 'withdrawn by the participant');
+        $this->assertTrue($this->repository->setPublishConsent(10, $without, false, 'manager'));
+        $this->assertSame('manager', $this->row($without)['name_hidden_by'], 'hidden in the management');
+        $this->assertTrue($this->repository->setPublishConsent(10, $without, true, 'manager'));
+        $this->assertNull($this->row($without)['name_hidden_by'], 'shown again');
     }
 
     // ------------------------------------------------------------------ messages to the participants
@@ -631,6 +639,19 @@ final class ParticipantRepositoryTest extends TestCase
         $this->assertSame(['claimed' => 1, 'open' => 0, 'shipped' => 1, 'forfeited' => 1], $this->repository->claimStats(10));
         $this->assertTrue($this->repository->markShipped(10, $winner, false));
         $this->assertSame(0, $this->repository->claimStats(10)['shipped']);
+
+        // prizes of a partner company: how the data was passed on
+        $this->repository->markShipped(10, $winner, true, $now, 'admin', '', '', 'email', ' partner@example.com ');
+        $row = $this->repository->get(10, $winner);
+        $this->assertSame(['email', 'partner@example.com'], [$row['partner_method'], $row['partner_email']]);
+        $this->repository->markShipped(10, $winner, true, $now, 'admin', '', '', 'manual', 'partner@example.com');
+        $row = $this->repository->get(10, $winner);
+        $this->assertSame(['manual', null], [$row['partner_method'], $row['partner_email']], 'an address only with the email');
+        $this->repository->markShipped(10, $winner, true, $now, 'admin', '', '', 'other');
+        $this->assertNull($this->repository->get(10, $winner)['partner_method'], 'unknown method');
+        $this->repository->markShipped(10, $winner, true, $now, 'admin', '', '', 'manual');
+        $this->repository->markShipped(10, $winner, false);
+        $this->assertNull($this->repository->get(10, $winner)['partner_method'], 'not sent: reset');
 
         $this->repository->markClaimReminded($winner, 2);
         $this->assertSame(2, (int)$this->repository->get(10, $winner)['claim_reminded']);

@@ -52,12 +52,14 @@ class ParticipationForm extends Form
         // email, privacy policy); this module only adds what it needs on top
         if ($module->asksGender()) {
             $gender = new Gender('gender'); // salutation: select with "please select", required
+            $gender->setAttribute('autocomplete', 'honorific-prefix'); // autofill of the browser
             $this->add($gender);
         }
 
         $firstname = new Name('firstname'); // rule firstAndLastname
         $firstname->setRule('required');
         $firstname->setRule('lengthMax', 128);
+        $firstname->setAttribute('autocomplete', 'given-name');
         if ($userNames['firstname'] !== '') {
             $firstname->setDefaultValue($userNames['firstname']);
         }
@@ -66,15 +68,16 @@ class ParticipationForm extends Form
         $lastname = new Surname('lastname'); // rule firstAndLastname
         $lastname->setRule('required');
         $lastname->setRule('lengthMax', 128);
+        $lastname->setAttribute('autocomplete', 'family-name');
         if ($userNames['lastname'] !== '') {
             $lastname->setDefaultValue($userNames['lastname']);
         }
         $this->add($lastname);
 
         $email = new Email('email');
-        $email->setRule('required');
-        $email->setRule('email');
+        $email->setRule('required'); // rules email and emailDNS come with the class Email
         $email->setRule('lengthMax', 250);
+        $email->setAttribute('autocomplete', 'email');
         $email->setRule('fpdNotParticipated', (int)$draw->id);
         $userEmail = $module->getUserEmail();
         if ($userEmail !== '') {
@@ -143,6 +146,12 @@ class ParticipationForm extends Form
                 $answer->setRule('in', $indexes);
             }
             $answer->setLabel($question);
+            $hint = trim((string)$draw->getUnformatted('fpd_question_hint'));
+            if (trim(html_entity_decode(strip_tags($hint, '<img>'), ENT_QUOTES, 'UTF-8'), " \t\n\r\0\x0B\u{A0}") !== '') { // not only an empty paragraph
+                // optional tip of the prize draw (HTML of the editor) below the question
+                $answer->setDescription('<div class="fpd-question-hint"><strong class="fpd-question-hint-label">' . $this->_('Hint:') . '</strong> '
+                    . $hint . '</div>')->setPosition('afterLabel');
+            }
             $answer->setRule('required')->setCustomMessage($this->_('Please answer the question.'));
             $this->add($answer);
         }

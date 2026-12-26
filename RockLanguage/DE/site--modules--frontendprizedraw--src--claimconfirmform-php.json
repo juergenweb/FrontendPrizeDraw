@@ -1,0 +1,48 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/ClaimConfirmForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--claimconfirmform-php",
+    "translations": {
+        "49ee3087348e8d44e1feda1917443987": {
+            "text": "Name"
+        },
+        "4d62b4da10ebdc5f72fe408418739161": {
+            "text": "Straße und Hausnummer"
+        },
+        "057115dbe678df034f0eb875a51ee999": {
+            "text": "Postleitzahl und Ort"
+        },
+        "59716c97497eb9694541f7c3d37b1a4d": {
+            "text": "Land"
+        },
+        "e2c294938dc67133c3d5ab5448cb01e8": {
+            "text": "keine Angabe"
+        },
+        "bcc254b55c4a1babdf1dcb82c207506b": {
+            "text": "Telefon"
+        },
+        "4ab3033a2ee9ac0d5e99bddeb29cd3df": {
+            "text": "Bitte prüfe deine Angaben. Nach der Bestätigung können sie nicht mehr geändert werden."
+        },
+        "727d1de76d53307e0a181dd4cd21deda": {
+            "text": "Meine Angaben sind richtig."
+        },
+        "5c47751db58eb10e1b158a68a53e4c83": {
+            "text": "Bitte bestätige, dass deine Angaben richtig sind."
+        },
+        "08ba566c51ce79f9e754de8f840c15cc": {
+            "text": "Gewinn bestätigen"
+        },
+        "5e9e29f5db9f6c355ce7203f4afa9ba2": {
+            "text": "Angaben ändern"
+        },
+        "516a917ab1a6a6c6061897bf0149cbf1": {
+            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail mit deinen Angaben geschickt und senden dir den Preis bald zu."
+        },
+        "3553bcbebded3d1f8fe056e4513c961d": {
+            "text": "Danke! Dein Gewinn ist bestätigt. Wir haben dir eine E-Mail geschickt und melden uns bald wegen der Übergabe deines Gewinns."
+        },
+        "4ba017e20508763baff7871e27203762": {
+            "text": "Leider konnte dein Gewinn nicht bestätigt werden. Möglicherweise ist der Link abgelaufen."
+        }
+    }
+}

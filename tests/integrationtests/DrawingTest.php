@@ -92,6 +92,18 @@ final class DrawingTest extends TestCase
         $this->assertStringNotContainsString($first['firstname'] . ' ', $html, 'the name is gone');
         $this->assertTrue($this->module()->getPublicWinners($draw)[0]['anonymous']);
         $this->assertStringContainsString('– 1st prize', $html, 'the prize stays');
+        $this->assertFalse($this->module()->showNameAgain($draw, (int)$first['id']), 'withdrawn by the participant: cannot be shown again');
+
+        // hidden in the management by mistake ("Hide name"): can be shown again
+        $second = $this->module()->participants()->winners($draw->id)[1];
+        $manager = $this->api('user');
+        $this->assertTrue($this->module()->setPublishConsent($draw, (int)$second['id'], false, $manager));
+        $this->assertSame($manager->name, $this->module()->participants()->get($draw->id, (int)$second['id'])['name_hidden_by']);
+        $this->assertTrue($this->module()->getPublicWinners($draw)[1]['anonymous']);
+        $this->assertTrue($this->module()->showNameAgain($draw, (int)$second['id'], $manager));
+        $this->assertFalse($this->module()->getPublicWinners($draw)[1]['anonymous'], 'shown again');
+        $this->assertNull($this->module()->participants()->get($draw->id, (int)$second['id'])['name_hidden_by']);
+        $this->assertFalse($this->module()->showNameAgain($draw, (int)$second['id']), 'not twice');
         $this->assertStringContainsString($this->t('Name may be published'), $this->module()->winnersCsv($draw), 'column in the CSV export');
 
         $named = array_slice($this->module()->participants()->winners($draw->id), 1);
@@ -109,11 +121,54 @@ final class DrawingTest extends TestCase
         $this->assertStringContainsString('– 1st prize', $html);
         // the consent is withdrawn after the deletion: the name of this place is removed
         $place = (int)$named[0]['place'];
-        $this->assertTrue($this->module()->hidePublishedName($draw, $place));
+        $this->assertTrue($this->module()->hidePublishedName($draw, $place, $this->api('user')));
         $this->assertFalse($this->module()->hidePublishedName($draw, $place), 'already hidden');
+        $hidden = array_values(array_filter($this->module()->getPublicWinners($draw), fn($w) => $w['place'] === $place))[0];
+        $this->assertSame($this->api('user')->name, $hidden['hidden_by'], 'hidden in the management: can be shown again');
+        // hidden by mistake: shown again, then hidden for real
+        $this->assertTrue($this->module()->showPublishedNameAgain($draw, $place));
+        $this->assertStringContainsString($named[0]['firstname'] . ' ', $this->module()->renderWinners($draw), 'shown again');
+        $this->assertFalse($this->module()->showPublishedNameAgain($draw, $place), 'not hidden');
+        $this->assertTrue($this->module()->hidePublishedName($draw, $place, $this->api('user')));
         $this->assertSame(2, substr_count(html_entity_decode($this->module()->renderWinners($draw), ENT_QUOTES, 'UTF-8'), $this->t('Winner (anonymous)')));
         $this->assertStringNotContainsString($named[0]['firstname'] . ' ', $this->module()->renderWinners($draw));
         $this->assertArrayNotHasKey('public_winners', $this->module()->getStatistics($draw), 'not part of the statistics');
+    }
+
+    /** Names hidden in the management before the update: found in the log, only from the admin pages */
+    public function testHiddenNamesFromTheLog(): void
+    {
+        $draw = $this->endedDraw();
+        $ids = $this->confirmedParticipants($draw, 4);
+        $repository = $this->module()->participants();
+        foreach ($ids as $id) {
+            $repository->setPublishConsent($draw->id, $id, false); // as before the update: without name_hidden_by
+        }
+        [$admin, $link, $again, $cli] = $ids;
+        $file = $this->api('log')->getFilename(\ProcessWire\FrontendPrizeDraw::LOG);
+        $before = is_file($file) ? (string)file_get_contents($file) : null;
+        $param = \ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM;
+        $adminUrl = 'https://example.com' . $this->api('config')->urls->admin . 'setup/prize-draws/draw/?id=' . $draw->id;
+        $line = fn(string $user, string $url, int $id) => date('Y-m-d H:i:s') . "\t$user\t$url\tDraw {$draw->id}: participant $id withdrew the consent to the publication of the name.\n";
+        try {
+            file_put_contents($file, $line('editor', $adminUrl, $admin)
+                . $line('guest', 'https://example.com/?fpd_draw=' . $draw->id . "&$param=x", $link)
+                . $line('editor', $adminUrl, $again) . $line('guest', 'https://example.com/?fpd_draw=' . $draw->id . "&$param=y", $again)
+                . $line('admin', 'https://example.com/http404/', $cli), FILE_APPEND);
+            $this->assertSame(1, $this->module()->markHiddenNamesFromLog());
+            $this->assertSame('editor', $repository->get($draw->id, $admin)['name_hidden_by'], 'hidden on the admin page');
+            $this->assertNull($repository->get($draw->id, $link)['name_hidden_by'], 'withdrawn with the link of the participant');
+            $this->assertNull($repository->get($draw->id, $again)['name_hidden_by'], 'the participant withdrew it afterwards');
+            $this->assertNull($repository->get($draw->id, $cli)['name_hidden_by'], 'not from the admin pages');
+            $this->assertSame(0, $this->module()->markHiddenNamesFromLog(), 'only once');
+            $this->assertTrue($this->module()->showNameAgain($draw, $admin));
+        } finally {
+            if ($before === null) {
+                @unlink($file);
+            } else {
+                file_put_contents($file, $before);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ draw
@@ -278,6 +333,30 @@ final class DrawingTest extends TestCase
         $new = $module->participants()->get($draw->id, (int)$result['winner']['id']);
         $this->assertNotEmpty($new['notified_at'], 'marked as notified');
         $this->assertSame((int)$old['place'], (int)$new['place']);
+    }
+
+    /** The button "Draw a replacement" asks in the browser while the deadline to confirm is running or if there is none */
+    public function testReplacementAsksWhileTheDeadlineIsRunning(): void
+    {
+        $process = $this->api('modules')->get('ProcessFrontendPrizeDraw');
+        $now = time();
+        $winner = ['id' => 7, 'place' => 1, 'firstname' => 'Anna', 'lastname' => 'Muster', 'claimed_at' => null, 'publish_consent' => 0];
+
+        [$question, $until] = $process->redrawQuestion($winner + ['claim_deadline' => date('Y-m-d H:i:s', $now + 3 * 86400)], $now);
+        $this->assertSame(sprintf($this->tAdmin('%s can still confirm the prize until %s. Exclude anyway and draw a replacement?'), 'Anna Muster', $this->module()->formatDateTime($now + 3 * 86400)), $question, 'with name and deadline');
+        $this->assertSame($now + 3 * 86400, $until, 'the browser no longer asks after the deadline');
+
+        $this->assertSame(['', 0], $process->redrawQuestion($winner + ['claim_deadline' => date('Y-m-d H:i:s', $now - 60)], $now), 'deadline passed: no question');
+
+        [$question, $until] = $process->redrawQuestion($winner + ['claim_deadline' => null], $now);
+        $this->assertSame(sprintf($this->tAdmin('There is no deadline for %s to confirm the prize. Exclude %s and draw a replacement?'), 'Anna Muster', 'Anna Muster'), $question, 'no deadline: short question');
+        $this->assertSame(0, $until);
+
+        $render = fn(array $w) => (new \ReflectionMethod($process, 'renderWinnerActions'))->invoke($process, $w);
+        $running = $render($winner + ['claim_deadline' => date('Y-m-d H:i:s', $now + 86400)]);
+        $this->assertMatchesRegularExpression('/<form[^>]+data-fpd-confirm="[^"]*Anna Muster[^"]*" data-fpd-confirm-until="' . ($now + 86400) . '">(?:(?!<\/form>).)*value="redraw"/s', $running);
+        $this->assertStringNotContainsString('data-fpd-confirm', $render($winner + ['claim_deadline' => date('Y-m-d H:i:s', $now - 86400)]), 'expired: the button draws at once');
+        $this->assertStringContainsString('assets/admin/confirm.js', (string)implode(' ', iterator_to_array($this->api('config')->scripts)), 'the script is loaded');
     }
 
     // ------------------------------------------------------------------ winner emails and CSV
@@ -449,10 +528,68 @@ final class DrawingTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-phone"[^>]*required/', $html, 'the phone number is voluntary');
             $this->assertMatchesRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-street"[^>]*required|<input[^>]+required[^>]+name="fpd-claim-' . $draw->id . '-street"/', $html, 'the postal address is required');
             $this->assertStringContainsString($query[\ProcessWire\FrontendPrizeDraw::CLAIM_PARAM], $html, 'the form is sent to the personal link');
+            foreach (['street' => 'address-line1', 'zip' => 'postal-code', 'city' => 'address-level2', 'country' => 'country-name', 'phone' => 'tel'] as $name => $token) {
+                $this->assertMatchesRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-' . $name . '"[^>]*autocomplete="' . $token . '"/', $html, 'autofill: ' . $name);
+            }
+            $this->assertSame($module->getShippingCountry() !== '', (bool)preg_match('/<input[^>]+name="fpd-claim-' . $draw->id . '-country"[^>]*value="/', $html), 'the country is prefilled if configured');
+            $shippingCountry = $module->get('shippingCountry');
+            try {
+                $module->set('shippingCountry', 'Österreich'); // only at runtime
+                $this->assertSame('Österreich', $module->getShippingCountry());
+                $this->assertMatchesRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-country"[^>]*value="Österreich"/', html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8'), 'prefilled');
+            } finally {
+                $module->set('shippingCountry', $shippingCountry);
+            }
+            $claimForm = new \FrontendPrizeDraw\ClaimForm($draw, ['firstname' => 'A', 'lastname' => 'B'], $module, '/');
+            foreach ($claimForm->getFormElements() as $element) {
+                if ($element->getAttribute('name') === 'fpd-claim-' . $draw->id . '-country') {
+                    $this->assertArrayHasKey('noNumbers', $element->getRules(), 'no digits in the country');
+                }
+                if ($element->getAttribute('name') === 'fpd-claim-' . $draw->id . '-city') {
+                    $this->assertArrayHasKey('noNumbers', $element->getRules(), 'no digits in the city');
+                }
+            }
+
+            // step 2: the summary with the signed data of step 1, the prize is only confirmed there
+            $address = ['street' => 'Hauptstraße 1', 'zip' => '4020', 'city' => 'Linz', 'country' => 'Österreich', 'phone' => '+43 732 123456'];
+            $signed = $module->signClaimPayload($draw, $first, $address);
+            $this->assertSame($address, $module->verifyClaimPayload($draw, $first, $signed));
+            $this->assertNull($module->verifyClaimPayload($draw, $winners[1], $signed), 'only for this winner');
+            $this->assertNull($module->verifyClaimPayload($draw, $first, $signed, time() + \ProcessWire\FrontendPrizeDraw::CLAIM_CONFIRM_MINUTES * 60 + 1), 'expired');
+            $this->assertNull($module->verifyClaimPayload($draw, $first, 'x' . $signed), 'changed');
+            $confirm = new \FrontendPrizeDraw\ClaimConfirmForm($draw, $first, $module, $address, $signed, '/');
+            $formId = \FrontendPrizeDraw\ClaimConfirmForm::formId($draw);
+            $html = html_entity_decode($confirm->render(), ENT_QUOTES, 'UTF-8');
+            foreach ([$first['firstname'] . ' ' . $first['lastname'], 'Hauptstraße 1', '4020 Linz', 'Österreich', '+43 732 123456',
+                $this->t('Please check your details. After the confirmation they cannot be changed any more.', [], 'src/ClaimConfirmForm.php')] as $text) {
+                $this->assertStringContainsString($text, $html, 'summary: ' . $text);
+            }
+            foreach (['payload', 'correct', 'submit', 'change'] as $name) {
+                $this->assertStringContainsString('name="' . $formId . '-' . $name . '"', $html, $name);
+            }
+            $this->assertMatchesRegularExpression('/<input[^>]+name="' . $formId . '-correct"[^>]*required/', $html, 'the details have to be confirmed');
+            $this->assertFalse($confirm->isClaimed(), 'not sent: nothing confirmed');
+            $post = $this->api('input')->post;
+            try {
+                // "Change details": step 1 with the entered values
+                $post->set($formId . '-payload', $signed);
+                $post->set($formId . '-change', '1');
+                $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+                $this->assertMatchesRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-street"[^>]*value="Hauptstraße 1"/', $html, 'prefilled');
+                $this->assertMatchesRegularExpression('/<input[^>]+name="fpd-claim-' . $draw->id . '-phone"[^>]*value="\+43 732 123456"/', $html);
+                // an old summary is refused: step 1 again
+                unset($post[$formId . '-change']);
+                $post->set($formId . '-payload', $module->signClaimPayload($draw, $first, $address, time() - \ProcessWire\FrontendPrizeDraw::CLAIM_CONFIRM_MINUTES * 60 - 10));
+                $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+                $this->assertStringContainsString(sprintf($this->t('The summary has expired (after %d minutes). Please enter your details again.'), \ProcessWire\FrontendPrizeDraw::CLAIM_CONFIRM_MINUTES), $html);
+                $this->assertStringContainsString('name="fpd-claim-' . $draw->id . '-street"', $html);
+            } finally {
+                unset($post[$formId . '-payload'], $post[$formId . '-change']);
+            }
+            $this->assertEmpty($module->participants()->get($draw->id, (int)$first['id'])['claimed_at'], 'nothing confirmed yet');
 
             // confirmed: the winner gets a confirmation, the managers get the address
             $this->mails = [];
-            $address = ['street' => 'Hauptstraße 1', 'zip' => '4020', 'city' => 'Linz', 'country' => 'Österreich', 'phone' => '+43 732 123456'];
             $this->assertTrue($module->claimPrize($draw, $first, $address));
             $this->assertFalse($module->claimPrize($draw, $first, $address), 'only once');
             $this->assertCount(1, $this->mails);
@@ -520,12 +657,34 @@ final class DrawingTest extends TestCase
                 try {
                     $module->set('carriers', "Post | https://post.example.com/track?snr={tracking}\nGLS | https://gls.example.com/{tracking}\nOwn courier");
                     $this->assertSame(['Post', 'GLS', 'Own courier'], array_column($module->getCarriers(), 'name'));
+                    require_once dirname(__DIR__, 2) . '/src/ShipForm.php';
+                    $open = [(int)$first['id'] => ['label' => '1. prize', 'name' => 'A B', 'partner' => '', 'winner' => $first]];
+                    $shipForm = new \FrontendPrizeDraw\ShipForm($draw, $open, (int)$first['id'], $this->api('users')->get('admin'), $module, '/', 'token');
+                    $rules = [];
+                    foreach ($shipForm->getFormElements() as $element) {
+                        if ($element->getAttribute('name') === 'fpd-ship-' . $draw->id . '-carrier' . $first['id']) {
+                            $rules = $element->getRules();
+                        }
+                    }
+                    $this->assertSame([['Post', 'GLS', 'Own courier']], $rules['in']['options'] ?? null, 'only the companies of the configuration');
+                    foreach ($shipForm->getFormElements() as $element) {
+                        if ($element->getAttribute('name') === 'fpd-ship-' . $draw->id . '-winners') {
+                            $this->assertSame([[(string)$first['id']]], $element->getRules()['subset']['options'] ?? null, 'only the open prizes');
+                        }
+                    }
                     $this->mails = [];
                     $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], false));
                     $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id'], true, null, 'AB 12', 'gls'));
                     $row = $module->participants()->get($draw->id, (int)$first['id']);
                     $this->assertSame('GLS', $row['carrier'], 'the name as in the configuration');
                     $this->assertSame('AB 12', $row['tracking_number']);
+                    try {
+                        $module->updatePrizeShipment($draw, (int)$first['id'], 'gls', 'https://evil.example.com');
+                        $this->fail('not a tracking number');
+                    } catch (\ProcessWire\WireException $e) {
+                        $this->assertSame($module->trackingNumberRule(), $e->getMessage());
+                    }
+                    $this->assertSame('AB 12', $module->participants()->get($draw->id, (int)$first['id'])['tracking_number'], 'not changed');
                     $this->assertSame('https://gls.example.com/AB%2012', $module->trackingUrl($row));
                     $this->assertCount(1, $this->mails);
                     $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'GLS', 'tracking' => 'AB 12']), $this->mails[0]->body);
@@ -563,26 +722,26 @@ final class DrawingTest extends TestCase
 
                     // changed later: only with the checkbox a new email
                     $this->mails = [];
-                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Post', 'XY9'));
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Post', 'XY999'));
                     $this->assertCount(0, $this->mails, 'no email without "Inform the winner again"');
                     $row = $module->participants()->get($draw->id, (int)$first['id']);
-                    $this->assertSame(['Post', 'XY9'], [$row['carrier'], $row['tracking_number']]);
-                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Post', 'XY9', true), 'unchanged values are fine');
+                    $this->assertSame(['Post', 'XY999'], [$row['carrier'], $row['tracking_number']]);
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Post', 'XY999', true), 'unchanged values are fine');
                     $this->assertCount(1, $this->mails);
-                    $this->assertStringContainsString('https://post.example.com/track?snr=XY9', $this->mails[0]->body);
+                    $this->assertStringContainsString('https://post.example.com/track?snr=XY999', $this->mails[0]->body);
 
                     // a shipping company that is not in the configuration and one without address
-                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Unknown', 'XY9'));
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'Unknown', 'XY999'));
                     $this->assertNull($module->participants()->get($draw->id, (int)$first['id'])['carrier']);
-                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'own courier', '77'));
+                    $this->assertTrue($module->updatePrizeShipment($draw, (int)$first['id'], 'own courier', '77777'));
                     $row = $module->participants()->get($draw->id, (int)$first['id']);
                     $this->assertSame('Own courier', $row['carrier']);
                     $this->assertSame('', $module->trackingUrl($row), 'no address: no link');
                     $this->mails = [];
                     $this->assertTrue($module->sendShippedMail($draw, $row));
-                    $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'Own courier', 'tracking' => '77']), $this->mails[0]->body, 'without address: only the number');
+                    $this->assertStringContainsString(\FrontendPrizeDraw\Rules::replacePlaceholders($this->t('Sent with {carrier}, tracking number: {tracking}'), ['carrier' => 'Own courier', 'tracking' => '77777']), $this->mails[0]->body, 'without address: only the number');
                     $this->assertStringNotContainsString(htmlspecialchars($this->t('Track the shipment')) . '</a>', $this->mails[0]->bodyHTML, 'no button');
-                    $this->assertFalse($module->updatePrizeShipment($draw, 0, 'Post', '1'), 'only prizes marked as sent');
+                    $this->assertFalse($module->updatePrizeShipment($draw, 0, 'Post', '11111'), 'only prizes marked as sent');
                 } finally {
                     $module->set('carriers', $carriers);
                 }
@@ -590,10 +749,7 @@ final class DrawingTest extends TestCase
                 $this->assertTrue($module->markPrizeShipped($draw, (int)$first['id']));
 
                 // a prize sent by a partner company: "passed on", an own text, no letter
-                $item = $module->getPrizeForPlace($draw, 1)['item'];
-                $item->of(false);
-                $item->set('fpd_prize_partner', "Muster GmbH\nHauptstraße 9\n4020 Linz");
-                $item->save();
+                $this->setPrizePartner($module->getPrizeForPlace($draw, 1)['item'], $this->addPartner('Muster GmbH', "Hauptstraße 9\n4020 Linz"));
                 $draw = $this->api('pages')->getFresh($draw->id);
                 $this->assertSame('Muster GmbH', $module->prizePartner($draw, 1));
                 $this->assertSame('', $module->prizePartner($draw, 2));
@@ -616,7 +772,7 @@ final class DrawingTest extends TestCase
                     $this->api()->removeHook($bodyHook);
                     $module->set('letterOn', $letterOn);
                 }
-                $this->assertStringContainsString($this->t('Then mark it as passed on with the following link (you will be asked for your password). {shippedlink}'), $bodies[0]['body']);
+                $this->assertStringContainsString($this->t('With the following link you can send the data to {partner} (you will be asked for your password). The prize is then marked as passed on. {shippedlink}'), $bodies[0]['body']);
                 $this->assertStringContainsString('{partner}', $bodies[0]['body'], 'the partner in the text to the managers');
                 $this->assertSame([], $bodies[0]['attachments'], 'no congratulation letter: nothing can be enclosed');
             } finally {

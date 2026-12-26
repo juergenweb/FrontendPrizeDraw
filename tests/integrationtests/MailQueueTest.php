@@ -209,7 +209,11 @@ final class MailQueueTest extends TestCase
         $cache->save(FrontendPrizeDraw::CACHE_HEARTBEAT, time() - 3600, \ProcessWire\WireCache::expireNever);
         $this->assertSame(Rules::CRON_FALLBACK, $this->module()->getCronState());
         $lazyCron->invoke($this->module(), new HookEvent());
-        $this->assertCount(3, $this->mails, 'the cron job stopped: LazyCron sends the next batch');
+        // only the emails to the winners of this draw: the other scheduled tasks may send emails about the real draws
+        // of the site (e.g. statistics to their managers); every email is caught by the hook, nothing is sent
+        $winners = array_column($this->module()->participants()->winners($draw->id), 'email');
+        $ours = array_filter($this->mails, fn($mail) => (bool)array_intersect(array_keys($mail->to), $winners));
+        $this->assertCount(3, $ours, 'the cron job stopped: LazyCron sends the next batch');
     }
 
     public function testCronJobRemembersItsHeartbeat(): void

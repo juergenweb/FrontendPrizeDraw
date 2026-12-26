@@ -158,8 +158,48 @@ trait SeedsDraw
         $query->execute([':draw' => $drawId, ':email' => $email, ':first' => 'Test', ':last' => 'Person', ':status' => $status]);
     }
 
+    /** @var array|null the list of partner companies before the test (restored by removeSeeds) */
+    private ?array $partnersBefore = null;
+
+    /**
+     * Add a partner company for the test (the list is restored by removeSeeds())
+     * @return int id of the partner
+     */
+    protected function addPartner(string $name, string $address = '', string $email = '', array $contact = []): int
+    {
+        $module = $this->module();
+        if ($this->partnersBefore === null) {
+            $this->partnersBefore = ['partnerCompanies' => $module->get('partnerCompanies'), 'partnerNextId' => $module->get('partnerNextId')];
+            $module->set('partnerCompanies', []); // the test starts without the partners of the site
+        }
+        return $module->savePartner(['name' => $name, 'address' => $address, 'email' => $email] + $contact);
+    }
+
+    /** A prize sent by a partner company */
+    protected function setPrizePartner(Page $item, int $partnerId): void
+    {
+        $item->of(false);
+        $item->set('fpd_prize_bypartner', 1);
+        $item->set('fpd_prize_partner_ref', $partnerId);
+        $item->save();
+    }
+
+    protected function restorePartners(): void
+    {
+        if ($this->partnersBefore === null) {
+            return;
+        }
+        $module = $this->module();
+        foreach ($this->partnersBefore as $key => $value) {
+            $module->set($key, $value);
+            $this->api('modules')->saveConfig($module, $key, $value);
+        }
+        $this->partnersBefore = null;
+    }
+
     protected function removeSeeds(): void
     {
+        $this->restorePartners();
         $pages = $this->api('pages');
         foreach ($pages->find('template=' . FrontendPrizeDraw::TEMPLATE . ', name^=fpd-test-, include=all') as $page) {
             $pages->delete($page, true); // the module hook removes the participants as well

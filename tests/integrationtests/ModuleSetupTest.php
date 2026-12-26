@@ -83,7 +83,7 @@ final class ModuleSetupTest extends TestCase
         $this->assertNotNull($template, 'the repeater has its template');
         $names = [];
         foreach ($template->fieldgroup as $subfield) $names[] = $subfield->name;
-        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_title', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_partner'], $names);
+        $this->assertSame(['fpd_prize_from', 'fpd_prize_to', 'fpd_prize_image', 'fpd_prize_title', 'fpd_prize_description', 'fpd_prize_value', 'fpd_prize_noshipping', 'fpd_prize_bypartner', 'fpd_prize_partner_ref'], $names);
     }
 
     /** Date and currency of the configuration: saving it updates the date fields and the label of the prize value */

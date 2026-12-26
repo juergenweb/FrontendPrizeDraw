@@ -16,7 +16,7 @@ namespace FrontendPrizeDraw;
 use FrontendForms\Button;
 use FrontendForms\Form;
 use FrontendForms\InputCheckboxMultiple;
-use FrontendForms\InputPassword;
+use FrontendForms\Password;
 use FrontendForms\InputText;
 use FrontendForms\Select;
 use ProcessWire\FrontendPrizeDraw;
@@ -57,14 +57,20 @@ class ShipForm extends Form
 
         $winners = new InputCheckboxMultiple('winners');
         $winners->setLabel($this->_('Which prizes have been sent?'));
+        $checked = [];
         foreach ($open as $id => $prize) {
-            $option = $winners->addOption((string)$prize['label'], (string)$id);
+            $winners->addOption((string)$prize['label'], (string)$id);
             if ((int)$id === $preselected || count($open) === 1) {
-                $option->setChecked();
+                $checked[] = (string)$id;
             }
+        }
+        if ($checked) {
+            // as default value: setChecked() of an option is ignored when the page has GET parameters (the link)
+            $winners->setDefaultValue($checked);
         }
         $winners->alignVertical();
         $winners->setRule('required');
+        $winners->setRule('subset', array_map('strval', array_keys($open))); // only the open prizes of this form
         $this->add($winners);
 
         $carriers = $module->getCarriers();
@@ -79,19 +85,25 @@ class ShipForm extends Form
                     $carrier->addOption($option['name'], $option['name']);
                 }
                 $carrier->setDefaultValue($carriers[0]['name']);
+                $carrier->setRule('in', array_column($carriers, 'name')); // only the companies of the current configuration
                 $this->add($carrier);
             }
             $tracking = new InputText('tracking' . $id);
             $tracking->setLabel(sprintf($this->_('Tracking number for %s (optional)'), (string)$prize['name']));
-            $tracking->setRule('lengthMax', 128);
+            // only a rough check of the characters: every shipping company has its own format (empty is allowed)
+            $tracking->setRule('regex', Rules::TRACKING_PATTERN)->setCustomMessage($this->module->trackingNumberRule());
             $this->add($tracking);
         }
 
-        $password = new InputPassword('password');
+        $password = new Password('password'); // predefined field of FrontendForms
         $password->setLabel($this->_('Your password'));
         $password->setNotes(sprintf($this->_('The password of the user account "%s". For security reasons it is always asked, even if you are logged in, so that nobody unauthorized can mark a prize as sent.'), (string)$manager->name));
-        $password->removeRule('meetsPasswordConditions'); // the existing password, not a new one
-        $password->setRule('required');
+        // the existing password of the account, not a new one: without the rules and the requirements text for new
+        // passwords (an older or shorter password must still work); "required" and the maximum length come with the field
+        $password->removeRule('meetsPasswordConditions');
+        $password->removeRule('safePassword');
+        $password->removeRule('lengthMin');
+        $password->showPasswordRequirements(false);
         $password->setRule('fpdShipNotLocked', $token);
         $password->setRule('fpdManagerPassword', (int)$manager->id, $token);
         $password->setAttribute('autocomplete', 'current-password');

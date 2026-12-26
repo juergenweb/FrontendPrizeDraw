@@ -63,6 +63,9 @@ final class ParticipationTest extends TestCase
         $this->assertLessThan(strpos($html, 'name="' . $prefix . 'firstname"'), strpos($html, 'name="' . $prefix . 'gender"'), 'salutation first');
         $this->assertMatchesRegularExpression('/<input[^>]+type="email"[^>]+name="' . $prefix . 'email"|<input[^>]+name="' . $prefix . 'email"[^>]+type="email"/', $html, 'email input');
         $this->assertStringNotContainsString('name="' . $prefix . 'age"', $html, 'no minimum age, no checkbox');
+        foreach (['firstname' => 'given-name', 'lastname' => 'family-name', 'email' => 'email'] as $name => $token) {
+            $this->assertMatchesRegularExpression('/<input[^>]+name="' . $prefix . $name . '"[^>]*autocomplete="' . $token . '"/', $html, 'autofill: ' . $name);
+        }
         $this->assertStringNotContainsString($prefix . 'answer', $html, 'no question');
         $this->assertMatchesRegularExpression('/<input[^>]+name="' . $prefix . 'publish"/', $html, 'optional consent to the publication of the name');
         $this->assertDoesNotMatchRegularExpression('/<input[^>]+name="' . $prefix . 'publish"[^>]+required/', $html, 'not required');
@@ -678,6 +681,22 @@ final class ParticipationTest extends TestCase
         $this->assertNull($inputfields->getChildByName('mailLoserBodynopage'), 'variant without own field');
     }
 
+    /** Optional hint of the prize question: shown below the question, nothing if empty */
+    public function testHintBelowTheQuestion(): void
+    {
+        $draw = $this->createDraw(['fpd_question' => 'Capital of Austria?', 'fpd_answer_free' => 1, 'fpd_correct_answers' => 'Wien',
+            'fpd_question_hint' => '<p>It is on the <em>Danube</em>.</p>']);
+        $html = html_entity_decode($this->module()->render($draw), ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString('<div class="fpd-question-hint"><strong class="fpd-question-hint-label">' . $this->t('Hint:', [], 'src/ParticipationForm.php') . '</strong> <p>It is on the <em>Danube</em>.</p></div>', $html, 'HTML of the editor');
+        $this->assertLessThan(strpos($html, 'fpd-question-hint'), strpos($html, 'Capital of Austria?'), 'below the question');
+        $this->assertLessThan(strpos($html, 'name="fpd-' . $draw->id . '-answer"'), strpos($html, 'fpd-question-hint'), 'before the answer');
+
+        foreach (['', '<p>&nbsp;</p>'] as $empty) {
+            $other = $this->createDraw(['fpd_question' => 'Capital of Austria?', 'fpd_answer_free' => 1, 'fpd_correct_answers' => 'Wien', 'fpd_question_hint' => $empty]);
+            $this->assertStringNotContainsString('fpd-question-hint', $this->module()->render($other), 'empty editor: no hint');
+        }
+    }
+
     public function testWrongAnswerIsSavedButNotInTheDraw(): void
     {
         $draw = $this->createDraw(['fpd_question' => 'Capital of Austria?', 'fpd_answer_free' => 1, 'fpd_correct_answers' => 'Wien|Vienna']);
@@ -784,7 +803,7 @@ final class ParticipationTest extends TestCase
         $html = $this->module()->render($draw);
         $this->assertStringContainsString('Anna', $html);
         $this->assertStringContainsString('alert', $html);
-        $this->assertStringNotContainsString(sprintf($this->t('Thank you, %s! Your participation is confirmed. Good luck!'), 'Anna'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
+        $this->assertStringNotContainsString(sprintf($this->t('Thank you, %s! Your participation is confirmed. Good luck!', [], 'src/ConfirmForm.php'), 'Anna'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
         $this->assertStringContainsString(sprintf($this->t('%s, you have already confirmed your participation. You do not need to do anything else, good luck!'), 'Anna'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
         $this->assertStringNotContainsString('<form', $html, 'only the message');
 
@@ -824,7 +843,7 @@ final class ParticipationTest extends TestCase
         $get->offsetSet(\ProcessWire\FrontendPrizeDraw::CONFIRM_PARAM, $match[1]);
         $html = html_entity_decode($this->module()->render($this->api('pages')->getFresh($draw->id)), ENT_QUOTES, 'UTF-8');
         $this->assertStringContainsString($this->t('Sorry, your confirmation came too late: the winners have already been drawn.'), $html);
-        $this->assertStringNotContainsString(sprintf($this->t('Thank you, %s! Your participation is confirmed. Good luck!'), 'Lea'), $html);
+        $this->assertStringNotContainsString(sprintf($this->t('Thank you, %s! Your participation is confirmed. Good luck!', [], 'src/ConfirmForm.php'), 'Lea'), $html);
         $this->assertSame(ParticipantRepository::STATUS_PENDING, (int)$this->module()->participants()->get($draw->id, (int)$pending['id'])['status'], 'not confirmed');
     }
 

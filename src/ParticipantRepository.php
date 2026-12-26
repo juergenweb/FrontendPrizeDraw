@@ -61,6 +61,7 @@ class ParticipantRepository extends Wire
             `page_id` INT UNSIGNED NULL DEFAULT NULL,
             `language_id` INT UNSIGNED NULL DEFAULT NULL,
             `publish_consent` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `name_hidden_by` VARCHAR(128) NULL DEFAULT NULL,
             `reminder_token` CHAR(64) NULL DEFAULT NULL,
             `reminded_at` DATETIME NULL DEFAULT NULL,
             `claim_deadline` DATETIME NULL DEFAULT NULL,
@@ -75,6 +76,8 @@ class ParticipantRepository extends Wire
             `shipped_by` VARCHAR(128) NULL DEFAULT NULL,
             `tracking_number` VARCHAR(128) NULL DEFAULT NULL,
             `carrier` VARCHAR(64) NULL DEFAULT NULL,
+            `partner_method` VARCHAR(16) NULL DEFAULT NULL,
+            `partner_email` VARCHAR(250) NULL DEFAULT NULL,
             `forfeited_at` DATETIME NULL DEFAULT NULL,
             `erase_requested_at` DATETIME NULL DEFAULT NULL,
             `anonymized_at` DATETIME NULL DEFAULT NULL,
@@ -149,6 +152,8 @@ class ParticipantRepository extends Wire
             // consent to publish the first name and the initial of the last name as a winner (optional checkbox);
             // participants of older versions agreed with the terms of participation: 1
             'publish_consent' => "TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER `language_id`",
+            // the name was hidden in the management (name of the user): can be shown again if it was a mistake
+            'name_hidden_by' => "VARCHAR(128) NULL DEFAULT NULL AFTER `publish_consent`",
             // who marked the prize as sent (name of the user)
             'shipped_by' => "VARCHAR(128) NULL DEFAULT NULL AFTER `shipped_at`",
             // tracking number of the shipment (optional, for the email to the winner)
@@ -156,6 +161,9 @@ class ParticipantRepository extends Wire
             // shipping company of the shipment (name from the module configuration, for the tracking link)
             'carrier' => "VARCHAR(64) NULL DEFAULT NULL AFTER `tracking_number`",
             'erase_requested_at' => "DATETIME NULL DEFAULT NULL AFTER `forfeited_at`",
+            // prizes of a partner company: how the data was passed on (manual, email) and to which address
+            'partner_method' => "VARCHAR(16) NULL DEFAULT NULL AFTER `carrier`",
+            'partner_email' => "VARCHAR(250) NULL DEFAULT NULL AFTER `partner_method`",
         ];
     }
 
@@ -233,12 +241,14 @@ class ParticipantRepository extends Wire
      * @param int $drawId
      * @param int $participantId
      * @param bool $consent
+     * @param string $hiddenBy name of the user who hid the name in the management (empty: the participant withdrew the consent)
      * @return bool false if the participant does not exist or nothing changed
      */
-    public function setPublishConsent(int $drawId, int $participantId, bool $consent): bool
+    public function setPublishConsent(int $drawId, int $participantId, bool $consent, string $hiddenBy = ''): bool
     {
-        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `publish_consent` = :consent WHERE `draw_id` = :draw AND `id` = :id');
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `publish_consent` = :consent, `name_hidden_by` = :by WHERE `draw_id` = :draw AND `id` = :id');
         $query->bindValue(':consent', (int)$consent, PDO::PARAM_INT);
+        $query->bindValue(':by', !$consent && $hiddenBy !== '' ? mb_substr($hiddenBy, 0, 128) : null, $consent || $hiddenBy === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
         $query->bindValue(':draw', $drawId, PDO::PARAM_INT);
         $query->bindValue(':id', $participantId, PDO::PARAM_INT);
         $query->execute();
@@ -417,7 +427,7 @@ class ParticipantRepository extends Wire
      * The public list of winners kept after the deletion of the participants (stored with the statistics):
      * only the place and the short name ("Max M.") of the winners who agreed to the publication
      * @param int $drawId
-     * @return array [['place' => int, 'name' => string (empty: anonymous)], ...]
+     * @return array [['place' => int, 'name' => string (empty: anonymous), 'hidden_by' => string|null (hidden in the management), 'hidden_name' => string], ...]
      */
     public function loadPublicWinners(int $drawId): array
     {
@@ -427,16 +437,64 @@ class ParticipantRepository extends Wire
         $data = $query->fetchColumn();
         $data = is_string($data) ? json_decode($data, true) : null;
         $winners = is_array($data) && is_array($data['public_winners'] ?? null) ? $data['public_winners'] : [];
-        return array_values(array_map(fn($winner) => ['place' => (int)($winner['place'] ?? 0), 'name' => (string)($winner['name'] ?? '')], $winners));
+        return array_values(array_map(fn($winner) => ['place' => (int)($winner['place'] ?? 0), 'name' => (string)($winner['name'] ?? ''),
+            // hidden in the management: the name is kept, so it can be shown again if it was a mistake
+            'hidden_by' => (string)($winner['hidden_name'] ?? '') !== '' ? (string)($winner['hidden_by'] ?? '') : null,
+            'hidden_name' => (string)($winner['hidden_name'] ?? '')], $winners));
     }
 
     /**
      * Remove a name from the public list of winners kept after the deletion (the consent was withdrawn)
      * @param int $drawId
      * @param int $place
+     * @param string $hiddenBy name of the user who hid it in the management: the name is kept hidden, so it can be shown
+     *   again (restorePublicWinner()); empty: the name is removed
      * @return bool false if there is no published name for this place
      */
-    public function hidePublicWinner(int $drawId, int $place): bool
+    public function hidePublicWinner(int $drawId, int $place, string $hiddenBy = ''): bool
+    {
+        return $this->changePublicWinner($drawId, $place, function (array $winner) use ($hiddenBy): ?array {
+            if ((string)($winner['name'] ?? '') === '') {
+                return null;
+            }
+            if ($hiddenBy !== '') {
+                // hidden in the management: keep the name, so it can be shown again if it was a mistake
+                $winner['hidden_name'] = $winner['name'];
+                $winner['hidden_by'] = mb_substr($hiddenBy, 0, 128);
+            } else {
+                unset($winner['hidden_name'], $winner['hidden_by']);
+            }
+            $winner['name'] = '';
+            return $winner;
+        });
+    }
+
+    /**
+     * Show a name of the public list again that was hidden in the management (see hidePublicWinner())
+     * @param int $drawId
+     * @param int $place
+     * @return bool false if there is no hidden name for this place
+     */
+    public function restorePublicWinner(int $drawId, int $place): bool
+    {
+        return $this->changePublicWinner($drawId, $place, function (array $winner): ?array {
+            if ((string)($winner['hidden_name'] ?? '') === '') {
+                return null;
+            }
+            $winner['name'] = $winner['hidden_name'];
+            unset($winner['hidden_name'], $winner['hidden_by']);
+            return $winner;
+        });
+    }
+
+    /**
+     * Change one place of the public list of winners kept after the deletion
+     * @param int $drawId
+     * @param int $place
+     * @param callable $change gets the entry, returns the changed entry or null for no change
+     * @return bool true if something changed
+     */
+    protected function changePublicWinner(int $drawId, int $place, callable $change): bool
     {
         $database = $this->wire('database');
         $query = $database->prepare('SELECT `data` FROM `' . self::STATS_TABLE . '` WHERE `draw_id` = :draw');
@@ -449,8 +507,12 @@ class ParticipantRepository extends Wire
         }
         $changed = false;
         foreach ($data['public_winners'] as $i => $winner) {
-            if ((int)($winner['place'] ?? 0) === $place && (string)($winner['name'] ?? '') !== '') {
-                $data['public_winners'][$i]['name'] = '';
+            if ((int)($winner['place'] ?? 0) !== $place || !is_array($winner)) {
+                continue;
+            }
+            $new = $change($winner);
+            if ($new !== null) {
+                $data['public_winners'][$i] = $new;
                 $changed = true;
             }
         }
@@ -1031,16 +1093,23 @@ class ParticipantRepository extends Wire
      * @param int|null $now
      * @param string $by name of the user who marked it (stored with the date)
      * @param string $tracking tracking number of the shipment (optional)
+     * @param string $carrier
+     * @param string $partnerMethod prizes of a partner company: 'manual' (passed on by the manager) or 'email' (sent by the module)
+     * @param string $partnerEmail address of the partner company the data was sent to
      * @return bool false if the participant is no winner
      */
-    public function markShipped(int $drawId, int $participantId, bool $shipped, ?int $now = null, string $by = '', string $tracking = '', string $carrier = ''): bool
+    public function markShipped(int $drawId, int $participantId, bool $shipped, ?int $now = null, string $by = '', string $tracking = '', string $carrier = '', string $partnerMethod = '', string $partnerEmail = ''): bool
     {
         $tracking = trim($tracking);
         $carrier = trim($carrier);
+        $partnerMethod = in_array($partnerMethod, ['manual', 'email'], true) ? $partnerMethod : '';
+        $partnerEmail = $partnerMethod === 'email' ? trim($partnerEmail) : '';
         $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `shipped_at` = ' . ($shipped ? ':now' : 'NULL')
             . ', `shipped_by` = ' . ($shipped && $by !== '' ? ':by' : 'NULL')
             . ', `tracking_number` = ' . ($shipped && $tracking !== '' ? ':tracking' : 'NULL')
             . ', `carrier` = ' . ($shipped && $carrier !== '' ? ':carrier' : 'NULL')
+            . ', `partner_method` = ' . ($shipped && $partnerMethod !== '' ? ':method' : 'NULL')
+            . ', `partner_email` = ' . ($shipped && $partnerEmail !== '' ? ':pemail' : 'NULL')
             . ' WHERE `id` = :id AND `draw_id` = :draw AND `is_winner` = 1');
         if ($shipped) {
             $query->bindValue(':now', date('Y-m-d H:i:s', $now ?? time()));
@@ -1052,6 +1121,12 @@ class ParticipantRepository extends Wire
             }
             if ($carrier !== '') {
                 $query->bindValue(':carrier', mb_substr($carrier, 0, 64));
+            }
+            if ($partnerMethod !== '') {
+                $query->bindValue(':method', $partnerMethod);
+            }
+            if ($partnerEmail !== '') {
+                $query->bindValue(':pemail', mb_substr($partnerEmail, 0, 250));
             }
         }
         $query->bindValue(':id', $participantId, PDO::PARAM_INT);

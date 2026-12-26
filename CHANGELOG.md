@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.9.0 (2026-12-26)
+
+### Added
+- Prize confirmation in two steps: summary of the entered data, confirmed with a checkbox; "Change details" goes back
+  (new `src/ClaimConfirmForm.php`, signed data valid for 60 minutes).
+- Browser autofill in the participation form and the prize confirmation form.
+- Country in the prize confirmation form prefilled with the shipping country (`getShippingCountry()`).
+- Optional "Hint" for the prize question (editor field, shown below the question).
+- Validation of postal code (`Rules::ZIP_PATTERN`), city and country (`noNumbers`) and tracking number
+  (`Rules::TRACKING_PATTERN`); subject of messages to participants at most 200 characters.
+- Checks in the page editor of a draw: end after start, partner shipping needs a partner, publishing needs a manager,
+  warnings for a non-public terms page and publishing after the end.
+- Checks when saving the module configuration (placeholders, shipping companies, jump mark, webcron key, email pause,
+  deadlines); invalid values are not saved and shown again with the message.
+- Technical supervision: one user gets a copy of all manager emails and full access to the prize draw management; cannot
+  be a manager at the same time.
+- Partner companies: own admin page, selection at the prize, contact person with salutation, data transfer to the
+  partner (manually or by email, with check page and progress), test email.
+- "Show name again" for names hidden in the management (new column `name_hidden_by`).
+- Setup check at the top of the page editor of every draw.
+
+### Changed
+- Form rules: `in` for the shipping company and the transmission method, `subset` for the prize selection, `lengthMax`
+  250 for the partner email; duplicate `email` rule removed from the participation form.
+- Password and partner email fields use the predefined `Password` and `Email` fields of FrontendForms.
+- New text of the email to the partner company ("du", pending winners, questions to the managers).
+- Access: only superusers and the new role `prizedraw-admin` see all draws and can change the managers; managers only
+  see their own draws.
+- "Draw a replacement" asks first while the winner can still confirm the prize.
+
+### Fixed
+- No statistics email after the winners have been drawn.
+- Link "Prize has been sent": the prize of the link is checked again.
+- Email about a confirmed partner prize: name of the winner no longer shown twice.
+- Tests no longer depend on the language of the site, an existing template "basic-page" or emails of real draws.
+
 ## 1.8.1 (2026-12-24)
 
 ### Changed

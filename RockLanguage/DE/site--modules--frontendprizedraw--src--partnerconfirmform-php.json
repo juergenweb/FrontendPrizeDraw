@@ -1,0 +1,42 @@
+{
+    "file": "site/modules/FrontendPrizeDraw/src/PartnerConfirmForm.php",
+    "textdomain": "site--modules--frontendprizedraw--src--partnerconfirmform-php",
+    "translations": {
+        "5cc9ff8f3e12e8d5b34e6d8b8f6ff4d2": {
+            "text": "Telefon: %s"
+        },
+        "b56ab88bcc36680cd182a28b07231493": {
+            "text": "Für diesen Partner ist keine E-Mail-Adresse hinterlegt. Bitte prüfe die Adresse besonders sorgfältig."
+        },
+        "219d25f005de686b2d8bc8d2a99ac34f": {
+            "text": "Achtung: Diese Adresse weicht von der beim Partner hinterlegten ab (%s)."
+        },
+        "e0fc88def97e33f89357d83d4b112ccc": {
+            "text": "Bitte vor dem Senden prüfen: An diese Adresse werden personenbezogene Daten gesendet."
+        },
+        "3841356b3344dcaf14dbccbe6e2b6fae": {
+            "text": "Empfänger:"
+        },
+        "fc9a533749d2077e2a175819773e9754": {
+            "text": "Gesendet werden Preis, Name, Postanschrift und, falls angegeben, Telefonnummer dieser Gewinner:"
+        },
+        "5f63184d881052cf989fcd3e43fe47f8": {
+            "text": "Ich habe die Adresse geprüft. Diese personenbezogenen Daten dürfen an diesen Empfänger gehen."
+        },
+        "ec0eb944fada319219085d3c33220a62": {
+            "text": "Bitte bestätige, dass du die Adresse geprüft hast."
+        },
+        "7687fbc4d3c231e0b016896f8cd3ddcb": {
+            "text": "Daten senden"
+        },
+        "0557fa923dcee4d0f86b1409f5c2167f": {
+            "text": "Zurück"
+        },
+        "a8d0668566f23441fe60089875647615": {
+            "text": "Die Daten wurden an %s gesendet. Diese Preise sind jetzt als weitergegeben markiert:"
+        },
+        "ba3e93fe3c54c2f938104efdca9ec186": {
+            "text": "Es wurde nichts gesendet: Die Preise wurden vielleicht inzwischen von jemand anderem weitergegeben, oder die E-Mail konnte nicht versendet werden."
+        }
+    }
+}
