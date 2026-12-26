@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.0 (2026-12-26)
+## Unreleased
 
 ### Added
 - Prize confirmation in two steps: summary of the entered data, confirmed with a checkbox; "Change details" goes back

@@ -234,7 +234,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.9.0',
+            'version' => '1.8.1',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
