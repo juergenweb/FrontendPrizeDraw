@@ -6512,8 +6512,9 @@ JS;
 
         // step 1: the address and the phone number; a valid form leads to the summary, nothing is saved yet
         $form = new ClaimForm($draw, $winner, $this, $action, $shipping, $values);
-        $data = $values ? null : $form->process();
-        if ($data !== null) {
+        // always processed: FrontendForms prepares the CAPTCHA there (also with values, when nothing was sent)
+        $data = $form->process();
+        if ($data !== null && !$values) {
             $confirm = new ClaimConfirmForm($draw, $winner, $this, $data, $this->signClaimPayload($draw, $winner, $data, $now), $action);
             return '<div class="fpd-claim">' . $confirm->render() . $decline . '</div>';
         }

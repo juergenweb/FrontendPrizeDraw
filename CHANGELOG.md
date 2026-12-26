@@ -34,6 +34,7 @@
 - No statistics email after the winners have been drawn.
 - Link "Prize has been sent": the prize of the link is checked again.
 - Email about a confirmed partner prize: name of the winner no longer shown twice.
+- Prize confirmation: "Change details" no longer fails when the slider CAPTCHA of FrontendForms is active.
 - Tests no longer depend on the language of the site, an existing template "basic-page" or emails of real draws.
 
 ## 1.8.1 (2026-12-24)
