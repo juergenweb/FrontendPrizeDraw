@@ -1,41 +1,38 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 (2026-12-28)
 
 ### Added
-- Prize confirmation in two steps: summary of the entered data, confirmed with a checkbox; "Change details" goes back
-  (new `src/ClaimConfirmForm.php`, signed data valid for 60 minutes).
-- Browser autofill in the participation form and the prize confirmation form.
-- Country in the prize confirmation form prefilled with the shipping country (`getShippingCountry()`).
-- Optional "Hint" for the prize question (editor field, shown below the question).
-- Validation of postal code (`Rules::ZIP_PATTERN`), city and country (`noNumbers`) and tracking number
-  (`Rules::TRACKING_PATTERN`); subject of messages to participants at most 200 characters.
-- Checks in the page editor of a draw: end after start, partner shipping needs a partner, publishing needs a manager,
-  warnings for a non-public terms page and publishing after the end.
-- Checks when saving the module configuration (placeholders, shipping companies, jump mark, webcron key, email pause,
-  deadlines); invalid values are not saved and shown again with the message.
-- Technical supervision: one user gets a copy of all manager emails and full access to the prize draw management; cannot
-  be a manager at the same time.
-- Partner companies: own admin page, selection at the prize, contact person with salutation, data transfer to the
-  partner (manually or by email, with check page and progress), test email.
-- "Show name again" for names hidden in the management (new column `name_hidden_by`).
-- Setup check at the top of the page editor of every draw.
+- Data protection officer in the module configuration (privacy notice and privacy email; empty: the organizer).
+- Privacy email: subject and text can be edited before sending.
+- Prize confirmation in two steps (summary, then confirm).
+- Browser autofill in the participation and prize confirmation forms.
+- Country in the prize confirmation prefilled with the shipping country.
+- Optional hint for the prize question.
+- Validation of postal code, city, country and tracking number.
+- Checks in the page editor of a draw and when saving the module configuration.
+- Technical supervision: one user gets copies of all manager emails and full access.
+- Partner companies: own admin page, data transfer by email and test email.
+- "Show name again" for hidden names.
 
 ### Changed
-- Form rules: `in` for the shipping company and the transmission method, `subset` for the prize selection, `lengthMax`
-  250 for the partner email; duplicate `email` rule removed from the participation form.
-- Password and partner email fields use the predefined `Password` and `Email` fields of FrontendForms.
-- New text of the email to the partner company ("du", pending winners, questions to the managers).
-- Access: only superusers and the new role `prizedraw-admin` see all draws and can change the managers; managers only
-  see their own draws.
-- "Draw a replacement" asks first while the winner can still confirm the prize.
+- Page editor of a draw: status bar, tabs, info icons, "More settings" and an "At a glance" column.
+- Jump marks: actions and email links return to the matching card.
+- "Edit" and the management link in emails only for users who may open them.
+- Privacy requests: "Send by email" jumps to the preview with a highlighted note; "Open" jumps to winners or participants.
+- Delete personal data: button on its own line.
+- Partner companies: address is required.
+- New default texts of the claim confirmation email and the partner email.
+- Form rules tightened; password and partner email use the predefined FrontendForms fields.
+- Access: only superusers and the role `prizedraw-admin` see all draws.
+- "Draw a replacement" asks first while the winner can still confirm.
 
 ### Fixed
-- No statistics email after the winners have been drawn.
-- Link "Prize has been sent": the prize of the link is checked again.
-- Email about a confirmed partner prize: name of the winner no longer shown twice.
-- Prize confirmation: "Change details" no longer fails when the slider CAPTCHA of FrontendForms is active.
-- Tests no longer depend on the language of the site, an existing template "basic-page" or emails of real draws.
+- Statistics email after the draw.
+- Link "Prize has been sent" checks the prize again.
+- Partner prize email: winner name no longer shown twice.
+- "Change details" works with the slider CAPTCHA.
+- Tests independent of site language, templates and real draws.
 
 ## 1.8.1 (2026-12-24)
 

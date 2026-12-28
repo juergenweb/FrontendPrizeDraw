@@ -82,13 +82,44 @@ final class PrivacyRequestTest extends TestCase
             $this->assertFileDoesNotExist($file, 'the temporary files are deleted');
         }
 
+        // subject and text changed in the preview are used for this one email only
+        $this->mails = [];
+        $this->assertTrue($module->sendPrivacyReport($this->email, 'Changed subject', "Hello Erika,\n\nchanged text."));
+        $this->assertSame('Changed subject', $this->mails[0]->subject);
+        $this->assertStringContainsString('changed text.', $this->mails[0]->body);
+
+        // the data protection officer of the configuration follows the greeting (runtime value, not saved)
+        $officer = $module->get('privacyOfficer');
+        $template = $module->get('privacyTemplate');
+        $organizer = $module->get('organizer');
+        try {
+            $module->set('privacyOfficer', "Mag. Daten Schutz\nRing 1, 1010 Wien\ndsb@example.com");
+            $body = $module->getPrivacyMailTexts()[1];
+            $this->assertStringEndsWith("\n\n" . $this->t('Data protection officer:') . "\nMag. Daten Schutz\nRing 1, 1010 Wien\ndsb@example.com", $body);
+            // without one the organizer of the prize draws is the data protection officer
+            $module->set('privacyOfficer', '');
+            $module->set('organizer', "Verein Beispiel\r\nHauptstraße 1, 4020 Linz");
+            $this->assertStringEndsWith("\n\n" . $this->t('Data protection officer:') . "\nVerein Beispiel\nHauptstraße 1, 4020 Linz", $module->getPrivacyMailTexts()[1]);
+
+            // an own data protection notice without the placeholder: the officer is added at the end
+            $module->set('privacyOfficer', 'Mag. Daten Schutz');
+            $module->set('privacyTemplate', '<p>Own text</p>');
+            $this->assertStringContainsString('<p>Own text</p><p><strong>' . $this->t('Data protection officer:') . '</strong><br>Mag. Daten Schutz</p>', $module->renderDataPrivacy());
+        } finally {
+            $module->set('privacyOfficer', $officer);
+            $module->set('privacyTemplate', $template);
+            $module->set('organizer', $organizer);
+        }
+
         // the admin page shows the data, the answer and the deletion
         $html = $this->api('modules')->get('ProcessFrontendPrizeDraw')->renderPrivacyPage($this->email, true);
-        foreach (['FpdPrivacyData', 'value="pdf"', 'value="json"', 'value="send"', 'name="fpd_erase[]"', 'name="fpd_confirm_erase"'] as $part) {
+        foreach (['FpdPrivacyData', 'value="pdf"', 'value="json"', 'value="send"', 'name="fpd_erase[]"', 'name="fpd_confirm_erase"', 'id="fpd-privacy-preview"', 'name="fpd_mail_subject"', 'name="fpd_mail_body"', 'id="fpd-card-privacy-data"', 'id="fpd-card-privacy-erase"'] as $part) {
             $this->assertStringContainsString($part, $html);
         }
+        $this->assertStringContainsString($this->tAdmin('Please check the email before it is sent.'), html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'note above the preview, in the language of the site');
         $this->assertStringContainsString('Erika', $html);
         $this->assertStringNotContainsString('Else', $html, 'no data of other persons');
+        $this->assertSame(1, substr_count($html, 'id="fpd-card-privacy-data"'), 'jump mark only at the first prize draw');
     }
 
     public function testDeletionDependsOnTheStatus(): void

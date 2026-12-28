@@ -4,7 +4,7 @@ Prize draw module for ProcessWire, based on FrontendForms: participation form wi
 winner emails, confirmation of the prizes with postal address, shipping with tracking, statistics, reports, and
 everything the GDPR asks for (terms, privacy notice, deletion, data protection requests).
 
-Status: version 1.7.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
+Status: version 1.9.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
 [docs/reference.md](docs/reference.md).
 
 ## Contents

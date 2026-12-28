@@ -1162,7 +1162,7 @@ final class DrawingTest extends TestCase
             $this->assertTrue($module->sendClaimConfirmationMail($draw, array_merge($winner, $address)));
             $mail = $this->mails[0];
             $this->assertEmpty($mail->replyTo);
-            $this->assertStringContainsString($this->t('If something is wrong, please contact us immediately by email at the following address: {contactemail}', ['contactemail' => $module->getSenderEmail()]), $mail->body);
+            $this->assertStringContainsString($this->t('If something is wrong, please write to us before the prize is sent: {contactemail}', ['contactemail' => $module->getSenderEmail()]), $mail->body);
 
             // with: Reply-To, envelope sender and the address in the text
             $this->mails = [];
@@ -1172,8 +1172,9 @@ final class DrawingTest extends TestCase
             $mail = $this->mails[0];
             $this->assertSame('gewinnspiel@beispiel.at', $mail->replyTo, 'replies go to the address');
             $this->assertContains('-fgewinnspiel@beispiel.at', (array)$mail->param, 'undeliverable emails come back to the address');
-            $this->assertStringContainsString($this->t('If something is wrong, please contact us immediately by email at the following address: {contactemail}', ['contactemail' => 'gewinnspiel@beispiel.at']), $mail->body);
-            $this->assertStringContainsString($this->t('Once the prize has been sent, unfortunately no changes are possible any more.'), $mail->body, 'on a new line after the contact sentence');
+            $this->assertStringContainsString($this->t('If something is wrong, please write to us before the prize is sent: {contactemail}', ['contactemail' => 'gewinnspiel@beispiel.at']), $mail->body);
+            $intro = explode('{address}', $this->t("Hello {firstname},\n\nthank you, your prize in \"{title}\" is confirmed. We will send it to:\n\n{address}\n\nPhone: {phone}"))[0];
+            $this->assertStringContainsString(strtr($intro, ['{firstname}' => $winner['firstname'], '{title}' => (string)$draw->title]), $mail->body, 'a receipt, no request to check the details again');
             $this->assertStringContainsString($this->t('Your prize will be sent in the next few days.'), $mail->body);
 
             // the placeholder in an own text of the draw

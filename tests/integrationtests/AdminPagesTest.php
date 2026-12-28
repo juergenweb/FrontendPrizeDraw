@@ -31,6 +31,7 @@ final class AdminPagesTest extends TestCase
         $html = $this->process()->execute();
         $this->assertStringContainsString('FpdCard', $html);
         $this->assertStringContainsString('./draw/?id=' . $draw->id, $html);
+        $this->assertMatchesRegularExpression('/<tr id=["\']fpd-card-draw-' . $draw->id . '["\']/', $html, 'jump mark of the breadcrumb of the management page');
         $this->assertStringContainsString('FpdBadge Fpd--green', $html, 'status running and "automatic"');
         $this->assertStringContainsString('FpdBtn', $html, 'add button');
         $this->assertStringContainsString('FrontendPrizeDraw.css', implode(' ', iterator_to_array($this->api('config')->styles)), 'admin styles are loaded');
@@ -86,6 +87,7 @@ final class AdminPagesTest extends TestCase
         $this->assertSame(2, substr_count($html, 'data-fpd-mailpicker-groupall checked'), 'one checkbox per group (participants, managers)');
         $this->assertMatchesRegularExpression('/value="cancel" class="FpdBtn Fpd--red" disabled data-confirm="/', $html, 'disabled until a reason has been entered');
         $this->assertDoesNotMatchRegularExpression('/FpdCard__aside"><span class="FpdBadge/', $html, 'no status badge next to the edit button');
+        $this->assertStringContainsString('page/edit/?id=' . $draw->id . '#ProcessPageEditContent', $html, 'the page editor opens on the tab "Content"');
     }
 
     public function testCancelledDrawPage(): void
@@ -115,7 +117,14 @@ final class AdminPagesTest extends TestCase
             $this->assertStringContainsString('draw/?id=' . $draw->id . '#fpd-card-' . $card, $html, 'link to the card ' . $card);
         }
         $this->assertStringNotContainsString('<form', $html, 'no form inside the form of the page editor');
-        $this->assertStringContainsString($module->getManageUrl($draw), (string)$module->buildManageHint($draw)->value, 'hint at the top of the editor');
+        $status = (string)$module->buildEditorStatus($draw)->value;
+        $this->assertStringContainsString($module->getManageUrl($draw), $status, 'status bar at the top of the editor: link to the management page');
+        $this->assertStringContainsString('data-fpd-tabs=', $status, 'the tabs of the editor');
+        $tabs = json_decode(html_entity_decode((string)preg_replace('/^.*data-fpd-tabs="([^"]*)".*$/s', '$1', $status), ENT_QUOTES, 'UTF-8'), true);
+        $this->assertSame(array_keys($module->getEditorTabs()), array_column($tabs, 'key'));
+        $glance = (string)$module->buildEditorGlance($draw)->value;
+        $this->assertStringContainsString('data-fpd-save', $glance, 'save button next to the fields');
+        $this->assertStringContainsString('data-fpd-tab-link="prizes"', $glance);
 
         // the cards on the management page have the ids the links jump to
         $this->api('input')->get->id = $draw->id;

@@ -171,6 +171,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'letterPrizelabel' => '', // small text above the highlighted prize
             'termsTemplate' => '', // own terms of participation (HTML with placeholders), empty: the sample text
             'authority' => '', // competent data protection authority, shown at the end of the data protection notice (empty: no section)
+            'privacyOfficer' => '', // data protection officer, added after the greeting of the email to a data protection request (empty: left out)
             'privacyTemplate' => '', // own text about the prize draws for the privacy policy (HTML with placeholders), empty: the sample text
             'residenceCountry' => '', // country of residence of the participants ({residencerule} in the terms), empty: no restriction
             'shippingCountry' => '', // country of the free shipping ({costrule} in the terms), empty: the country of residence
@@ -234,7 +235,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.8.1',
+            'version' => '1.9.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -996,7 +997,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $reason = $reason ?? (string)$draw->getUnformatted('fpd_cancel_reason');
         return $this->notifyManager($draw, $this->_('The prize draw has been cancelled'),
             $this->_("Hello {name},\n\nthe prize draw \"{title}\" has been cancelled by {user}. {count} confirmed participant(s) are informed by email.\n\nThe reason:\n\n{reason}"),
-            ['user' => (string)$this->wire('user')->name, 'count' => (string)$count],
+            ['admincard' => 'draw', 'user' => (string)$this->wire('user')->name, 'count' => (string)$count],
             ['reason' => [Rules::inlineParagraphs($reason), Rules::htmlToText($reason)]]);
     }
 
@@ -1166,8 +1167,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public function notifySuperusers(Page $draw, string $subject, string $body, array $values = [], array $skip = []): bool
     {
         $values = array_merge(['title' => (string)$draw->getUnformatted('title')], $values);
-        $body .= "\n\n" . $this->_('Manage the prize draw') . ': {adminurl}';
-        $values['adminurl'] = $this->getDrawsParent()->httpUrl() . 'draw/?id=' . $draw->id;
+        $body .= "\n\n" . $this->_('Manage the prize draw') . ': {adminurl}'; // superusers may open every management page
+        $values['adminurl'] = $this->getAdminDrawUrl($draw, (string)($values['admincard'] ?? ''));
+        unset($values['admincard']);
         if ($this->testRecipient !== '') {
             $values['name'] = (string)$this->wire('user')->name;
             return $this->sendMail($this->testRecipient, '[{title}] ' . $subject, $body, $subject, $values);
@@ -1241,7 +1243,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $body .= "\n\n" . $this->_('If nobody draws the winners, they are drawn automatically on {fallback} (provided that the automatic draw works technically).');
             $values['fallback'] = $this->formatDateTime($fallback);
         }
-        return $this->notifySuperusers($draw, $this->_('The winners have not been drawn'), $body, $values);
+        return $this->notifySuperusers($draw, $this->_('The winners have not been drawn'), $body, ['admincard' => 'draw'] + $values);
     }
 
     /**
@@ -1285,6 +1287,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $subject = $this->_('The winners were drawn automatically');
         $body = $this->_("Hello {name},\n\nnobody had drawn the winners of \"{title}\" within {days} day(s) after the end of participation ({end}). So that the participants do not wait any longer, the winners have now been drawn automatically and informed by email.");
         $values = ['days' => (string)$this->getFallbackDrawAfterDays(), 'end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end'))];
+        $values['admincard'] = 'winners';
         $managers = $this->notifyManager($draw, $subject, $body, $values);
         if ($this->testRecipient !== '') {
             return $managers; // test emails: once
@@ -1642,7 +1645,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             : $this->_("Hello {name},\n\nthese confirmed prizes of \"{title}\" have not been marked as sent yet:\n\n{prizes}\n\nHave the prizes been sent already? Then mark them as sent by clicking the link. You will then be asked to enter your password and to choose all prizes that have already been sent. {shippedlink}");
         $label = $single ? $this->_('Mark prize as sent') : $this->_('Mark prizes as sent');
         // HTML version: a short link on its own line with an empty line above
-        return $this->notifyManager($draw, $single ? $this->_('Prize not marked as sent yet') : $this->_('Prizes not marked as sent yet'), $body, ['prizes' => implode("\n", $lines)], [],
+        return $this->notifyManager($draw, $single ? $this->_('Prize not marked as sent yet') : $this->_('Prizes not marked as sent yet'), $body, ['admincard' => 'winners', 'prizes' => implode("\n", $lines)], [],
             [], fn(User $manager) => [['shippedlink' => $url = $this->getShippedUrl($draw, [], $manager)],
                 ['shippedlink' => [$this->mailLink($url, $label), $url]]]);
     }
@@ -1863,7 +1866,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
      * @param Page $draw
      * @param string $subject placeholders: {title}
      * @param string $body placeholders: {title}, {name} (name of the manager) and the given values
-     * @param array $values more placeholders
+     * @param array $values more placeholders; 'admincard' = card of the management page that the link jumps to
      * @param array $htmlValues placeholders with HTML, see sendMail()
      * @param array $attachments path of the file => file name in the email
      * @return bool true if at least one email was sent, false if the draw has no prize draw manager
@@ -1871,13 +1874,16 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public function ___notifyManager(Page $draw, string $subject, string $body, array $values = [], array $htmlValues = [], array $attachments = [], ?callable $perManager = null): bool
     {
         $values = array_merge(['title' => (string)$draw->getUnformatted('title')], $values);
-        $body .= "\n\n" . $this->_('Manage the prize draw') . ': {adminurl}';
-        $values['adminurl'] = $this->getDrawsParent()->httpUrl() . 'draw/?id=' . $draw->id;
+        // link to the management page: only for recipients who may open it
+        $adminLink = "\n\n" . $this->_('Manage the prize draw') . ': {adminurl}';
+        $link = fn(User $recipient) => $this->canAccessDraw($draw, $recipient) ? $adminLink : '';
+        $values['adminurl'] = $this->getAdminDrawUrl($draw, (string)($values['admincard'] ?? ''));
+        unset($values['admincard']);
         if ($this->testRecipient !== '') {
             // test emails: once, to the recipient of the test emails
             $values['name'] = (string)$this->wire('user')->name;
             [$own, $ownHtml] = $perManager ? $perManager($this->wire('user')) : [[], []];
-            return $this->sendMail($this->testRecipient, '[{title}] ' . $subject, $body, $subject, $own + $values, $ownHtml + $htmlValues, $attachments);
+            return $this->sendMail($this->testRecipient, '[{title}] ' . $subject, $body . $link($this->wire('user')), $subject, $own + $values, $ownHtml + $htmlValues, $attachments);
         }
         $sent = false;
         $managers = $this->getManagers($draw);
@@ -1885,7 +1891,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $values['name'] = (string)$manager->name;
             // values of each manager, e.g. the personal link to mark a prize as sent
             [$own, $ownHtml] = $perManager ? $perManager($manager) : [[], []];
-            $sent = $this->sendMail((string)$manager->email, '[{title}] ' . $subject, $body, $subject, $own + $values, $ownHtml + $htmlValues, $attachments) || $sent;
+            $sent = $this->sendMail((string)$manager->email, '[{title}] ' . $subject, $body . $link($manager), $subject, $own + $values, $ownHtml + $htmlValues, $attachments) || $sent;
         }
         // a copy for the technical supervision (not if it is a manager of this draw); does not count as sent to a manager
         $supervisor = $this->getSupervisor();
@@ -1893,7 +1899,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $values['name'] = (string)$supervisor->name;
             [$own, $ownHtml] = $perManager ? $perManager($supervisor) : [[], []];
             $this->sendMail((string)$supervisor->email, '[{title}] ' . $subject,
-                $body . "\n\n" . $this->_('You get a copy of this email as technical supervision of the prize draws.'),
+                $body . $link($supervisor) . "\n\n" . $this->_('You get a copy of this email as technical supervision of the prize draws.'),
                 $subject, $own + $values, $ownHtml + $htmlValues, $attachments);
         }
         return $sent;
@@ -2286,16 +2292,15 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $this->addTitleLanguageHint($form);
             if ($this->extraFieldsLocked($page) && ($inputfield = $form->getChildByName('fpd_extra_fields'))) {
                 $inputfield->notes = trim($this->extraFieldsLockedText() . "\n" . $inputfield->notes);
+                $inputfield->addClass('FpdKeepNotes', 'wrapClass'); // a warning: not behind the info icon
             }
             $this->groupEditorFields($form);
             $this->groupDrawMailFields($form);
-            $form->prepend($this->buildDrawCheck($page));
-            if ($hint = $this->buildManageHint($page)) {
-                $form->prepend($hint);
+            $form->prepend($this->buildEditorStatus($page));
+            $form->add($this->buildEditorGlance($page));
+            if ($this->getManageUrl($page) !== '' && $this->canManage($page) && method_exists($event->object, 'addTab')) {
                 // the tab "Management" after the content tab, its content is added in hookManageTab()
-                if (method_exists($event->object, 'addTab')) {
-                    $event->object->addTab(self::MANAGE_TAB, $this->_('Management'));
-                }
+                $event->object->addTab(self::MANAGE_TAB, $this->_('Management'));
             }
         }
         foreach ($form->getAll() as $inputfield) {
@@ -2344,6 +2349,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $hint = $this->_('The title field of the site has only one language. For a title per language change its type under Setup > Fields > title to "PageTitleLanguage" (the titles of all pages are kept).');
         $inputfield->notes = trim($inputfield->notes . "\n" . $hint);
+        $inputfield->addClass('FpdKeepNotes', 'wrapClass'); // a warning: not behind the info icon
     }
 
     /** Groups of fields in the page editor of a draw (fieldsets, only in the editor: the template is not changed) */
@@ -2351,14 +2357,36 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         'fpd_group_draw' => ['title', 'fpd_description', 'fpd_start', 'fpd_end'],
         'fpd_group_page' => ['fpd_page_info', 'fpd_page_create', 'fpd_page_title', 'fpd_page_parent'],
         'fpd_group_prizes' => ['fpd_prizes'],
-        'fpd_group_participation' => ['fpd_min_age', 'fpd_terms_page', 'fpd_organizer', 'fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers',
-            'fpd_question_hint', 'fpd_extra_fields'],
+        'fpd_group_participation' => ['fpd_extra_fields', 'fpd_min_age', 'fpd_terms_page', 'fpd_organizer'],
+        'fpd_group_question' => ['fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers', 'fpd_question_hint'],
         'fpd_group_winners' => ['fpd_auto_draw', 'fpd_claim_days', 'fpd_mail_losers'],
         'fpd_group_managers' => ['fpd_admin', 'fpd_report_off', 'fpd_report_days'],
         'fpd_group_mails' => ['fpd_mail_winner_subject', 'fpd_mail_winner_body', 'fpd_mail_loser_subject', 'fpd_mail_loser_body',
             'fpd_testmails_box'],
         'fpd_group_status' => ['fpd_drawn_at', 'fpd_participants_total', 'fpd_deleted_at', 'fpd_cancelled_at', 'fpd_cancel_reason'],
     ];
+
+    /** Tab of each group in the page editor (assets/admin/page-edit.js shows one tab at a time) */
+    public const EDITOR_GROUP_TABS = [
+        'fpd_group_draw' => 'basics',
+        'fpd_group_page' => 'basics',
+        'fpd_group_prizes' => 'prizes',
+        'fpd_group_participation' => 'participation',
+        'fpd_group_question' => 'question',
+        'fpd_group_winners' => 'winners',
+        'fpd_group_managers' => 'managers',
+        'fpd_group_mails' => 'mails',
+        'fpd_group_status' => 'basics',
+    ];
+
+    /** Rarely used fields: in the page editor in a collapsed fieldset "More settings" of their group (open if one has a value) */
+    public const EDITOR_MORE_FIELDS = [
+        'fpd_group_participation' => ['fpd_min_age', 'fpd_terms_page', 'fpd_organizer'],
+        'fpd_group_question' => ['fpd_question_hint'],
+    ];
+
+    /** Short fields side by side in the page editor: name => column width in percent */
+    public const EDITOR_COLUMN_WIDTHS = ['fpd_auto_draw' => 33, 'fpd_claim_days' => 34, 'fpd_mail_losers' => 33, 'fpd_report_off' => 50];
 
     /**
      * Label, icon, color and collapsed state of the groups in the page editor
@@ -2371,10 +2399,28 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'fpd_group_page' => [$this->_('Page of the prize draw'), 'file-o', 'cyan', false],
             'fpd_group_prizes' => [$this->_('Prizes'), 'trophy', 'orange', false],
             'fpd_group_participation' => [$this->_('Participation'), 'check-square-o', 'pink', false],
+            'fpd_group_question' => [$this->_('Prize question'), 'question-circle', 'violet', false],
             'fpd_group_winners' => [$this->_('Draw and winners'), 'magic', 'green', false],
             'fpd_group_managers' => [$this->_('Managers and statistics'), 'user-circle', 'indigo', false],
-            'fpd_group_mails' => [$this->_('Email texts and test emails'), 'envelope-o', 'teal', true],
+            'fpd_group_mails' => [$this->_('Email texts and test emails'), 'envelope-o', 'teal', false],
             'fpd_group_status' => [$this->_('Status (read only)'), 'lock', 'slate', true],
+        ];
+    }
+
+    /**
+     * Tabs of the page editor of a draw (inside the tab "Content")
+     * @return array key => [label, icon]
+     */
+    public function getEditorTabs(): array
+    {
+        return [
+            'basics' => [$this->_('Basics'), 'pencil-square-o'],
+            'prizes' => [$this->_('Prizes'), 'trophy'],
+            'participation' => [$this->_('Participation'), 'users'],
+            'question' => [$this->_('Prize question'), 'question-circle'],
+            'winners' => [$this->_('Draw and winners'), 'random'],
+            'managers' => [$this->_('Managers'), 'user-circle'],
+            'mails' => [$this->_('Email texts'), 'envelope-o'],
         ];
     }
 
@@ -2416,16 +2462,79 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $fs->label = $label;
             $fs->icon = $icon;
             $fs->collapsed = $collapsed ? Inputfield::collapsedYes : Inputfield::collapsedNo;
-            $fs->addClass('FpdCfg FpdCfg--' . $color, 'wrapClass');
+            $fs->addClass('FpdCfg FpdCfg--' . $color . ' FpdEditorGroup', 'wrapClass');
+            $fs->wrapAttr('data-fpd-tab', self::EDITOR_GROUP_TABS[$group] ?? 'basics'); // tabs: assets/admin/page-edit.js
             $form->insertBefore($fs, $anchor);
-            $groups[] = [$fs, $members];
+            $groups[] = [$fs, $members, $group];
         }
-        foreach ($groups as [$fs, $members]) {
+        foreach ($groups as [$fs, $members, $group]) {
+            // rarely used fields in a collapsed fieldset at the end of the group, open if one of them has a value
+            $more = null;
+            if (!empty(self::EDITOR_MORE_FIELDS[$group])) {
+                /** @var InputfieldFieldset $more */
+                $more = $this->wire('modules')->get('InputfieldFieldset');
+                $more->attr('name', 'fpd_more_' . substr($group, strlen('fpd_group_')));
+                $more->label = $this->_('More settings');
+                $more->icon = 'sliders';
+                $more->addClass('FpdEditorMore', 'wrapClass');
+                $more->collapsed = Inputfield::collapsedYes;
+            }
             foreach ($members as $inputfield) {
                 $form->remove($inputfield);
+                $name = (string)$inputfield->attr('name');
+                if (isset(self::EDITOR_COLUMN_WIDTHS[$name])) {
+                    $inputfield->columnWidth = self::EDITOR_COLUMN_WIDTHS[$name];
+                }
+                if ($more && in_array($name, self::EDITOR_MORE_FIELDS[$group], true)) {
+                    $more->add($inputfield);
+                    if ($this->editorValueIsSet($inputfield)) {
+                        $more->collapsed = Inputfield::collapsedNo;
+                    }
+                    continue;
+                }
                 $fs->add($inputfield);
             }
+            if ($more && count($more->children())) {
+                // e.g. only the hint of the prize question: shown under the same condition as its fields
+                $showIfs = array_unique(array_map(fn($child) => (string)$child->getSetting('showIf'), iterator_to_array($more->children())));
+                if (count($showIfs) === 1 && reset($showIfs) !== '') {
+                    $more->showIf = reset($showIfs);
+                }
+                $fs->add($more);
+            }
         }
+    }
+
+    /**
+     * Has an inputfield of the page editor a value? (for the fieldset "More settings": open if something is entered)
+     * @param Inputfield $inputfield
+     * @return bool
+     */
+    protected function editorValueIsSet(Inputfield $inputfield): bool
+    {
+        $value = $inputfield->attr('value');
+        if ($value instanceof WireArray) {
+            return $value->count() > 0;
+        }
+        if (is_array($value)) {
+            return (bool)array_filter($value);
+        }
+        if (is_object($value)) {
+            return (bool)($value->id ?? true);
+        }
+        if (is_numeric($value)) {
+            return (float)$value != 0;
+        }
+        if (Rules::hasText((string)$value)) {
+            return true;
+        }
+        // other languages of a multi-language field
+        foreach ($this->wire('languages') ?: [] as $language) {
+            if (!$language->isDefault() && Rules::hasText((string)$inputfield->get('value' . $language->id))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -2851,10 +2960,11 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
      * Save a partner company (new with id 0)
      * @param array $data name, address, email, salutation (mr, ms or empty), firstname, lastname (contact person)
      * @param int $id
+     * @param bool $requireAddress false only for the takeover of the old text fields (they may have no address)
      * @return int id of the partner
      * @throws WireException with the reason if the data is not valid
      */
-    public function savePartner(array $data, int $id = 0): int
+    public function savePartner(array $data, int $id = 0, bool $requireAddress = true): int
     {
         $sanitizer = $this->wire('sanitizer');
         $name = trim((string)$sanitizer->text((string)($data['name'] ?? ''), ['maxLength' => 120]));
@@ -2863,6 +2973,10 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $email = (string)$sanitizer->email($rawEmail);
         if ($name === '') {
             throw new WireException($this->_('Please enter the name of the partner company.'));
+        }
+        if ($requireAddress && $address === '') {
+            // named in the data protection notice as recipient of the data of the winners
+            throw new WireException($this->_('Please enter the address of the partner company.'));
         }
         if ($rawEmail !== '' && $email === '') {
             throw new WireException(sprintf($this->_('"%s" is not a valid email address.'), $rawEmail));
@@ -3840,6 +3954,17 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         return $parent->url . 'draw/?id=' . (int)$draw->id . ($card !== '' ? '#' . self::CARD_ANCHOR . $card : '');
     }
 
+    /**
+     * Full URL of the management page of a draw for the emails to the managers and superusers
+     * @param Page $draw
+     * @param string $card card to jump to (see getManageUrl()), '' = top of the page
+     * @return string
+     */
+    public function getAdminDrawUrl(Page $draw, string $card = ''): string
+    {
+        return $this->getDrawsParent()->httpUrl() . 'draw/?id=' . $draw->id . ($card !== '' ? '#' . self::CARD_ANCHOR . $card : '');
+    }
+
     /** @var string prefix of the ids of the cards on the management page (same as ProcessFrontendPrizeDraw::ANCHOR_PREFIX) */
     public const CARD_ANCHOR = 'fpd-card-';
 
@@ -3926,28 +4051,6 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $field->icon = 'cogs';
         $field->collapsed = Inputfield::collapsedNo;
         $field->value = $out . '<div class="FpdActions">' . $buttons . '</div>';
-        return $field;
-    }
-
-    /**
-     * Hint at the top of the page editor of a draw: the actions are on the tab "Management" / the management page
-     * @param Page $draw
-     * @return InputfieldMarkup|null
-     */
-    public function buildManageHint(Page $draw): ?InputfieldMarkup
-    {
-        $url = $this->getManageUrl($draw);
-        if ($url === '' || !$draw->id || !$this->canManage($draw)) {
-            return null;
-        }
-        $sanitizer = $this->wire('sanitizer');
-        /** @var InputfieldMarkup $field */
-        $field = $this->wire('modules')->get('InputfieldMarkup');
-        $field->attr('name', 'fpd_manage_hint');
-        $field->skipLabel = Inputfield::skipLabelHeader;
-        $field->value = '<div class="FpdNote Fpd--blue FpdManageHint"><i class="fa fa-info-circle" aria-hidden="true" style="margin-top:0.2em"></i><div>'
-            . $sanitizer->entities($this->_('Draw, cancellation, participants and deletion are on the tab "Management".'))
-            . ' <a href="' . $sanitizer->entities($url) . '">' . $sanitizer->entities($this->_('Open management page')) . '</a></div></div>';
         return $field;
     }
 
@@ -6615,7 +6718,7 @@ JS;
             $body = $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nThis prize is not sent by post, so there is no postal address. Phone for questions: {phone}\n\nPlease hand over the prize now, e.g. send the access details or the voucher code to {email}.");
             return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
                 $body . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as sent on the management page.') : ''),
-                ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
+                ['admincard' => 'winners', 'winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 ['prize' => ['<strong>' . $this->wire('sanitizer')->entities($prizeTitle) . '</strong>', $prizeTitle]]);
         }
@@ -6625,7 +6728,7 @@ JS;
             return $this->notifyManager($draw, $this->_('A winner has confirmed the prize'),
                 $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nThis prize is sent by {partner}. Please pass on the name and the postal address of the winner to {partner}:\n\n{address}\n\nPhone: {phone}")
                 . ($this->tracksShipping() ? "\n\n" . $this->_('With the following link you can send the data to {partner} (you will be asked for your password). The prize is then marked as passed on. {shippedlink}') : ''),
-                ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'], 'partner' => $partner,
+                ['admincard' => 'winners', 'winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'], 'partner' => $partner,
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 [
                     'prize' => ['<strong>' . $this->wire('sanitizer')->entities($prizeTitle) . '</strong>', $prizeTitle],
@@ -6639,7 +6742,7 @@ JS;
                 $this->_("Hello {name},\n\n{winner} ({email}) has confirmed the {place} prize of \"{title}\":\n\n{prize}\n\nPostal address:\n{address}\n\nPhone: {phone}\n\nYou can send the prize now.")
                 . ($this->tracksShipping() ? ' ' . $this->_('Then mark it as sent with the following link (you will be asked for your password). {shippedlink}') : '')
                 . ($letter ? "\n\n" . $this->_("The congratulation letter to the winner is attached as a Word file.\n\nIt contains personal data. For data protection reasons you must delete it and this email as soon as you have printed it and the prize has been sent, also from the trash and the download folder.") : ''),
-                ['winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
+                ['admincard' => 'winners', 'winner' => trim($winner['firstname'] . ' ' . $winner['lastname']), 'email' => (string)$winner['email'],
                     'place' => $winner['place'] . '.', 'phone' => trim((string)($winner['phone'] ?? '')) !== '' ? (string)$winner['phone'] : '–'],
                 [
                     'prize' => ['<strong>' . $this->wire('sanitizer')->entities($prizeTitle) . '</strong>', $prizeTitle],
@@ -6880,6 +6983,7 @@ JS;
             ? $this->_('The prize has been drawn again: the new winner is {newwinner} and has been informed by email.')
             : $this->_('There is nobody left to draw, so the place stays empty.'));
         return $this->notifyManager($draw, $this->_('A prize was not confirmed in time'), $body, [
+            'admincard' => 'winners',
             'winner' => trim($old['firstname'] . ' ' . $old['lastname']),
             'place' => $old['place'] . '.',
             'deadline' => !empty($old['claim_deadline']) ? $this->formatDateTime((int)strtotime((string)$old['claim_deadline'])) : '',
@@ -7812,6 +7916,7 @@ JS;
             . $h($this->_('Contact for data protection requests'))
             . $p($this->_('If you have questions about the processing of your personal data, about exercising your rights as a data subject or about withdrawing a consent you have given, you can contact the controller at any time:'))
             . '<p>{organizer}</p>'
+            . '{privacyofficersection}'
             . $h($this->_('1. Processing of your personal data in the prize draw'))
             . $p($this->_('We process your personal data to carry out and complete the prize draw properly, in particular to confirm your participation, to draw and inform the winners and to hand over the prizes. To carry out the prize draw, we collect and store:'))
             . '<ul>'
@@ -7920,6 +8025,8 @@ JS;
             'deletiondays' => (string)$deleteDays,
             'authority' => nl2br($e($this->getAuthority()), false),
             'authoritysection' => $this->renderAuthoritySection(),
+            'privacyofficer' => nl2br($e($this->getPrivacyOfficer()), false),
+            'privacyofficersection' => $this->renderPrivacyOfficerSection(),
             'logrule' => $e((($logDays = max(0, (int)$this->get('serverLogDays'))) > 0
                 ? sprintf($this->_('Technical access data and server logs, in particular IP addresses and the date and time of the accesses, are deleted as a rule at the latest %d days after they were collected.'), $logDays)
                 : $this->_('Technical access data and server logs, in particular IP addresses and the date and time of the accesses, are only stored as long as this is necessary for the technical and security purposes mentioned.'))
@@ -7963,6 +8070,9 @@ JS;
     {
         $page = $draw !== null ? $this->getDraw($draw) : null;
         $template = $this->getPrivacyTemplate();
+        if (!str_contains($template, '{privacyofficer')) {
+            $template .= '{privacyofficersection}'; // the data protection officer at the end of an own text without the placeholder
+        }
         if (!str_contains($template, '{authority')) {
             $template .= '{authoritysection}'; // the data protection authority at the end, also below an own text
         }
@@ -7979,6 +8089,30 @@ JS;
     public function getAuthority(): string
     {
         return trim($this->getConfigLanguageValue('authority'));
+    }
+
+    /**
+     * The data protection officer of the module configuration (language of the user, empty language: the default language)
+     * @return string plain text, '' if none
+     */
+    public function getPrivacyOfficer(): string
+    {
+        return trim(str_replace("\r\n", "\n", $this->getConfigLanguageValue('privacyOfficer')));
+    }
+
+    /**
+     * The data protection officer in the data protection notice (below the contact for data protection requests)
+     * @return string HTML, '' without a data protection officer
+     */
+    public function renderPrivacyOfficerSection(): string
+    {
+        $officer = $this->getPrivacyOfficer();
+        if ($officer === '') {
+            return '';
+        }
+        $sanitizer = $this->wire('sanitizer');
+        return '<p><strong>' . $sanitizer->entities($this->_('Data protection officer:')) . '</strong><br>'
+            . nl2br($sanitizer->entities($officer), false) . '</p>';
     }
 
     /**
@@ -8400,24 +8534,44 @@ JS;
      */
     public function getPrivacyMailTexts(): array
     {
+        // the data protection officer of the module configuration after the greeting, without one the organizer
+        $officer = $this->getPrivacyOfficer() ?: trim(str_replace("\r\n", "\n", $this->getOrganizer()));
         return [
             $this->_('Your request: your data from our prize draws'),
-            $this->_("Hello,\n\nas requested, you find attached all personal data that we store about your email address from our prize draws, as PDF file and as JSON file (machine-readable).\n\nThe PDF also contains the data protection notice with the purposes, the legal bases, the recipients, the storage period and your rights.\n\nIf you have questions or want your data to be deleted, simply reply to this email.\n\nKind regards"),
+            $this->_("Hello,\n\nas requested, you find attached all personal data that we store about your email address from our prize draws, as PDF file and as JSON file (machine-readable).\n\nThe PDF also contains the data protection notice with the purposes, the legal bases, the recipients, the storage period and your rights.\n\nIf you have questions or want your data to be deleted, simply reply to this email.\n\nKind regards")
+                . ($officer !== '' ? "\n\n" . $this->_('Data protection officer:') . "\n" . $officer : ''),
         ];
+    }
+
+    /**
+     * Subject and text of the answer to a data protection request in the language in which the email is sent
+     * (the language of the first entry of the person)
+     * @param string $email
+     * @return array [subject, text]
+     */
+    public function getPrivacyMailTextsFor(string $email): array
+    {
+        $entries = $this->getPrivacyRequestData(mb_strtolower(trim($email)));
+        $language = $entries ? $this->participantLanguage($entries[0]['row']) : $this->getCurrentLanguageId();
+        return $this->inLanguage($language, fn(): array => $this->getPrivacyMailTexts());
     }
 
     /**
      * Send the answer to a data protection request to the email address: PDF and JSON as attachments,
      * in the language of the first entry
      * @param string $email
+     * @param string $subject subject changed by the admin for this email ('' = default text)
+     * @param string $body text changed by the admin for this email ('' = default text)
      * @return bool
      */
-    public function ___sendPrivacyReport(string $email): bool
+    public function ___sendPrivacyReport(string $email, string $subject = '', string $body = ''): bool
     {
         $email = mb_strtolower(trim($email));
         $entries = $this->getPrivacyRequestData($email);
         $language = $entries ? $this->participantLanguage($entries[0]['row']) : $this->getCurrentLanguageId();
-        $sent = $this->inLanguage($language, function () use ($email, $entries): bool {
+        $subject = trim($subject);
+        $body = trim($body);
+        $sent = $this->inLanguage($language, function () use ($email, $entries, $subject, $body): bool {
             $files = [];
             try {
                 $pdf = tempnam(sys_get_temp_dir(), 'fpd');
@@ -8426,16 +8580,16 @@ JS;
                 $json = tempnam(sys_get_temp_dir(), 'fpd');
                 file_put_contents($json, $this->buildPrivacyJson($email, $entries));
                 $files[$json] = $this->wire('sanitizer')->filename($this->_('data-prize-draws') . '.json');
-                [$subject, $body] = $this->getPrivacyMailTexts();
-                return $this->sendMail($email, $subject, $body, $this->_('Your data'), [], [], $files);
+                [$defaultSubject, $defaultBody] = $this->getPrivacyMailTexts();
+                return $this->sendMail($email, $subject !== '' ? $subject : $defaultSubject, $body !== '' ? $body : $defaultBody, $this->_('Your data'), [], [], $files);
             } finally {
                 foreach (array_keys($files) as $file) {
                     @unlink($file);
                 }
             }
         });
-        $this->wire('log')->save(self::LOG, sprintf('Data protection request %s: information %s (%d entries) by %s.', $this->privacyHash($email),
-            $sent ? 'sent by email' : 'could not be sent', count($entries), (string)$this->wire('user')->name));
+        $this->wire('log')->save(self::LOG, sprintf('Data protection request %s: information %s (%d entries%s) by %s.', $this->privacyHash($email),
+            $sent ? 'sent by email' : 'could not be sent', count($entries), $subject !== '' || $body !== '' ? ', text changed' : '', (string)$this->wire('user')->name));
         return $sent;
     }
 
@@ -9132,9 +9286,9 @@ JS;
         $text = $this->_('Text');
         $withdraw = ', {withdrawlink}';
         $common = '{gender}, {firstname}, {lastname}, {title}, {contactemail}';
-        $claimed = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". Please check your details once more:\n\n{address}\n\nPhone: {phone}") . "\n\n"
-            . $this->_('If something is wrong, please contact us immediately by email at the following address: {contactemail}') . "\n"
-            . $this->_('Once the prize has been sent, unfortunately no changes are possible any more.') . "\n\n"
+        // the winner has checked the details in the summary already: a receipt with the way to report a mistake
+        $claimed = $this->_("Hello {firstname},\n\nthank you, your prize in \"{title}\" is confirmed. We will send it to:\n\n{address}\n\nPhone: {phone}") . "\n\n"
+            . $this->_('If something is wrong, please write to us before the prize is sent: {contactemail}') . "\n\n"
             . $this->_('Your prize will be sent in the next few days.');
         $claimedNoShipping = $this->_("Hello {firstname},\n\nthank you for confirming your prize in \"{title}\". We will contact you soon about the handover of your prize. Your phone number for questions: {phone}") . "\n\n"
             . $this->_('If something is wrong, please contact us by email at the following address: {contactemail}');
@@ -9476,6 +9630,7 @@ JS;
             default => $this->_('There is nobody left to draw, so the place stays empty.'),
         };
         return $this->notifyManager($draw, $this->_('A winner has declined the prize'), $body, [
+            'admincard' => 'winners',
             'winner' => trim($old['firstname'] . ' ' . $old['lastname']),
             'place' => $old['place'] . '.',
             'newwinner' => $new ? trim($new['firstname'] . ' ' . $new['lastname']) : '',
@@ -9604,7 +9759,7 @@ JS;
             // singular and plural: "1 winner has been drawn" / "3 winners have been drawn"
             $this->_n("Hello {name},\n\n{count} winner of \"{title}\" has been drawn from {participants} participant(s):\n\n{winners}",
                 "Hello {name},\n\n{count} winners of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}", count($winners)),
-            ['count' => (string)count($winners), 'participants' => (string)$participants],
+            ['admincard' => 'winners', 'count' => (string)count($winners), 'participants' => (string)$participants],
             ['winners' => $this->winnersList($draw, $winners)]);
     }
 
@@ -9623,7 +9778,7 @@ JS;
             $body .= "\n\n" . $this->_("{failed} email(s) could not be sent. Please check the log \"frontendprizedraw\":\n\n{failedwinners}");
         }
         return $this->notifyManager($draw, $this->_('The winners have been informed'), $body,
-            ['sent' => (string)count($sent), 'failed' => (string)count($failed)],
+            ['admincard' => 'winner-emails', 'sent' => (string)count($sent), 'failed' => (string)count($failed)],
             ['winners' => $this->winnersList($draw, $sent), 'failedwinners' => $this->winnersList($draw, $failed)]);
     }
 
@@ -9641,7 +9796,7 @@ JS;
             : $reason, $reasons);
         return $this->notifyManager($draw, $this->_('The winners could not be drawn automatically'),
             $this->_("The winners of \"{title}\" could not be drawn automatically:\n\n{reasons}"),
-            ['reasons' => implode("\n", $reasons)]);
+            ['admincard' => 'draw', 'reasons' => implode("\n", $reasons)]);
     }
 
     /**
@@ -9661,7 +9816,7 @@ JS;
             $body .= "\n\n" . $this->_('If nobody draws the winners, they are drawn automatically on {fallback} (provided that the automatic draw works technically).');
             $values['fallback'] = $this->formatDateTime($fallback);
         }
-        return $this->notifyManager($draw, $this->_('Reminder: please draw the winners'), $body, $values);
+        return $this->notifyManager($draw, $this->_('Reminder: please draw the winners'), $body, ['admincard' => 'draw'] + $values);
     }
 
     /**
@@ -9673,7 +9828,7 @@ JS;
     {
         return $this->notifyManager($draw, $this->_('No winners can be drawn'),
             $this->_("Hello {name},\n\nthe participation in \"{title}\" ended on {end}. Nobody is in the draw (confirmed and, if there is a prize question, with the correct answer), so no winners can be drawn.\n\nYou will not get any more reminders for this prize draw."),
-            ['end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end'))]);
+            ['admincard' => 'draw', 'end' => $this->formatEnd((int)$draw->getUnformatted('fpd_end'))]);
     }
 
     /**
@@ -9690,7 +9845,7 @@ JS;
             $body .= "\n\n" . $this->_('{unsent} confirmed prize(s) had not been marked as sent. The data was deleted anyway at the latest date of the module configuration.');
         }
         return $this->notifyManager($draw, $this->_('Personal data deleted'), $body,
-            ['count' => (string)$count, 'days' => (string)$days, 'unsent' => (string)$unsent]);
+            ['admincard' => 'gdpr', 'count' => (string)$count, 'days' => (string)$days, 'unsent' => (string)$unsent]);
     }
 
     /**
@@ -9717,7 +9872,7 @@ JS;
         }
         $body .= "\n\n" . $this->_('Or mark them with this link (you are asked for your password once): {shippedlink}');
         return $this->notifyManager($draw, $this->_('Please mark the sent prizes'), $body,
-            ['unsent' => (string)$unsent, 'date' => $this->formatDate($forced ?: $now)], [], [],
+            ['admincard' => 'winners', 'unsent' => (string)$unsent, 'date' => $this->formatDate($forced ?: $now)], [], [],
             fn(User $manager) => [['shippedlink' => $url = $this->getShippedUrl($draw, [], $manager)],
                 ['shippedlink' => ['<a href="' . $this->wire('sanitizer')->entities($url) . '">' . $this->wire('sanitizer')->entities($url) . '</a>', $url]]]);
     }
@@ -10357,7 +10512,7 @@ JS;
         $f->attr('name', 'privacyTemplate');
         $f->label = $this->_('Own text for the privacy policy');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
-        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end.');
+        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), {privacyofficer}, {privacyofficersection} (data protection officer with label, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end, the same applies to the data protection officer.');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'privacyTemplate');
         $fs->add($f);
@@ -10370,6 +10525,16 @@ JS;
         $f->notes = $this->_('Shown at the end of the data protection notice under "Competent data protection authority:". Empty: the section is left out.');
         $f->attr('rows', 3);
         $this->setConfigLanguageValues($f, 'authority');
+        $fs->add($f);
+
+        /** @var InputfieldTextarea $f */
+        $f = $modules->get('InputfieldTextarea');
+        $f->attr('name', 'privacyOfficer');
+        $f->label = $this->_('Data protection officer');
+        $f->description = $this->_('Name, address, email address and phone number of the data protection officer.');
+        $f->notes = $this->_('Shown in the data protection notice below the contact for data protection requests and added after the greeting of the email to a data protection request. Empty: the organizer of the prize draws is also the data protection officer; the email then shows the organizer (tab "General").');
+        $f->attr('rows', 4);
+        $this->setConfigLanguageValues($f, 'privacyOfficer');
         $fs->add($f);
 
         /** @var InputfieldPageListSelect $f */
@@ -10741,6 +10906,7 @@ JS;
             'termsSample' => ['file-text-o', 'pink'],
             'privacyTemplate' => ['shield', 'pink'],
             'authority' => ['university', 'pink'],
+            'privacyOfficer' => ['user-secret', 'pink'],
             'privacySample' => ['file-text-o', 'pink'],
             'emailTemplate' => ['envelope-o', 'teal'],
             'selectFieldInfo' => ['gift', 'cyan'],
@@ -10872,41 +11038,139 @@ JS;
     }
 
     /**
-     * The setup check of a prize draw at the top of its page editor
+     * Status bar at the top of the page editor of a draw: status, end, mode, the setup check (opens on click),
+     * the link to the management page and the tabs of the editor (data-fpd-tabs, built by assets/admin/page-edit.js)
      * @param Page $draw
      * @return InputfieldMarkup
      */
-    protected function buildDrawCheck(Page $draw): InputfieldMarkup
+    public function buildEditorStatus(Page $draw): InputfieldMarkup
     {
         $sanitizer = $this->wire('sanitizer');
+        $e = fn(string $text) => $sanitizer->entities($text);
+        $badge = fn(string $text, string $color, string $icon) => '<span class="FpdBadge Fpd--' . $color . '"><i class="fa fa-' . $icon . '" aria-hidden="true"></i>' . $e($text) . '</span>';
+        $process = $this->wire('modules')->get(self::PROCESS);
+        $chips = '';
+        if ($draw->id && $process && method_exists($process, 'renderStatusBadge')) {
+            $chips .= $process->renderStatusBadge($draw);
+        }
+        $end = (int)$draw->getUnformatted('fpd_end');
+        if ($end) {
+            $chips .= $badge(sprintf($this->_('until %s'), $this->formatDateTime(Rules::displayEnd($end))), 'blue', 'calendar');
+        }
+        $chips .= $this->isAutomatic($draw) ? $badge($this->_('automatic draw'), 'green', 'magic') : $badge($this->_('manual draw'), 'slate', 'hand-pointer-o');
+
+        // setup check: a badge, the list opens on click
         $checks = $this->getDrawChecks($draw);
         $warnings = count(array_filter($checks, fn($check) => $check['level'] === 'warning'));
+        $tabLevels = []; // tab => warning|info, for the dots of the tabs
+        if (!$checks) {
+            $check = $badge($this->_('Everything is set up.'), 'green', 'check-circle');
+        } else {
+            $items = '';
+            foreach ($checks as $item) {
+                $link = '';
+                if (!empty($item['field'])) {
+                    $field = $sanitizer->name((string)$item['field']);
+                    $link = '<a href="#find-' . $field . '" data-fpd-find="' . $field . '">' . $e($this->_('to the field')) . ' <i class="fa fa-angle-right" aria-hidden="true"></i></a>';
+                    foreach (self::EDITOR_GROUPS as $group => $names) {
+                        // the fields of a prize (fpd_prize_title1234 ...) are inside fpd_prizes
+                        if (in_array($field, $names, true) || $group === 'fpd_group_prizes' && str_starts_with($field, 'fpd_prize_')) {
+                            $tab = self::EDITOR_GROUP_TABS[$group] ?? 'basics';
+                            $tabLevels[$tab] = ($tabLevels[$tab] ?? '') === 'warning' ? 'warning' : $item['level'];
+                        }
+                    }
+                } elseif (!empty($item['url'])) {
+                    $link = '<a href="' . $e($item['url']) . '" target="_blank">' . $e($this->_('Partner companies')) . ' <i class="fa fa-angle-right" aria-hidden="true"></i></a>';
+                }
+                $items .= '<li class="FpdCheck FpdCheck--' . $item['level'] . '"><i class="fa fa-fw fa-' . ($item['level'] === 'warning' ? 'exclamation-triangle' : 'info-circle') . '" aria-hidden="true"></i>'
+                    . '<span class="FpdCheck__text">' . $e($item['text']) . $link . '</span></li>';
+            }
+            $label = $this->_('Setup check') . ': ' . ($warnings ? sprintf($this->_n('%d warning', '%d warnings', $warnings), $warnings) . ', ' : '')
+                . sprintf($this->_n('%d note', '%d notes', count($checks) - $warnings), count($checks) - $warnings);
+            $check = '<details class="FpdEditorStatus__checks"' . ($warnings ? ' data-fpd-warnings' : '') . '><summary class="FpdBadge Fpd--' . ($warnings ? 'amber' : 'slate') . '">'
+                . '<i class="fa fa-' . ($warnings ? 'exclamation-triangle' : 'info-circle') . '" aria-hidden="true"></i>' . $e($label) . ' <i class="fa fa-angle-down" aria-hidden="true"></i></summary>'
+                . '<ul class="FpdChecks">' . $items . '</ul></details>';
+        }
+        $manage = '';
+        $url = $this->getManageUrl($draw);
+        if ($url !== '' && $draw->id && $this->canManage($draw)) {
+            $manage = '<a class="FpdEditorStatus__manage" href="' . $e($url) . '">' . $e($this->_('Open management page')) . ' <i class="fa fa-arrow-right" aria-hidden="true"></i></a>';
+        }
+        $tabs = [];
+        foreach ($this->getEditorTabs() as $key => [$tabLabel, $icon]) {
+            $tabs[] = ['key' => $key, 'label' => $tabLabel, 'icon' => $icon, 'level' => $tabLevels[$key] ?? ''];
+        }
         /** @var InputfieldMarkup $f */
         $f = $this->wire('modules')->get('InputfieldMarkup');
-        $f->attr('name', 'fpd_draw_check');
-        $f->label = $this->_('Setup check');
-        $f->icon = $warnings ? 'exclamation-triangle' : 'check-circle';
-        $f->addClass('FpdCfg FpdCfg--' . ($warnings ? 'amber' : 'green'), 'wrapClass');
-        if (!$checks) {
-            $f->value = '<p class="FpdCheck FpdCheck--ok"><i class="fa fa-check-circle" aria-hidden="true"></i> ' . $sanitizer->entities($this->_('Everything is set up.')) . '</p>';
-            $f->collapsed = Inputfield::collapsedYes;
-            return $f;
-        }
-        $f->label .= ': ' . sprintf($this->_n('%d warning', '%d warnings', $warnings), $warnings) . ', ' . sprintf($this->_n('%d note', '%d notes', count($checks) - $warnings), count($checks) - $warnings);
-        $items = '';
-        foreach ($checks as $check) {
-            $link = '';
-            if (!empty($check['field'])) {
-                $field = $sanitizer->name((string)$check['field']);
-                $link = '<a href="#find-' . $field . '" data-fpd-find="' . $field . '">' . $sanitizer->entities($this->_('to the field')) . ' <i class="fa fa-angle-right" aria-hidden="true"></i></a>';
-            } elseif (!empty($check['url'])) {
-                $link = '<a href="' . $sanitizer->entities($check['url']) . '" target="_blank">' . $sanitizer->entities($this->_('Partner companies')) . ' <i class="fa fa-angle-right" aria-hidden="true"></i></a>';
+        $f->attr('name', 'fpd_editor_status');
+        $f->skipLabel = Inputfield::skipLabelHeader;
+        $f->addClass('FpdEditorStatusWrap', 'wrapClass');
+        $f->value = '<div class="FpdEditorStatus" data-fpd-tabs="' . $e((string)json_encode($tabs)) . '" data-fpd-page="' . (int)$draw->id . '">'
+            . '<strong class="FpdEditorStatus__title">' . $e($this->_('Status')) . '</strong>' . $chips . $check . $manage . '</div>';
+        return $f;
+    }
+
+    /**
+     * Column "At a glance" next to the page editor of a draw: the main values of all tabs (as saved) and a save button
+     * @param Page $draw
+     * @return InputfieldMarkup
+     */
+    public function buildEditorGlance(Page $draw): InputfieldMarkup
+    {
+        $sanitizer = $this->wire('sanitizer');
+        $e = fn(string $text) => $sanitizer->entities($text);
+        // rows: [label, value, detail, tab, icon, color]
+        $places = $draw->id ? $this->getNumberOfWinners($draw) : 0;
+        $question = trim((string)$draw->getUnformatted('fpd_question'));
+        $answers = count(array_filter(array_map('trim', preg_split('/\R/', (string)$draw->getUnformatted('fpd_answer_options')) ?: [])));
+        $questionDetail = $question === '' ? '' : ((int)$draw->getUnformatted('fpd_answer_free') ? $this->_('free text')
+            : sprintf($this->_n('%d answer option', '%d answer options', $answers), $answers));
+        $extra = $draw->id ? count($this->getExtraFields($draw)) : 0;
+        $days = $this->getClaimDays($draw);
+        $managers = array_map(fn(User $user) => (string)$user->name, $this->getManagers($draw));
+        $names = $this->getWeekdayNames();
+        $reportDays = array_map(fn(int $day) => (string)($names[$day] ?? $day), $this->getReportDays($draw));
+        $sections = [
+            $this->_('Participation') => [
+                [$this->_('Prizes'), $places ? sprintf($this->_n('%d place', '%d places', $places), $places) : $this->_('none yet'), '', 'prizes', 'trophy', '#d97706'],
+                [$this->_('Prize question'), $question === '' ? $this->_('no') : $this->_('yes'), $questionDetail, 'question', 'question-circle', '#7c3aed'],
+                [$this->_('Additional form fields'), $extra ? (string)$extra : $this->_('none added'), '', 'participation', 'list-alt', '#0891b2'],
+            ],
+            $this->_('Draw') => [
+                [$this->_('Draw'), $this->isAutomatic($draw) ? $this->_('automatic') : $this->_('manual'), '', 'winners', 'random', '#2563eb'],
+                [$this->_('Deadline to confirm the prize'), $days ? sprintf($this->_n('%d day', '%d days', $days), $days) : $this->_('no confirmation'), '', 'winners', 'hourglass-half', '#059669'],
+            ],
+            $this->_('Team') => [
+                [$this->_('Managers'), $managers ? implode(', ', $managers) : $this->_('nobody'), '', 'managers', 'user-circle', '#475569'],
+                [$this->_('Statistics email'), '', '', 'managers', 'bar-chart', '#db2777', $reportDays ?: [$this->_('off')]],
+            ],
+        ];
+        $html = '';
+        foreach ($sections as $heading => $rows) {
+            $html .= '<div class="FpdGlance__section"><div class="FpdGlance__heading">' . $e($heading) . '</div>';
+            foreach ($rows as $row) {
+                [$label, $value, $detail, $tab, $icon, $color] = $row;
+                $valueHtml = isset($row[6])
+                    ? implode(' ', array_map(fn($day) => '<span class="FpdGlance__pill">' . $e($day) . '</span>', $row[6]))
+                    : $e($value) . ($detail !== '' ? ' <span class="FpdGlance__detail">' . $e($detail) . '</span>' : '');
+                $html .= '<a href="#" class="FpdGlance__row" data-fpd-tab-link="' . $tab . '" style="--fpd-glance-color:' . $color . '">'
+                    . '<span class="FpdGlance__icon"><i class="fa fa-fw fa-' . $icon . '" aria-hidden="true"></i></span>'
+                    . '<span class="FpdGlance__text"><span class="FpdGlance__label">' . $e($label) . '</span><span class="FpdGlance__value">' . $valueHtml . '</span></span>'
+                    . '<i class="fa fa-angle-right FpdGlance__chevron" aria-hidden="true"></i></a>';
             }
-            $items .= '<li class="FpdCheck FpdCheck--' . $check['level'] . '"><i class="fa fa-fw fa-' . ($check['level'] === 'warning' ? 'exclamation-triangle' : 'info-circle') . '" aria-hidden="true"></i>'
-                . '<span class="FpdCheck__text">' . $sanitizer->entities($check['text']) . $link . '</span></li>';
+            $html .= '</div>';
         }
-        $f->value = '<ul class="FpdChecks">' . $items . '</ul>';
-        $f->collapsed = $warnings ? Inputfield::collapsedNo : Inputfield::collapsedYes;
+        /** @var InputfieldMarkup $f */
+        $f = $this->wire('modules')->get('InputfieldMarkup');
+        $f->attr('name', 'fpd_editor_glance');
+        $f->label = $this->_('At a glance');
+        $f->icon = 'eye';
+        $f->addClass('FpdGlance', 'wrapClass');
+        $f->value = $html
+            . '<div class="FpdGlance__footer"><p class="detail"><i class="fa fa-clock-o" aria-hidden="true"></i> ' . $e($this->_('As last saved.')) . '</p>'
+            . '<div class="FpdGlance__buttons"><button type="button" class="FpdBtn Fpd--blue" data-fpd-save><i class="fa fa-check" aria-hidden="true"></i> ' . $e($this->_('Save')) . '</button>'
+            . ($draw->id && ($view = $this->getDrawPage($draw)) ? '<a class="FpdBtn Fpd--slate FpdBtn--outline" href="' . $e((string)$view->url) . '" target="_blank"><i class="fa fa-eye" aria-hidden="true"></i> ' . $e($this->_('Preview')) . '</a>' : '')
+            . '</div></div>';
         return $f;
     }
 
@@ -11464,14 +11728,14 @@ JS;
                     $name = (string)array_shift($lines);
                     $data = ['name' => $name, 'address' => implode("\n", $lines), 'email' => $email];
                     try {
-                        $byText[$key] = $this->savePartner($data);
+                        $byText[$key] = $this->savePartner($data, 0, false);
                     } catch (WireException $e) {
                         // same name with another address: keep both, the name gets a number
                         $data['name'] = $name . ' (' . (count($byText) + 1) . ')';
-                        $byText[$key] = $this->savePartner($data);
+                        $byText[$key] = $this->savePartner($data, 0, false);
                     }
                 } elseif ($email !== '' && ($partner = $this->getPartner($byText[$key])) && $partner['email'] === '') {
-                    $this->savePartner(['email' => $email] + $partner, $partner['id']);
+                    $this->savePartner(['email' => $email] + $partner, $partner['id'], false);
                 }
                 $item->of(false);
                 $item->set('fpd_prize_bypartner', 1);

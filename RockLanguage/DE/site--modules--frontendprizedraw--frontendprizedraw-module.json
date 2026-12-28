@@ -194,6 +194,9 @@
         "ec36eecb212798bfc86076f1759b5824": {
             "text": "Teilnahme"
         },
+        "ee2b7056df28703e76b3b7e974495a4f": {
+            "text": "Gewinnfrage"
+        },
         "ba9465b9028189d4198550a081beab02": {
             "text": "Auslosung und Gewinner"
         },
@@ -205,6 +208,18 @@
         },
         "01db21e2b43b2ce4b900d2f3f540d726": {
             "text": "Status (nur lesen)"
+        },
+        "bbc9105ee8508ce6e083a589a351e83a": {
+            "text": "Grunddaten"
+        },
+        "6c265a46ddeda4d80d13ca4578bb6959": {
+            "text": "Verantwortliche"
+        },
+        "89ff942a4082d84bb17a91a6e4423ab2": {
+            "text": "E-Mail-Texte"
+        },
+        "9cdde52ce9ba783cd522835daae95b57": {
+            "text": "Weitere Einstellungen"
         },
         "627add44c59a897711827aa096e55f33": {
             "text": "Titel für das Gewinnspiel"
@@ -232,6 +247,9 @@
         },
         "84232d3671a2f23ff61da9bc52f7e5ca": {
             "text": "Bitte gib den Namen des Partners ein."
+        },
+        "b9d8fb674aa975e8ac2bf6d6bea6ba0e": {
+            "text": "Bitte gib die Adresse der Partnerfirma ein."
         },
         "355aea3f1c2b10f3f82819ef338ecc22": {
             "text": "„%s“ ist keine gültige E-Mail-Adresse."
@@ -439,9 +457,6 @@
         },
         "cd559b1a62ced3b23b3ebbd6835bcf32": {
             "text": "Verwaltung öffnen"
-        },
-        "54e53a4af6c57289a828560e3940f936": {
-            "text": "Auslosung, Abbruch, Teilnehmer und Löschung findest du im Tab „Verwaltung“."
         },
         "df0b9be42b66296b3988536f661a63bf": {
             "text": "Bitte wähle mindestens eine E-Mail aus."
@@ -1370,6 +1385,9 @@
         "591e684247e0f3106e17e567a1016227": {
             "text": "Die personenbezogenen Daten der Teilnehmer, die nicht als Gewinner ermittelt wurden, werden nach Abschluss des Gewinnspiels gelöscht."
         },
+        "412b82f845f59e330ac1d34a2fb2f535": {
+            "text": "Datenschutzbeauftragter:"
+        },
         "1b2d82db02998da717193eba17ae6f18": {
             "text": "Zuständige Datenschutzbehörde:"
         },
@@ -1595,14 +1613,11 @@
         "0209c96101fd0c851412b12a61849789": {
             "text": "Falls du den Gewinn nicht möchtest, kannst du hier darauf verzichten. Er geht dann sofort an eine andere Person:\n\n{declinelink}"
         },
-        "8527db885997a877628e72d6549eb520": {
-            "text": "Hallo {firstname},\n\ndanke für die Bestätigung deines Gewinns bei „{title}“. Bitte überprüfe noch einmal deine Daten:\n\n{address}\n\nTelefon: {phone}"
+        "f70222dda24e3db2415d58b907256eca": {
+            "text": "Hallo {firstname},\n\ndanke, dein Gewinn bei „{title}“ ist bestätigt. Wir senden ihn an:\n\n{address}\n\nTelefon: {phone}"
         },
-        "789f7f6910d89500337983c4b9837dc4": {
-            "text": "Falls etwas nicht stimmt, kontaktiere uns bitte umgehend per E-Mail unter folgender Adresse: {contactemail}"
-        },
-        "de18787ebe4d2df3fb9d68f26a05275d": {
-            "text": "Sobald der Preis verschickt wurde, ist leider keine Änderung mehr möglich."
+        "c933705b3100d31ec85b75deea237f04": {
+            "text": "Stimmt etwas nicht, schreib uns bitte vor dem Versand an {contactemail}."
         },
         "d19a4bc6afae95433dadf037ba49e33e": {
             "text": "Dein Preis wird in den nächsten Tagen verschickt."
@@ -2129,8 +2144,8 @@
         "1acd252bd657e6049aa688279e9d428f": {
             "text": "Eigener Text für die Datenschutzerklärung"
         },
-        "6b3576647550cffcbb5af16f1eddcf2a": {
-            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt."
+        "4261441d959d26cd19974c18362a27d6": {
+            "text": "Platzhalter: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (Überschrift und Behörde, leer ohne Behörde), {privacyofficer}, {privacyofficersection} (Datenschutzbeauftragter mit Bezeichnung, leer ohne Eintrag), der Satz {eurule} (Verarbeitung außerhalb der EU nur nach Art. 44 ff. DSGVO) sowie die Sätze {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, die entfallen, wenn kein Gewinnspiel sie braucht. Ohne {authority} oder {authoritysection} wird der Abschnitt mit der Behörde am Ende angefügt, dasselbe gilt für den Datenschutzbeauftragten."
         },
         "ae4709331af5f20cefebd3d1e658c73c": {
             "text": "Zuständige Datenschutzbehörde"
@@ -2140,6 +2155,15 @@
         },
         "11a4c35afd66a98346851b5541071e23": {
             "text": "Wird am Ende des Datenschutzhinweises unter „Zuständige Datenschutzbehörde:“ ausgegeben. Leer: Der Abschnitt entfällt."
+        },
+        "bb0efce197d9c51bc52d5b5246e983b4": {
+            "text": "Datenschutzbeauftragter"
+        },
+        "408d1bf86765f677dd729bc894de5b80": {
+            "text": "Name, Adresse, E-Mail-Adresse und Telefonnummer des Datenschutzbeauftragten."
+        },
+        "8247a820cecc131abb837bb14e578e9e": {
+            "text": "Wird im Datenschutzhinweis unter dem Kontakt für Datenschutzanfragen angezeigt und in der E-Mail zu einer Datenschutzanfrage nach der Grußformel angefügt. Leer: Der Veranstalter der Gewinnspiele ist zugleich Datenschutzbeauftragter, die E-Mail zeigt dann den Veranstalter (Tab „Allgemein“)."
         },
         "386bc3d6ad8adb315ba3d8675d1ac7e5": {
             "text": "Seite mit der Datenschutzerklärung"
@@ -2417,11 +2441,26 @@
         "261c87ed56ca7d719b1ca790b33ebcaf": {
             "text": "Der Partner %s hat keine E-Mail-Adresse: Die Daten der Gewinner kannst du nur selbst übermitteln."
         },
-        "f688e45e5c6d0efda202b63ef9df5787": {
-            "text": "Einrichtungs-Check"
+        "3d4b66de45a46c87a993d91fe6d682dc": {
+            "text": "bis %s"
+        },
+        "239e398974cd04e11db98132a58278d6": {
+            "text": "automatische Auslosung"
+        },
+        "60291c70f4c560545ba55bfbdfec8e33": {
+            "text": "manuelle Auslosung"
         },
         "fa8f24b8a72cd5e3860c4779799dc3ff": {
             "text": "Alles ist eingerichtet."
+        },
+        "ae30b07899171dd4461dd058f8dc2ae3": {
+            "text": "zum Feld"
+        },
+        "1054f111e0c04fefc7caf12c4451816a": {
+            "text": "Partner"
+        },
+        "f688e45e5c6d0efda202b63ef9df5787": {
+            "text": "Einrichtungs-Check"
         },
         "fe8849d7dbf69107e1704588e566a905": {
             "text": "%d Warnung"
@@ -2435,11 +2474,74 @@
         "e87d48b50356ab7226ecc7139e0ebc75": {
             "text": "%d Hinweise"
         },
-        "ae30b07899171dd4461dd058f8dc2ae3": {
-            "text": "zum Feld"
+        "ec53a8c4f07baed5d8825072c89799be": {
+            "text": "Status"
         },
-        "1054f111e0c04fefc7caf12c4451816a": {
-            "text": "Partner"
+        "be9420c1596a781119c53a9933a8234f": {
+            "text": "Freitext"
+        },
+        "6c4a7cd43a628b571d41b250b9c81b40": {
+            "text": "%d Antwortmöglichkeit"
+        },
+        "5eb5ab5360c6a5fd62b3a635c9fbe6c1": {
+            "text": "%d Antwortmöglichkeiten"
+        },
+        "92dbd829e7daacd688627210973daa1e": {
+            "text": "%d Platz"
+        },
+        "4007fe20ab740c9a2915ec1800100a2a": {
+            "text": "%d Plätze"
+        },
+        "f0cb0fabf714ae20dcb5f166b045e386": {
+            "text": "noch keine"
+        },
+        "c99bffcf0921a9943d80a8fd738c4abf": {
+            "text": "Zusätzliche Formularfelder"
+        },
+        "def848dcd4c050a9c34ac9a64ffbd119": {
+            "text": "keine"
+        },
+        "2d03c2d5a7ec65ef4619e0582c272ec2": {
+            "text": "Auslosung"
+        },
+        "2bd9c0ed00116be1258e0cc66617d7c8": {
+            "text": "automatisch"
+        },
+        "3c78b35502b2693fefdfc51cba3a53a5": {
+            "text": "manuell"
+        },
+        "28038dfb25c5d5c127649727e3b084c2": {
+            "text": "Frist zur Gewinnbestätigung"
+        },
+        "fdb916cf48513ee9884330392f49349b": {
+            "text": "%d Tag"
+        },
+        "cdca48ec5dde79b84b395c0c557bb290": {
+            "text": "%d Tage"
+        },
+        "167fdd97862f3c181d73a2ef7c49892b": {
+            "text": "keine Bestätigung"
+        },
+        "ac848fa228f49ba2b8a5fbd76596817d": {
+            "text": "Team"
+        },
+        "6e854442cd2a940c9e95941dce4ad598": {
+            "text": "niemand"
+        },
+        "3262d48df5d75e3452f0f16b313b7808": {
+            "text": "aus"
+        },
+        "78848b5ef5b3ff6795a7ba7dd4adcbad": {
+            "text": "Auf einen Blick"
+        },
+        "cc40fc2848c674755d555ec163852bc9": {
+            "text": "Stand der letzten Speicherung."
+        },
+        "c9cc8cce247e49bae79f15173ce97354": {
+            "text": "Speichern"
+        },
+        "31fde7b05ac8952dacf4af8a704074ec": {
+            "text": "Vorschau"
         },
         "2b0b6ad32bb01b9830d8a2f2c5b3509b": {
             "text": "zu „%s“"
@@ -2534,9 +2636,6 @@
         "98eed8165e30089b942d00aa7221192b": {
             "text": "Platzhalter {organizer} in den Teilnahmebedingungen und im Datenschutzhinweis dieses Gewinnspiels."
         },
-        "ee2b7056df28703e76b3b7e974495a4f": {
-            "text": "Gewinnfrage"
-        },
         "291d6e6a8515131a454ffd9daba92bf2": {
             "text": "Optionale Frage, die Teilnehmer beantworten müssen. Nur richtige Antworten kommen in die Auslosung."
         },
@@ -2566,9 +2665,6 @@
         },
         "68ffaeb8b244dd62afb331857d5c7711": {
             "text": "Optionaler Tipp für die Antwort, der den Teilnehmern unter der Gewinnfrage angezeigt wird. Leer lassen für keinen Hinweis."
-        },
-        "c99bffcf0921a9943d80a8fd738c4abf": {
-            "text": "Zusätzliche Formularfelder"
         },
         "b2e4ec9d79b91786cf3aeda261f00121": {
             "text": "Optionale Felder des Teilnahmeformulars, angezeigt vor der Bestätigung des Mindestalters. Ein Feld pro Zeile: Bezeichnung | Typ | \\* (Pflichtfeld) | Auswahlwerte. Typen: text, textarea, select (Auswahlwerte durch Kommas getrennt), checkbox."

@@ -248,7 +248,7 @@
 .FpdPeriod__time { opacity: 0.75; }
 .FpdPeriod__date:empty, .FpdPeriod__time:empty { display: none; }
 
-.FpdConfirm { display: inline-flex; align-items: center; gap: 0.4em; font-weight: 600; color: #b3283a; }
+.FpdConfirm { display: flex; align-items: center; gap: 0.4em; font-weight: 600; color: #b3283a; margin-bottom: 0.7em; } /* own line: the button below it */
 
 /* ---------------------------------------------------------------- page editor and module configuration */
 /* round badge behind the icon of every field, in the color of its group */
@@ -543,8 +543,12 @@
 .FpdPrivacyErase li { padding: .6em 0; border-top: 1px solid rgba(0, 0, 0, .07); }
 .FpdPrivacyErase li:first-child { border-top: 0; }
 .FpdPrivacyErase__choice { margin: .3em 0 0 1.7em; display: flex; flex-direction: column; gap: .25em; }
-.FpdPrivacyPreview { margin-top: 1em; padding: 1em 1.2em; border: 1px solid #99f6e4; border-radius: 10px; background: #f0fdfa; }
-.FpdPrivacyPreview__body { padding: .8em 1em; background: #fff; border-radius: 8px; margin: .6em 0; }
+.FpdPrivacyPreview { margin-top: 1em; padding: 1em 1.2em; border: 1px solid #99f6e4; border-radius: 10px; background: #f0fdfa; scroll-margin-top: 90px; }
+.FpdPrivacyPreview:focus { outline: none; }
+.FpdPrivacyPreview > .FpdNote:first-child { margin-top: 0; }
+.FpdPrivacyPreview__field { margin: .6em 0; }
+.FpdPrivacyPreview__field label { display: block; margin-bottom: .25em; }
+.FpdPrivacyPreview__body { background: #fff; line-height: 1.5; resize: vertical; }
 .FpdActions form { display: inline-block; margin: 0; }
 
 /* additional form fields of the winners */
@@ -560,3 +564,59 @@
 .FpdPartnerForm__row { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr 2fr; gap: 0.8em; }
 .FpdPartnerForm__row .FpdField { margin: 0; }
 @media (max-width: 640px) { .FpdPartnerForm__row { grid-template-columns: 1fr; } }
+
+/* messages of an action, also shown in the card of the jump mark (assets/admin/anchors.js) */
+.FpdCardNotices { display: flex; flex-direction: column; gap: .5em; margin: 0 0 1em; }
+.FpdCardNotices .FpdNote { margin: 0; }
+/* row of a jump mark (e.g. the saved partner company) */
+.FpdTargetRow:target, tr:target { animation: fpdTargetFlash 3s ease-out; }
+@keyframes fpdTargetFlash { from { background: #fef3c7; } to { background: transparent; } }
+tr[id^="fpd-card-"] { scroll-margin-top: 140px; }
+
+/* ---- page editor of a draw: status bar, tabs, info icons, "At a glance" (assets/admin/page-edit.js) */
+.FpdEditorStatus { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .6em; }
+.FpdEditorStatus__title { margin-right: .3em; font-size: 1.05em; }
+.FpdEditorStatus__manage { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.FpdEditorStatus__checks { position: relative; }
+.FpdEditorStatus__checks > summary { cursor: pointer; list-style: none; }
+.FpdEditorStatus__checks > summary::-webkit-details-marker { display: none; }
+.FpdEditorStatus__checks[open] > .FpdChecks { position: absolute; z-index: 20; left: 0; top: calc(100% + .4em); width: min(640px, 90vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: .6em .9em; box-shadow: 0 10px 30px rgba(15, 23, 42, .15); }
+.FpdEditorTabsWrap { list-style: none; margin-top: .4em !important; margin-bottom: .4em !important; }
+.FpdEditorTabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: #dde1e6; border-radius: 12px; }
+.FpdEditorTabs button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-height: 44px; border: 0; background: #eef0f3; padding: 0 12px; border-radius: 9px; color: #475569; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s; }
+.FpdEditorTabs button .fa { color: #64748b; }
+.FpdEditorTabs button:hover { background: #f6f7f9; color: #111827; }
+.FpdEditorTabs button:focus-visible { outline: 2px solid #2a6ebb; outline-offset: 2px; }
+.FpdEditorTabs button.on { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+.FpdEditorTabs button.on .fa { color: #2a6ebb; }
+.FpdEditorTabs__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.FpdEditorTabs__dot--warning { background: #d97706; }
+.FpdEditorTabs__dot--info { background: #3b82f6; }
+.FpdTabHidden { display: none !important; }
+.FpdTip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: .45em; padding: 0; border: 0; border-radius: 50%; background: #e2e8f0; color: #475569; font-size: 11px; cursor: help; vertical-align: middle; }
+.FpdTip:hover, .FpdTipOpen > .InputfieldHeader .FpdTip { background: #3b82f6; color: #fff; }
+.FpdTipText { display: none !important; }
+.FpdTipOpen > .InputfieldContent > .FpdTipText { display: block !important; }
+.FpdEditorMore > .InputfieldHeader { color: #475569; }
+.FpdGlance__section { margin: 0 0 14px; }
+.FpdGlance__heading { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; margin: 0 0 4px 2px; }
+.FpdGlance__row { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 8px; color: inherit !important; text-decoration: none !important; transition: background .15s; }
+.FpdGlance__row:hover, .FpdGlance__row:focus-visible { background: #f1f5f9; }
+.FpdGlance__icon { flex: 0 0 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--fpd-glance-color); background: color-mix(in srgb, var(--fpd-glance-color) 10%, #fff); }
+.FpdGlance__text { flex: 1; display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.FpdGlance__label { font-size: 12.5px; color: #64748b; }
+.FpdGlance__value { font-size: 15px; font-weight: 600; color: #111827; overflow-wrap: anywhere; }
+.FpdGlance__detail { font-weight: 400; color: #64748b; font-size: 13px; }
+.FpdGlance__pill { display: inline-block; padding: 1px 8px; margin: 2px 3px 0 0; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #fce7f3; color: #9d174d; }
+.FpdGlance__chevron { color: #cbd5e1; }
+.FpdGlance__row:hover .FpdGlance__chevron { color: #64748b; }
+.FpdGlance__footer { border-top: 1px solid #e5e7eb; padding-top: 12px; margin-top: 4px; }
+.FpdGlance__footer .detail { margin: 0 0 10px; font-size: 12px; }
+.FpdGlance__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.FpdGlance__buttons .FpdBtn { flex: 1 1 auto; justify-content: center; }
+@media (min-width: 1200px) {
+    .FpdEditorGrid { display: grid !important; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 1.2em; align-items: start; margin-left: 0 !important; }
+    .FpdEditorGrid > li { grid-column: 1; width: auto !important; max-width: none !important; margin-left: 0 !important; padding-left: 0 !important; }
+    .FpdEditorGrid > li.FpdEditorStatusWrap, .FpdEditorGrid > li.FpdEditorTabsWrap { grid-column: 1 / -1; }
+    .FpdEditorGrid > li.FpdGlance { grid-column: 2; grid-row: 3 / span 30; align-self: start !important; height: auto !important; position: sticky; top: 70px; }
+}

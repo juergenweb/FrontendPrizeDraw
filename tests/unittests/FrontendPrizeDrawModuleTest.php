@@ -272,7 +272,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame("fpd_question!=''", $definitions['fpd_question_hint']['showIf']);
         $this->assertEmpty($definitions['fpd_question_hint']['required'] ?? 0, 'optional');
         $this->assertContains('fpd_question_hint', FrontendPrizeDraw::LANGUAGE_FIELDS);
-        $this->assertContains('fpd_question_hint', FrontendPrizeDraw::EDITOR_GROUPS['fpd_group_participation']);
+        $this->assertContains('fpd_question_hint', FrontendPrizeDraw::EDITOR_GROUPS['fpd_group_question']);
     }
 
     public function testDefaultConfiguration(): void
@@ -494,7 +494,12 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertContains('fpd_testmails_box', FrontendPrizeDraw::EDITOR_GROUPS['fpd_group_mails'], 'the test emails with the texts');
         $groups = $module->getEditorGroups();
         $this->assertSame(array_keys(FrontendPrizeDraw::EDITOR_GROUPS), array_keys($groups), 'label, icon and color for every group');
-        $this->assertTrue($groups['fpd_group_mails'][3], 'email texts collapsed');
+        $this->assertFalse($groups['fpd_group_mails'][3], 'email texts on their own tab');
+        $this->assertSame(array_keys(FrontendPrizeDraw::EDITOR_GROUPS), array_keys(FrontendPrizeDraw::EDITOR_GROUP_TABS), 'a tab for every group');
+        $this->assertSame([], array_diff(FrontendPrizeDraw::EDITOR_GROUP_TABS, array_keys($module->getEditorTabs())), 'only known tabs');
+        foreach (FrontendPrizeDraw::EDITOR_MORE_FIELDS as $group => $names) {
+            $this->assertSame([], array_diff($names, FrontendPrizeDraw::EDITOR_GROUPS[$group]), 'more settings of ' . $group . ' belong to the group');
+        }
         $this->assertTrue($groups['fpd_group_status'][3], 'status collapsed');
         $this->assertFalse($groups['fpd_group_draw'][3]);
     }
@@ -609,7 +614,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertSame('Own {title}', $module->getMailText('winner', 'subject'), 'own text of the configuration');
         $this->assertStringContainsString('{winnerslink}', $module->getMailText('loser', 'body'));
         $this->assertStringNotContainsString('{winnerslink}', $module->getMailText('loser', 'bodynopage'), 'without a page: no link to the winners');
-        $this->assertStringContainsString('please contact us immediately by email at the following address: {contactemail}', $module->getMailText('claimed', 'body'), 'always with the contact address');
+        $this->assertStringContainsString('please write to us before the prize is sent: {contactemail}', $module->getMailText('claimed', 'body'), 'always with the contact address');
 
         $method = new \ReflectionMethod(FrontendPrizeDraw::class, 'withClaimTexts');
         $own = $method->invoke($module, 'Hello {firstname}');

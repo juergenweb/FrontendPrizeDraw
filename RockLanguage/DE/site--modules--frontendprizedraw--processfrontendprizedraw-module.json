@@ -1106,6 +1106,15 @@
         "e465196b49c59ff799fa235e1456839f": {
             "text": "Per E-Mail an die Person senden"
         },
+        "16ca4b63d88a7ac5c2077801155a8d84": {
+            "text": "Bitte prüfe die E-Mail, bevor sie verschickt wird."
+        },
+        "5e1cc2be5c28e1e896cf4844c6739107": {
+            "text": "Lies dir den E-Mail-Text unten durch und ändere ihn bei Bedarf. Wenn alles passt, klicke auf „%s“."
+        },
+        "9f12e1bfb98bb9e5b05b12f758333056": {
+            "text": "Jetzt senden"
+        },
         "e12167aa0a7698e6ebc92b4ce3909b53": {
             "text": "An"
         },
@@ -1115,11 +1124,8 @@
         "1bafb2e6e3ff4389a341dcbc47c96d09": {
             "text": "daten-gewinnspiele"
         },
-        "669a651b147e71310d63ab031e5aa99b": {
-            "text": "Die E-Mail wird in der Sprache der Anmeldung gesendet."
-        },
-        "9f12e1bfb98bb9e5b05b12f758333056": {
-            "text": "Jetzt senden"
+        "5a325a36cc850f9ba15b81546bc9e0e4": {
+            "text": "Änderungen gelten nur für diese E-Mail, der Standardtext bleibt unverändert. Die E-Mail wird in der Sprache der Anmeldung verschickt."
         },
         "ad1692fda11e62761d229470398ebeae": {
             "text": "Auskunft (Art. 15 DSGVO)"
@@ -1138,6 +1144,9 @@
         },
         "b5bccda6d3a04e1d8f79846355290435": {
             "text": "Bitte gib eine gültige E-Mail-Adresse ein."
+        },
+        "6d6266bbb616f6ea62aab23eef68c0d2": {
+            "text": "Bitte gib den Betreff und den Text der E-Mail ein."
         },
         "b8980ee8644e5209a36e53dd87dd2c2b": {
             "text": "Die Daten wurden an %s gesendet."

@@ -160,6 +160,24 @@ final class PrivacyTest extends TestCase
         $this->assertStringContainsString('Datenschutzbehörde<br>', $module->getPrivacyPlaceholders($this->draw())['authority']);
     }
 
+    /** The data protection officer: below the contact in the sample text or at the placeholder; nothing without one */
+    public function testDataProtectionOfficer(): void
+    {
+        $module = $this->module();
+        $this->assertSame('', $module->getPrivacyPlaceholders($this->draw())['privacyofficersection'], 'empty: no label, no lines');
+        $this->assertStringNotContainsString('Data protection officer:', $this->render($module, $this->draw()));
+        $module->set('privacyOfficer', " Mag. Daten Schutz\r\n<b>dsb@example.com</b> ");
+        $section = "<p><strong>Data protection officer:</strong><br>Mag. Daten Schutz<br>\n&lt;b&gt;dsb@example.com&lt;/b&gt;</p>";
+        $this->assertSame($section, $module->getPrivacyPlaceholders($this->draw())['privacyofficersection'], 'escaped, several lines');
+        $html = $this->render($module, $this->draw());
+        $this->assertStringContainsString($section, $html);
+        $this->assertLessThan(strpos($html, '1. Processing'), strpos($html, $section), 'below the contact for data protection requests');
+        $module->set('privacyTemplate', '<p>Officer: {privacyofficer}</p><p>Own text</p>');
+        $html = $this->render($module, $this->draw());
+        $this->assertStringContainsString('<p>Officer: Mag. Daten Schutz<br>', $html);
+        $this->assertStringNotContainsString('<strong>Data protection officer:</strong>', $html, 'not twice');
+    }
+
     /** Required data, processing outside the EU and the data of the web server */
     public function testRequiredDataEuAndWebServer(): void
     {

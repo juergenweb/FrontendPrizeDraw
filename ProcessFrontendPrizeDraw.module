@@ -24,6 +24,8 @@ class ProcessFrontendPrizeDraw extends Process
     public const PERMISSION = 'frontend-prizedraw';
     /** id of a card: prefix + name, e.g. #fpd-card-cancel (the tab "Management" in the page editor links to them) */
     public const ANCHOR_PREFIX = 'fpd-card-';
+    public const PRIVACY_SUBJECT_MAX = 250; // max. length of the subject of the answer to a data protection request
+    public const PRIVACY_BODY_MAX = 10000; // max. length of the text of the answer to a data protection request
 
     /**
      * Translations come entity encoded from ProcessWire (e.g. &quot;) as soon as a translation exists.
@@ -55,7 +57,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.8.1',
+            'version' => '1.9.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             // access: superusers, role prizedraw-admin and the managers of at least one draw (see hasAccess())
@@ -598,13 +600,27 @@ class ProcessFrontendPrizeDraw extends Process
     }
 
     /**
-     * Load the admin styles (same look as SwiperSlider)
+     * Load the admin styles (same look as SwiperSlider) and the script of the jump marks
      * @return void
      */
     public function init(): void
     {
         parent::init();
         $this->wire('modules')->get('FrontendPrizeDraw')->addAdminStyles(); // with the file time: a changed file is loaded at once
+        // after an action: back to the card of the button, with the message there (assets/admin/anchors.js)
+        $config = $this->wire('config');
+        $file = 'assets/admin/anchors.js';
+        $config->scripts->add($config->urls->get('FrontendPrizeDraw') . $file . '?v=' . (int)@filemtime($config->paths->get('FrontendPrizeDraw') . $file));
+    }
+
+    /**
+     * Jump mark of the card whose button was pressed (field "fpd_return", added by assets/admin/anchors.js)
+     * @return string "#fpd-card-..." or '' (no card, no JavaScript)
+     */
+    protected function returnAnchor(): string
+    {
+        $return = (string)$this->wire('input')->post('fpd_return');
+        return preg_match('/^' . preg_quote(self::ANCHOR_PREFIX, '/') . '[a-z0-9-]+$/', $return) ? '#' . $return : '';
     }
 
     /**
@@ -809,7 +825,7 @@ class ProcessFrontendPrizeDraw extends Process
             if ($draw->getUnformatted('fpd_deleted_at')) {
                 // the participants are deleted: only the anonymous statistics of the draw are left
                 [$participants, $winners] = $this->renderDeletedCounts($draw);
-                $table->row([$title, $period, $this->renderStatusBadge($draw), $participants, $winners, '']);
+                $table->row([$title, $period, $this->renderStatusBadge($draw), $participants, $winners, ''], ['attrs' => ['id' => self::ANCHOR_PREFIX . 'draw-' . $id]]);
                 continue;
             }
             $participants = '<span class="FpdBadges">'
@@ -825,7 +841,7 @@ class ProcessFrontendPrizeDraw extends Process
             $winners = '<span class="FpdStack">' . $winners . '</span>'; // same spacing as the participant badges
             $code = '<code class="FpdCode">$modules->get(\'FrontendPrizeDraw\')->render(' . $id . ')</code>';
 
-            $table->row([$title, $period, $this->renderStatusBadge($draw), $participants, $winners, $code]);
+            $table->row([$title, $period, $this->renderStatusBadge($draw), $participants, $winners, $code], ['attrs' => ['id' => self::ANCHOR_PREFIX . 'draw-' . $id]]); // jump mark of the breadcrumb
         }
 
         $legend = '<p class="detail">' . $this->badge($this->_('In the draw'), 'green', 'ticket') . ' '
@@ -986,6 +1002,7 @@ class ProcessFrontendPrizeDraw extends Process
             $session->CSRF->validate();
             switch ($action) {
                 case 'draw':
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'winners'; // the drawn winners
                     $count = $module->drawWinners($draw);
                     $this->message(sprintf($this->_n('%d winner has been drawn.', '%d winners have been drawn.', $count), $count));
                     $places = $module->getNumberOfWinners($draw);
@@ -1073,6 +1090,7 @@ class ProcessFrontendPrizeDraw extends Process
                     $this->message(sprintf($this->_('%1$d test emails have been sent to %2$s.'), $count, $module->getTestRecipient($draw)));
                     break;
                 case 'notify':
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'winner-emails'; // the sent winner emails
                     $result = $module->informWinners($draw, true);
                     if ($result['queued']) {
                         $this->message(sprintf($this->_('%d winner emails are queued and will be sent in batches.'), $result['queued']));
@@ -1109,6 +1127,7 @@ class ProcessFrontendPrizeDraw extends Process
                 case 'cancel':
                     $session->removeFor($this, 'cancelReason' . (int)$draw->id);
                     $count = $module->cancelDraw($draw, (string)$input->post('fpd_cancel_reason'));
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'draw'; // the card "Cancelled" takes the place of the draw
                     $this->message(sprintf($this->_('The prize draw has been cancelled. %d confirmed participant(s) are informed by email.'), $count));
                     break;
                 case 'removeparticipant':
@@ -1138,7 +1157,8 @@ class ProcessFrontendPrizeDraw extends Process
         } catch (WireException $e) {
             $this->error($e->getMessage());
         }
-        $session->redirect('./?id=' . $draw->id . $anchor);
+        // back to the card of the button (assets/admin/anchors.js), where the message is shown too
+        $session->redirect('./?id=' . $draw->id . ($anchor ?: $this->returnAnchor()));
     }
 
     /**
@@ -1559,7 +1579,7 @@ class ProcessFrontendPrizeDraw extends Process
 
         $this->headline($draw->title);
         if ($this->wire('breadcrumbs')) { // not set outside the admin (e.g. command line, tests)
-            $this->breadcrumb('../', $this->_('Prize draws'));
+            $this->breadcrumb('../#' . self::ANCHOR_PREFIX . 'draw-' . (int)$draw->id, $this->_('Prize draws')); // back to the row of this draw
         }
 
         // ---- head: status, period, mode, manager
@@ -1586,7 +1606,9 @@ class ProcessFrontendPrizeDraw extends Process
                     ? implode('<br>', array_map(fn($manager) => $sanitizer->entities($manager->name . ' <' . $manager->email . '>'), $managers))
                     : '<span style="opacity:.6">' . $this->_('none') . '</span>')
             . '</div>';
-        $edit = $this->linkButton($this->wire('config')->urls->admin . 'page/edit/?id=' . $draw->id, $this->_('Edit'), 'pencil', 'blue', true);
+        // page editor on the tab "Content"; only for users who may open it (a manager without page-edit cannot)
+        $edit = $this->wire('user')->hasPermission('page-edit') && $draw->editable()
+            ? $this->linkButton($this->wire('config')->urls->admin . 'page/edit/?id=' . $draw->id . '#ProcessPageEditContent', $this->_('Edit'), 'pencil', 'blue', true) : '';
         $out = $this->card($this->_('Overview'), 'info-circle', 'blue', $head, $edit, anchor: 'overview');
 
         if ($deleted) {
@@ -2307,11 +2329,11 @@ class ProcessFrontendPrizeDraw extends Process
                     $partner['email'] !== '' ? $e($partner['email']) : $this->badge($this->_('none'), 'amber', 'exclamation-triangle', $this->_('Without an email address the data of the winners can only be transmitted by yourself.')),
                     $links ? implode(', ', $links) : '<span class="detail">' . $e($this->_('not used')) . '</span>',
                     '<div class="FpdWinnerActions">' . $actions . '</div>',
-                ]);
+                ], ['attrs' => ['id' => self::ANCHOR_PREFIX . 'partner-' . (int)$partner['id']]]); // jump mark after saving
             }
             $list = $intro . $table->render();
         }
-        $out = $this->card($this->_('Partner companies'), 'handshake-o', 'blue', $list, $this->badge((string)count($partners), 'blue', 'building-o'));
+        $out = $this->card($this->_('Partner companies'), 'handshake-o', 'blue', $list, $this->badge((string)count($partners), 'blue', 'building-o'), anchor: 'partners');
 
         // form: new or edit (after an error with the entered data)
         $partner = $edit ? ($partners[$edit] ?? null) : null;
@@ -2324,7 +2346,7 @@ class ProcessFrontendPrizeDraw extends Process
             . '<input type="hidden" name="fpd_partner" value="' . ($partner ? $partner['id'] : 0) . '">'
             . $field('name', $this->_('Name') . ' *', '<input type="text" id="fpd_partner_name" name="fpd_partner_name" class="uk-input" required maxlength="120" value="' . $e($value('name')) . '">',
                 $this->_('Shown at the prize in the terms of participation, e.g. "Muster GmbH".'))
-            . $field('address', $this->_('Address'), '<textarea id="fpd_partner_address" name="fpd_partner_address" class="uk-textarea" rows="3" maxlength="500">' . $e($value('address')) . '</textarea>',
+            . $field('address', $this->_('Address') . ' *', '<textarea id="fpd_partner_address" name="fpd_partner_address" class="uk-textarea" rows="3" required maxlength="500">' . $e($value('address')) . '</textarea>',
                 $this->_('Street, postal code and city. Named in the data protection notice as recipient of the name and the postal address of the winners.'))
             . $field('email', $this->_('Email address'), '<input type="email" id="fpd_partner_email" name="fpd_partner_email" class="uk-input" maxlength="250" value="' . $e($value('email')) . '">',
                 $this->_('Optional: the data of the winners can then be sent to the company by email. It can still be changed before sending.'))
@@ -2359,16 +2381,19 @@ class ProcessFrontendPrizeDraw extends Process
         $session = $this->wire('session');
         $module = $this->prizeDraw();
         $id = (int)$input->post('fpd_partner');
+        $anchor = '';
         try {
             $session->CSRF->validate();
             if ($action === 'save') {
                 $data = ['name' => (string)$input->post('fpd_partner_name'), 'address' => (string)$input->post('fpd_partner_address'), 'email' => (string)$input->post('fpd_partner_email'),
                     'salutation' => (string)$input->post('fpd_partner_salutation'), 'firstname' => (string)$input->post('fpd_partner_firstname'), 'lastname' => (string)$input->post('fpd_partner_lastname')];
                 $saved = $module->savePartner($data, $id);
+                $anchor = '#' . self::ANCHOR_PREFIX . 'partner-' . $saved; // the saved company in the list
                 $this->message(sprintf($id ? $this->_('The partner company "%s" has been saved.') : $this->_('The partner company "%s" has been added.'), $module->getPartner($saved)['name'] ?? ''));
                 $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Partner company %d %s by %s.', $saved, $id ? 'changed' : 'added', (string)$this->wire('user')->name));
             } elseif ($action === 'delete') {
                 $partner = $module->getPartner($id);
+                $anchor = '#' . self::ANCHOR_PREFIX . 'partners'; // the list
                 if ($partner && $module->deletePartner($id)) {
                     $this->message(sprintf($this->_('The partner company "%s" has been deleted.'), $partner['name']));
                     $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Partner company %d deleted by %s.', $id, (string)$this->wire('user')->name));
@@ -2384,7 +2409,7 @@ class ProcessFrontendPrizeDraw extends Process
                 $session->redirect('./' . ($id ? '?edit=' . $id : '') . '#' . self::ANCHOR_PREFIX . FrontendPrizeDraw::PARTNER_FORM_ANCHOR);
             }
         }
-        $session->redirect('./');
+        $session->redirect('./' . $anchor);
     }
 
     // ------------------------------------------------------------------ data protection requests
@@ -2437,7 +2462,7 @@ class ProcessFrontendPrizeDraw extends Process
 
         $entries = $module->getPrivacyRequestData($email);
         if (!$entries) {
-            return $out . $this->card($this->_('Result'), 'check', 'green', '<p class="FpdCard__text">'
+            return $out . $this->card($this->_('Result'), 'check', 'green', anchor: 'privacy-data', body: '<p class="FpdCard__text">'
                 . $sanitizer->entities(sprintf($this->_('No data is stored for %s in any prize draw (also not in prize draws whose data has already been deleted).'), $email)) . '</p>'
                 . '<div class="FpdActions">' . $form($button('pdf', $this->_('Answer as PDF'), 'file-pdf-o', 'blue', true)) . '</div>');
         }
@@ -2459,8 +2484,10 @@ class ProcessFrontendPrizeDraw extends Process
                 (bool)$winner => $this->badge($this->_('winner, prize sent'), 'green', 'trophy'),
                 default => $this->badge($this->_('participant'), 'slate', 'user'),
             };
-            $link = $entry['draw']->id ? ' ' . $this->linkButton('../draw/?id=' . $entry['draw']->id, $this->_('Open'), 'arrow-right', 'slate', true) : '';
-            $out .= $this->card($entry['title'], 'gift', 'blue', $table, $badge . $link);
+            // straight to the winners or to the list of all participants of the draw
+            $link = $entry['draw']->id ? ' ' . $this->linkButton('../draw/?id=' . $entry['draw']->id . '#' . self::ANCHOR_PREFIX . ($winner ? 'winners' : 'participants'),
+                $this->_('Open'), 'arrow-right', 'slate', true) : '';
+            $out .= $this->card($entry['title'], 'gift', 'blue', $table, $badge . $link, anchor: $eraseRows === '' ? 'privacy-data' : ''); // jump mark after the search: the first draw
 
             // deletion of this entry
             $choice = '';
@@ -2483,17 +2510,29 @@ class ProcessFrontendPrizeDraw extends Process
         }
 
         // answer (Art. 15)
-        [$subject, $body] = $module->getPrivacyMailTexts();
         $answer = '<p class="FpdCard__text">' . $sanitizer->entities($this->_('The PDF contains the data above and the data protection notice with the purposes, the legal bases, the recipients, the storage period and the rights. The JSON file contains the same data in a machine-readable form (data portability).')) . '</p>'
             . '<div class="FpdActions">' . $form($button('pdf', $this->_('Download PDF'), 'file-pdf-o')) . $form($button('json', $this->_('Download JSON'), 'file-code-o', 'blue', true))
             . ($preview ? '' : $form($button('preview', $this->_('Send to the person by email'), 'envelope', 'teal'))) . '</div>';
         if ($preview) {
-            $answer .= '<div class="FpdPrivacyPreview"><p><strong>' . $sanitizer->entities($this->_('To')) . ':</strong> ' . $sanitizer->entities($email) . '<br>'
-                . '<strong>' . $sanitizer->entities($this->_('Subject')) . ':</strong> ' . $sanitizer->entities($subject) . '<br>'
-                . '<strong>' . $sanitizer->entities($this->_('Attachments')) . ':</strong> ' . $sanitizer->entities($this->_('data-prize-draws') . '.pdf, ' . $this->_('data-prize-draws') . '.json') . '</p>'
-                . '<div class="FpdPrivacyPreview__body">' . nl2br($sanitizer->entities($body), false) . '</div>'
-                . '<p class="detail">' . $sanitizer->entities($this->_('The email is sent in the language of the registration.')) . '</p>'
-                . '<div class="FpdActions">' . $form($button('send', $this->_('Send now'), 'paper-plane', 'teal')) . $form($button('cancelpreview', $this->_('Cancel'), 'times', 'slate', true)) . '</div></div>';
+            // subject and text in the language of the registration, editable for this one email
+            [$subject, $body] = $module->getPrivacyMailTextsFor($email);
+            $draft = $this->wire('session')->getFor($this, 'privacyDraft');
+            if (is_array($draft)) {
+                [$subject, $body] = [(string)($draft[0] ?? $subject), (string)($draft[1] ?? $body)];
+            }
+            $answer .= '<div class="FpdPrivacyPreview" id="fpd-privacy-preview" tabindex="-1">'
+                . $this->note('<strong>' . $sanitizer->entities($this->_('Please check the email before it is sent.')) . '</strong> '
+                    . $sanitizer->entities(sprintf($this->_('Read the email text below and change it if needed. If everything is correct, click "%s".'), $this->_('Send now'))), 'amber', 'info-circle')
+                . $form('<p><strong>' . $sanitizer->entities($this->_('To')) . ':</strong> ' . $sanitizer->entities($email) . '<br>'
+                    . '<strong>' . $sanitizer->entities($this->_('Attachments')) . ':</strong> ' . $sanitizer->entities($this->_('data-prize-draws') . '.pdf, ' . $this->_('data-prize-draws') . '.json') . '</p>'
+                    . '<p class="FpdPrivacyPreview__field"><label for="fpd_mail_subject"><strong>' . $sanitizer->entities($this->_('Subject')) . '</strong></label>'
+                    . '<input type="text" id="fpd_mail_subject" name="fpd_mail_subject" class="uk-input" required maxlength="' . self::PRIVACY_SUBJECT_MAX . '" value="' . $sanitizer->entities($subject) . '"></p>'
+                    . '<p class="FpdPrivacyPreview__field"><label for="fpd_mail_body"><strong>' . $sanitizer->entities($this->_('Text')) . '</strong></label>'
+                    . '<textarea id="fpd_mail_body" name="fpd_mail_body" class="uk-textarea FpdPrivacyPreview__body" rows="14" required maxlength="' . self::PRIVACY_BODY_MAX . '">' . $sanitizer->entities($body) . '</textarea></p>'
+                    . '<p class="detail">' . $sanitizer->entities($this->_('Changes apply only to this email, the default text stays the same. The email is sent in the language of the registration.')) . '</p>'
+                    . '<div class="FpdActions">' . $button('send', $this->_('Send now'), 'paper-plane', 'teal')
+                    . $button('cancelpreview', $this->_('Cancel'), 'times', 'slate', true, ' formnovalidate') . '</div>')
+                . '</div>';
         }
         $out .= $this->card($this->_('Access (Art. 15 GDPR)'), 'file-text-o', 'teal', $answer);
 
@@ -2502,7 +2541,7 @@ class ProcessFrontendPrizeDraw extends Process
             . $form('<ul class="FpdPrivacyErase">' . $eraseRows . '</ul>'
                 . '<p><label><input type="checkbox" class="uk-checkbox" name="fpd_confirm_erase" value="1" required> ' . $sanitizer->entities($this->_('I have checked the request: delete the data now. This cannot be undone.')) . '</label></p>'
                 . '<div class="FpdActions">' . $button('erase', $this->_('Delete data'), 'trash', 'red') . '</div>');
-        $out .= $this->card($this->_('Deletion (Art. 17 GDPR)'), 'trash', 'red', $erase, '', 'FpdCard--danger');
+        $out .= $this->card($this->_('Deletion (Art. 17 GDPR)'), 'trash', 'red', $erase, '', 'FpdCard--danger', 'privacy-erase');
         return $out;
     }
 
@@ -2520,20 +2559,25 @@ class ProcessFrontendPrizeDraw extends Process
         $session = $this->wire('session');
         $module = $this->prizeDraw();
         $email = (string)$session->getFor($this, 'privacyEmail');
+        // jump mark after the reload: the preview of the email, the found data, the deletion
+        $anchor = $action === 'preview' && $email !== '' ? '#fpd-privacy-preview' : '';
         try {
             $session->CSRF->validate();
             switch ($action) {
                 case 'search':
+                    $session->removeFor($this, 'privacyDraft');
                     $email = mb_strtolower(trim((string)$this->wire('sanitizer')->email((string)$input->post('fpd_email'))));
                     if ($email === '') {
                         throw new WireException($this->_('Please enter a valid email address.'));
                     }
                     $session->setFor($this, 'privacyEmail', $email);
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'privacy-data'; // the found data
                     $session->removeFor($this, 'privacyPreview');
                     $this->wire('log')->save(FrontendPrizeDraw::LOG, sprintf('Data protection request %s: data searched (%d entries) by %s.',
                         $module->privacyHash($email), count($module->participants()->findByEmail($email)), (string)$this->wire('user')->name));
                     break;
                 case 'reset':
+                    $session->removeFor($this, 'privacyDraft');
                     $session->removeFor($this, 'privacyEmail');
                     $session->removeFor($this, 'privacyPreview');
                     break;
@@ -2549,16 +2593,31 @@ class ProcessFrontendPrizeDraw extends Process
                     break;
                 case 'cancelpreview':
                     $session->removeFor($this, 'privacyPreview');
+                    $session->removeFor($this, 'privacyDraft');
                     break;
                 case 'send':
-                    $session->removeFor($this, 'privacyPreview');
-                    if ($email !== '' && $module->sendPrivacyReport($email)) {
+                    // subject and text as changed in the preview (only for this email)
+                    $sanitizer = $this->wire('sanitizer');
+                    $subject = trim($sanitizer->text((string)$input->post('fpd_mail_subject'), ['maxLength' => self::PRIVACY_SUBJECT_MAX]));
+                    $body = trim(str_replace("\r\n", "\n", $sanitizer->textarea((string)$input->post('fpd_mail_body'), ['maxLength' => self::PRIVACY_BODY_MAX])));
+                    if ($email !== '' && ($subject === '' || $body === '')) {
+                        $session->setFor($this, 'privacyDraft', [$subject, $body]);
+                        $anchor = '#fpd-privacy-preview';
+                        throw new WireException($this->_('Please enter the subject and the text of the email.'));
+                    }
+                    if ($email !== '' && $module->sendPrivacyReport($email, $subject, $body)) {
+                        $session->removeFor($this, 'privacyPreview');
+                        $session->removeFor($this, 'privacyDraft');
                         $this->message(sprintf($this->_('The data has been sent to %s.'), $email));
                     } else {
+                        // keep the preview with the changed text, so nothing has to be written again
+                        $session->setFor($this, 'privacyDraft', [$subject, $body]);
+                        $anchor = $email !== '' ? '#fpd-privacy-preview' : '';
                         $this->error($this->_('The email could not be sent.'));
                     }
                     break;
                 case 'erase':
+                    $anchor = '#' . self::ANCHOR_PREFIX . 'privacy-erase'; // without remaining data the page stays at the top
                     if (!$input->post('fpd_confirm_erase')) {
                         throw new WireException($this->_('Please confirm the deletion.'));
                     }
@@ -2580,7 +2639,7 @@ class ProcessFrontendPrizeDraw extends Process
         } catch (WireException $e) {
             $this->error($e->getMessage());
         }
-        $session->redirect('./');
+        $session->redirect('./' . $anchor);
     }
 
     /**

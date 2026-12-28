@@ -173,7 +173,8 @@ final class QuizAdminTest extends TestCase
         $this->assertStringContainsString((string)$draw->title, $admin[0]->subject);
         $this->assertStringContainsString($this->tLine("Hello {name},\n\n{count} winners of \"{title}\" have been drawn from {participants} participant(s):\n\n{winners}", 'count', ['count' => 3, 'participants' => 4, 'title' => (string)$draw->title]), $admin[0]->body);
         $this->assertStringContainsString($this->tLine("Hello {name},\n\n{sent} winners of \"{title}\" have been informed by email:\n\n{winners}", 'sent', ['sent' => 3, 'title' => (string)$draw->title]), $admin[1]->body);
-        $this->assertStringContainsString('draw/?id=' . $draw->id, $admin[1]->body, 'link to the prize draw');
+        $this->assertStringContainsString('draw/?id=' . $draw->id . '#fpd-card-winners', $admin[0]->body, 'link to the drawn winners');
+        $this->assertStringContainsString('draw/?id=' . $draw->id . '#fpd-card-winner-emails', $admin[1]->body, 'link to the winner emails');
 
         // one winner: singular
         $this->mails = [];
@@ -538,8 +539,15 @@ final class QuizAdminTest extends TestCase
         $draw_group = $form->getChildByName('fpd_group_draw');
         $this->assertSame(['title', 'fpd_description', 'fpd_start', 'fpd_end'], array_map(fn($f) => (string)$f->attr('name'), iterator_to_array($draw_group->children())));
         $this->assertSame($form->getChildByName('fpd_group_mails'), $form->getChildByName('fpd_testmails_box')->parent, 'test emails with the texts');
-        $this->assertSame(\ProcessWire\Inputfield::collapsedYes, $form->getChildByName('fpd_group_mails')->collapsed);
+        $this->assertSame(\ProcessWire\Inputfield::collapsedNo, $form->getChildByName('fpd_group_mails')->collapsed, 'on its own tab');
         $this->assertSame(\ProcessWire\Inputfield::collapsedNo, $form->getChildByName('fpd_group_participation')->collapsed);
+        $this->assertSame('question', $form->getChildByName('fpd_group_question')->wrapAttr('data-fpd-tab'), 'tab of the group');
+        $more = $form->getChildByName('fpd_more_participation');
+        $this->assertSame($more, $form->getChildByName('fpd_min_age')->parent, 'rarely used fields in "More settings"');
+        $this->assertSame($form->getChildByName('fpd_group_participation'), $more->parent);
+        $this->assertSame(\ProcessWire\Inputfield::collapsedYes, $more->collapsed, 'collapsed: nothing entered');
+        $this->assertSame("fpd_question!=''", $form->getChildByName('fpd_more_question')->showIf, 'only the hint of the question: same condition');
+        $this->assertSame(34, (int)$form->getChildByName('fpd_claim_days')->columnWidth, 'short fields side by side');
         $this->assertStringContainsString('FpdCfg--pink', $form->getChildByName('fpd_group_participation')->wrapClass);
         $this->assertNotNull($form->getChildByName('fpd_question'), 'the fields can still be found by name');
     }
@@ -857,9 +865,9 @@ final class QuizAdminTest extends TestCase
             foreach ($module->getPrizes($draw) as $prize) {
                 $items[] = $prize['item'];
             }
-            // 1st prize: Muster GmbH with a stored address, 2nd-3rd prize: Other AG without
+            // 1st prize: Muster GmbH with a stored address, 2nd-3rd prize: Other AG without email address
             $this->setPrizePartner($items[0], $this->addPartner('Muster GmbH', "Hauptstraße 9\n4020 Linz", 'partner@example.com'));
-            $this->setPrizePartner($items[1], $this->addPartner('Other AG', '', '', ['salutation' => 'mr', 'firstname' => 'Max', 'lastname' => 'Huber']));
+            $this->setPrizePartner($items[1], $this->addPartner('Other AG', "Ring 1\n1010 Wien", '', ['salutation' => 'mr', 'firstname' => 'Max', 'lastname' => 'Huber']));
             $draw = $this->api('pages')->getFresh($draw->id);
             $this->assertSame('partner@example.com', $module->getPrizeForPlace($draw, 1)['partner_email']);
             $this->assertSame('', $module->getPrizeForPlace($draw, 2)['partner_email']);

@@ -165,7 +165,7 @@ trait SeedsDraw
      * Add a partner company for the test (the list is restored by removeSeeds())
      * @return int id of the partner
      */
-    protected function addPartner(string $name, string $address = '', string $email = '', array $contact = []): int
+    protected function addPartner(string $name, string $address = "Teststraße 1\n4020 Linz", string $email = '', array $contact = []): int
     {
         $module = $this->module();
         if ($this->partnersBefore === null) {

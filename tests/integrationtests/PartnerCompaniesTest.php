@@ -49,7 +49,7 @@ final class PartnerCompaniesTest extends TestCase
         $this->assertLessThan(array_search("Zeta $suffix", $names, true), array_search("Alpha $suffix", $names, true), 'sorted by name');
         $this->assertSame("Zeta $suffix\nHauptstraße 9\n4020 Linz", FrontendPrizeDraw::partnerText($module->getPartner($id)));
 
-        foreach ([['name' => ' '], ['name' => "zeta $suffix"], ['name' => 'X', 'email' => 'no-address']] as $data) {
+        foreach ([['name' => ' ', 'address' => 'A'], ['name' => "zeta $suffix", 'address' => 'A'], ['name' => 'X', 'address' => 'A', 'email' => 'no-address'], ['name' => 'Without address'], ['name' => 'Spaces only', 'address' => " \n "]] as $data) {
             try {
                 $module->savePartner($data);
                 $this->fail('not valid: ' . json_encode($data));
@@ -59,7 +59,7 @@ final class PartnerCompaniesTest extends TestCase
         }
         // contact person: salutation of the emails
         $this->assertSame($this->t('Hello,'), $module->partnerGreeting($module->getPartner($id)), 'without a contact person');
-        $module->savePartner(['name' => "Zeta $suffix", 'salutation' => 'ms', 'firstname' => 'Erika', 'lastname' => 'Muster', 'email' => 'zeta@example.com'], $id);
+        $module->savePartner(['name' => "Zeta $suffix", 'address' => 'A', 'salutation' => 'ms', 'firstname' => 'Erika', 'lastname' => 'Muster', 'email' => 'zeta@example.com'], $id);
         $partner = $module->getPartner($id);
         $this->assertSame(['ms', 'Erika', 'Muster'], [$partner['salutation'], $partner['firstname'], $partner['lastname']]);
         $this->assertSame(sprintf($this->t('Hello Ms %s,'), 'Muster'), $module->partnerGreeting($partner));
@@ -67,7 +67,7 @@ final class PartnerCompaniesTest extends TestCase
         $this->assertSame(sprintf($this->t('Hello Mr %s,'), 'Muster'), $module->partnerGreeting(['salutation' => 'mr', 'lastname' => 'Muster']));
         $this->assertSame(sprintf($this->t('Hello %s,'), 'Erika Muster'), $module->partnerGreeting(['salutation' => '', 'firstname' => 'Erika', 'lastname' => 'Muster']), 'no salutation: the full name');
         $this->assertSame(sprintf($this->t('Hello %s,'), 'Erika'), $module->partnerGreeting(['salutation' => 'mr', 'firstname' => 'Erika']), 'salutation without last name: the first name');
-        $module->savePartner(['name' => "Zeta $suffix", 'salutation' => 'xx'], $id);
+        $module->savePartner(['name' => "Zeta $suffix", 'address' => 'A', 'salutation' => 'xx'], $id);
         $this->assertSame('', $module->getPartner($id)['salutation'], 'only known salutations');
         $module->savePartner(['name' => "Zeta $suffix", 'address' => 'Neue Straße 1', 'email' => ''], $id);
         $this->assertSame(['Neue Straße 1', ''], [$module->getPartner($id)['address'], $module->getPartner($id)['email']], 'changed, same name allowed for itself');
@@ -112,7 +112,7 @@ final class PartnerCompaniesTest extends TestCase
         $this->assertStringContainsString('fpd_prize_bypartner=1', (string)$inputfield->showIf, 'only with the checkbox');
 
         // with partners: a select
-        $id = $this->addPartner('Muster ' . bin2hex(random_bytes(3)), '', 'muster@example.com');
+        $id = $this->addPartner('Muster ' . bin2hex(random_bytes(3)), "Hauptstraße 9\n4020 Linz", 'muster@example.com');
         $this->setPrizePartner($item, $id);
         $item = $this->firstItem($this->api('pages')->getFresh($draw->id));
         $inputfield = $field->getInputfield($item);
@@ -231,6 +231,8 @@ final class PartnerCompaniesTest extends TestCase
         $this->assertStringContainsString("Hauptstraße 9<br>\n4020 Linz", $html);
         $this->assertStringContainsString($draw->editUrl(), $html, 'where it is used');
         $this->assertStringContainsString('id="' . FrontendPrizeDraw::CARD_ANCHOR . FrontendPrizeDraw::PARTNER_FORM_ANCHOR . '"', $html, 'the anchor of the form');
+        $this->assertMatchesRegularExpression('/<tr id=["\']' . FrontendPrizeDraw::CARD_ANCHOR . 'partner-' . $id . '["\']/', $html, 'jump mark of the row after saving');
+        $this->assertStringContainsString('id="' . FrontendPrizeDraw::CARD_ANCHOR . 'partners"', $html, 'jump mark of the list after deleting');
         $this->assertSame(1, substr_count($html, 'value="delete"'), 'only the unused partner can be deleted');
         $this->assertStringContainsString('name="fpd_partner" value="' . $unused . '"', $html);
 
