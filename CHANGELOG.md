@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Module configuration: organizer, data protection officer and data protection authority show the value of FrontendForms
+  in light grey while the field is empty.
+
+### Fixed
+- Data protection notice: the data protection officer is left out if it is the same contact as the organizer above it.
+
 ## 1.10.0 (2026-12-29)
 
 ### Added

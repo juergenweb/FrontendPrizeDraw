@@ -272,10 +272,33 @@ final class PrivacyTest extends TestCase
         foreach (['organizer', 'privacyofficer', 'authority'] as $name) {
             $this->assertSame($escaped, $placeholders[$name], $name);
         }
-        $this->assertStringContainsString('<br>' . $escaped . '</p>', $placeholders['privacyofficersection']);
+        $this->assertStringContainsString('<br>' . $escaped . '</p>', $module->renderPrivacyOfficerSection($this->draw(['fpd_organizer' => 'Sponsor'])));
         $this->assertStringContainsString('<p>' . $escaped . '</p>', $placeholders['authoritysection']);
         $this->assertStringNotContainsString('<script>', $this->render($module, $this->draw()));
         $this->assertStringEndsWith("\nData protection officer:\n" . $text, $module->getPrivacyMailTexts()[1], 'text email: unchanged');
+    }
+
+    /** The organizer is also the data protection officer: the same contact is not shown twice */
+    public function testOfficerWithTheSameContactIsNotShownTwice(): void
+    {
+        $organizer = "Max Muster\nHauptstraße 5\n4020 Linz\n\nmax@example.com\nTel.: (+43) 123 / 456";
+        $this->setFrontendForms(['operator' => $organizer, 'privacyofficer' => "Max Muster\nHauptstraße 5\n4020 Linz\nÖsterreich\n\nmax@example.com\nTel.: (+43) 123 / 456"]);
+        $module = $this->module();
+        $html = $this->render($module, $this->draw());
+        $this->assertStringNotContainsString('Data protection officer:', $html);
+        $this->assertSame(1, substr_count($html, 'Hauptstraße 5'), 'only once');
+
+        $html = $this->render($module, $this->draw(['fpd_organizer' => 'Sponsor GmbH']));
+        $this->assertStringContainsString('Data protection officer:', $html, 'another organizer of this draw');
+
+        $module->set('privacyTemplate', '<p>Own text</p>');
+        $this->assertStringContainsString('Max Muster', $module->renderPrivacyOfficerSection(), 'the own text does not show the organizer');
+        $module->set('privacyTemplate', '');
+
+        foreach (["$organizer\ndsb@example.com", "$organizer\nz. H. Erika Beispiel", "Erika Muster\nHauptstraße 5\n4020 Linz", "Max Muster\nHauptstraße 5\n4020 Linz\nTel.: 999"] as $officer) {
+            $module->set('privacyOfficer', $officer);
+            $this->assertStringContainsString('Data protection officer:', $this->render($module, $this->draw()), $officer);
+        }
     }
 
     /** The organizer of the draw wins, the sender name is only used without any other value */

@@ -7357,17 +7357,20 @@ JS;
     }
 
     /**
-     * The text that is used if the field stays empty: light grey in every language tab, with a button to insert it
+     * The text that is used if the field stays empty: light grey in every language tab, optionally with a button to insert it
      * @param Inputfield $f
      * @param array $placeholders language id (0 = default) => text
-     * @param string $button label of the button
+     * @param string $button label of the button, '' = no button
      * @return void
      */
-    public function setMailTextPlaceholders(Inputfield $f, array $placeholders, string $button): void
+    public function setMailTextPlaceholders(Inputfield $f, array $placeholders, string $button = ''): void
     {
         $current = $this->getCurrentLanguageId();
         $f->attr('placeholder', (string)($placeholders[(string)$current] ?? $placeholders['0'] ?? reset($placeholders)));
         $f->wrapAttr('data-fpd-placeholders', json_encode($placeholders, JSON_UNESCAPED_UNICODE));
+        if ($button === '') {
+            return;
+        }
         $f->appendMarkup = '<p class="fpd-mailtext-insert"><button type="button" class="FpdBtn FpdBtn--outline Fpd--slate" data-fpd-insert-default>'
             . '<i class="fa fa-clipboard" aria-hidden="true"></i> ' . $this->wire('sanitizer')->entities($button) . '</button></p>';
     }
@@ -8026,7 +8029,7 @@ JS;
             'authority' => nl2br($e($this->getAuthority()), false),
             'authoritysection' => $this->renderAuthoritySection(),
             'privacyofficer' => nl2br($e($this->getPrivacyOfficer()), false),
-            'privacyofficersection' => $this->renderPrivacyOfficerSection(),
+            'privacyofficersection' => $this->renderPrivacyOfficerSection($draw),
             'logrule' => $e((($logDays = max(0, (int)$this->get('serverLogDays'))) > 0
                 ? sprintf($this->_('Technical access data and server logs, in particular IP addresses and the date and time of the accesses, are deleted as a rule at the latest %d days after they were collected.'), $logDays)
                 : $this->_('Technical access data and server logs, in particular IP addresses and the date and time of the accesses, are only stored as long as this is necessary for the technical and security purposes mentioned.'))
@@ -8097,13 +8100,41 @@ JS;
             return '';
         }
         $value = trim($this->getConfigLanguageValue(self::PRIVACY_CONTACTS[$name]));
-        if ($value === '') {
-            $frontendForms = $this->wire('modules')?->get('FrontendForms');
-            if ($frontendForms && method_exists($frontendForms, 'getPrivacyContact')) {
-                $value = trim((string)$frontendForms->getPrivacyContact($name));
+        return $value !== '' ? str_replace("\r\n", "\n", $value) : $this->getFrontendFormsContact($name);
+    }
+
+    /**
+     * Contact data for privacy notices entered in FrontendForms (language of the user, otherwise the default language)
+     * @param string $name operator, privacyofficer or authority
+     * @return string plain text, '' if there is none or FrontendForms is older than 3.2.0
+     */
+    protected function getFrontendFormsContact(string $name): string
+    {
+        $frontendForms = $this->wire('modules')?->get('FrontendForms');
+        return $frontendForms && method_exists($frontendForms, 'getPrivacyContact')
+            ? str_replace("\r\n", "\n", trim((string)$frontendForms->getPrivacyContact($name))) : '';
+    }
+
+    /**
+     * Module configuration: the value of FrontendForms in light grey in the empty field, as it is used without an own
+     * value. The tab of another language stays empty if the default language has an own value, because that one is used.
+     * @param Inputfield $f
+     * @param string $name operator, privacyofficer or authority
+     * @return void
+     */
+    protected function setContactPlaceholders(Inputfield $f, string $name): void
+    {
+        $own = trim((string)$this->get(self::PRIVACY_CONTACTS[$name])) !== '';
+        $placeholders = ['0' => $this->inLanguage(0, fn(): string => $this->getFrontendFormsContact($name))];
+        foreach ($this->wire('languages') ?: [] as $language) {
+            if (!$language->isDefault()) {
+                $placeholders[(string)$language->id] = $own ? '' : $this->inLanguage((int)$language->id, fn(): string => $this->getFrontendFormsContact($name));
             }
         }
-        return str_replace("\r\n", "\n", $value);
+        if (array_filter($placeholders, fn(string $text): bool => $text !== '')) {
+            $this->addMailTextsScript();
+            $this->setMailTextPlaceholders($f, $placeholders);
+        }
     }
 
     /**
@@ -8126,12 +8157,16 @@ JS;
 
     /**
      * The data protection officer in the data protection notice (below the contact for data protection requests)
-     * @return string HTML, '' without a data protection officer
+     * @param Page|null $draw null: all prize draws
+     * @return string HTML, '' without a data protection officer or if the notice already shows the same contact as organizer
      */
-    public function renderPrivacyOfficerSection(): string
+    public function renderPrivacyOfficerSection(?Page $draw = null): string
     {
         $officer = $this->getPrivacyOfficer();
         if ($officer === '') {
+            return '';
+        }
+        if (str_contains($this->getPrivacyTemplate(), '{organizer}') && Rules::sameContact($this->getOrganizer($draw), $officer)) {
             return '';
         }
         $sanitizer = $this->wire('sanitizer');
@@ -10257,6 +10292,7 @@ JS;
         $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('If FrontendForms has no value either, the sender name is used.');
         $f->attr('rows', 4);
         $this->setConfigLanguageValues($f, 'organizer');
+        $this->setContactPlaceholders($f, 'operator');
         $inputfields->add($f);
 
         // ---- formats: date, time, time zone, currency and number format (for organizers in every country)
@@ -10550,6 +10586,7 @@ JS;
         $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('Shown at the end of the data protection notice under "Competent data protection authority:". Empty in both: the section is left out.');
         $f->attr('rows', 3);
         $this->setConfigLanguageValues($f, 'authority');
+        $this->setContactPlaceholders($f, 'authority');
         $fs->add($f);
 
         /** @var InputfieldTextarea $f */
@@ -10560,6 +10597,7 @@ JS;
         $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('Shown in the data protection notice below the contact for data protection requests and added after the greeting of the email to a data protection request. Empty in both: the organizer of the prize draws is also the data protection officer; the email then shows the organizer (tab "General").');
         $f->attr('rows', 4);
         $this->setConfigLanguageValues($f, 'privacyOfficer');
+        $this->setContactPlaceholders($f, 'privacyofficer');
         $fs->add($f);
 
         /** @var InputfieldPageListSelect $f */

@@ -333,7 +333,10 @@ final class ParticipationTest extends TestCase
 
         $before = $module->get('privacyTemplate');
         $authority = $module->get('authority');
+        $officer = $module->get('privacyOfficer');
+        $contacts = $this->setFrontendFormsContacts(); // nothing entered in FrontendForms
         try {
+            $module->set('privacyOfficer', '');
             $module->set('authority', ''); // only at runtime
             $module->set('privacyTemplate', '<p>Gewinnspiele: Löschung nach {deletiondays} Tagen</p>'); // only at runtime
             $this->assertSame('<div class="fpd-privacy"><p>Gewinnspiele: Löschung nach ' . $module->getDeleteAfterDays() . ' Tagen</p></div>', $module->renderDataPrivacy(), 'without an authority: no section');
@@ -347,6 +350,8 @@ final class ParticipationTest extends TestCase
         } finally {
             $module->set('privacyTemplate', $before);
             $module->set('authority', $authority);
+            $module->set('privacyOfficer', $officer);
+            $this->restoreFrontendFormsContacts($contacts);
         }
 
         $inputfields = new \ProcessWire\InputfieldWrapper();

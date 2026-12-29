@@ -380,6 +380,34 @@ class Rules
     }
 
     /**
+     * Does the second contact (name, address, email, phone in lines) say nothing new compared to the first one?
+     * Empty lines, spaces and upper/lower case do not matter; an additional line with a single word (the country) is
+     * ignored. Any other additional line, e.g. another email address or a name, makes it a different contact.
+     * @param string $shown
+     * @param string $other
+     * @return bool
+     */
+    public static function sameContact(string $shown, string $other): bool
+    {
+        $lines = function (string $text): array {
+            $lines = array_map(fn(string $line): string => mb_strtolower((string)preg_replace('/[\s\x{00A0}]+/u', '', $line)), preg_split('/\R/u', trim($text)) ?: []);
+            return array_values(array_filter($lines, fn(string $line): bool => $line !== ''));
+        };
+        $a = $lines($shown);
+        $b = $lines($other);
+        if (!$a || !$b || $a[0] !== $b[0]) {
+            return false;
+        }
+        foreach (preg_split('/\R/u', trim($other)) ?: [] as $line) {
+            $line = trim($line);
+            if ($line !== '' && !in_array($lines($line)[0] ?? '', $a, true) && !preg_match('/^\p{L}+$/u', $line)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Plain text version of an HTML text (from an editor) for the text part of an email
      * @param string $html
      * @return string

@@ -141,6 +141,62 @@ final class ModuleSetupTest extends TestCase
         $this->assertNotNull($inputfields->getChildByName('carriers'), 'fields on tabs are still found');
     }
 
+    /** Contact data of FrontendForms in light grey in the empty fields, per language */
+    public function testContactsOfFrontendFormsAsPlaceholders(): void
+    {
+        $module = $this->module();
+        $names = ['organizer' => 'operator', 'privacyOfficer' => 'privacyofficer', 'authority' => 'authority'];
+        $fields = function () use ($module): array {
+            $inputfields = new \ProcessWire\InputfieldWrapper();
+            $this->api()->wire($inputfields);
+            $module->getModuleConfigInputfields($inputfields);
+            return [$inputfields->getChildByName('organizer'), $inputfields->getChildByName('privacyOfficer'), $inputfields->getChildByName('authority')];
+        };
+        $saved = [];
+        foreach (array_keys($names) as $field) {
+            $saved[$field] = $module->get($field);
+        }
+        $contacts = $this->setFrontendFormsContacts();
+        try {
+            foreach (array_keys($names) as $field) {
+                $module->set($field, '');
+            }
+            foreach ($fields() as $f) {
+                $this->assertSame('', (string)$f->attr('placeholder'), 'nothing entered in FrontendForms');
+            }
+
+            $this->setFrontendFormsContacts(['operator' => 'Text operator', 'privacyofficer' => 'Text privacyofficer', 'authority' => 'Text authority']);
+            $other = null;
+            foreach ($this->api('languages') ?: [] as $language) {
+                $other = $language->isDefault() ? $other : $language;
+            }
+            if ($other) {
+                $this->api('modules')->get('FrontendForms')->set("input_operator__$other->id", 'Text andere Sprache');
+            }
+            foreach ($fields() as $f) {
+                $name = $names[$f->attr('name')];
+                $map = json_decode($f->wrapAttr('data-fpd-placeholders'), true);
+                $this->assertSame("Text $name", $map['0']);
+                $this->assertSame('', (string)$f->attr('value'), 'only shown, not filled in');
+                $this->assertStringNotContainsString('data-fpd-insert-default', (string)$f->appendMarkup);
+                if ($other) {
+                    $this->assertSame($name === 'operator' ? 'Text andere Sprache' : "Text $name", $map[(string)$other->id]);
+                }
+            }
+
+            if ($other) {
+                $module->set('organizer', 'Own value');
+                $map = json_decode($fields()[0]->wrapAttr('data-fpd-placeholders'), true);
+                $this->assertSame('', $map[(string)$other->id], 'the own value of the default language is used');
+            }
+        } finally {
+            $this->restoreFrontendFormsContacts($contacts);
+            foreach ($saved as $key => $value) {
+                $module->set($key, $value);
+            }
+        }
+    }
+
     /** Setup check above the tabs: missing settings as warning or note, each with a link to its tab */
     public function testSetupCheck(): void
     {

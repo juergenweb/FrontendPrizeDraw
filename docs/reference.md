@@ -654,11 +654,13 @@ checked legally.**
 - **Data protection officer** (textarea, optional, one tab per language): shown below the contact for data protection
   requests (`{privacyofficersection}`, or the value alone with `{privacyofficer}`) and after the greeting of the email to
   a data protection request. Empty: the officer of FrontendForms, without one no section in the notice, and the email
-  shows the organizer.
+  shows the organizer. The notice also leaves the section out if it is the same contact as the organizer shown above
+  (a country in an own line does not matter).
 - **Contact data from FrontendForms**: `$module->getPrivacyContact($name)` (`operator` = organizer, `privacyofficer`,
   `authority`) returns the own value (language of the user, then the default language), only without one the value of
   FrontendForms ("Data privacy settings", FrontendForms 3.2.0 or newer), otherwise an empty string. The text is not
-  escaped: use `nl2br($sanitizer->entities($text))` for HTML.
+  escaped: use `nl2br($sanitizer->entities($text))` for HTML. The configuration shows the value of FrontendForms in
+  light grey in the empty field.
 - The modal window with the generated terms (and the page with `?fpd_terms=1`) shows the data protection notice of the
   draw as its own section after the terms: `renderTermsAndPrivacy($draw)` (hookable); `renderTerms()` alone stays
   without it.
