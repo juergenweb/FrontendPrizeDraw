@@ -8,7 +8,7 @@ All details of the module, for developers and for looking things up. The short o
 - ProcessWire core module LazyCron (scheduled tasks: automatic draws, emails, reports, reminders,
   deletion; also the fallback when the real cron job stops). Install it before this module.
 - PHP 8.1 or newer (extension zip for the congratulation letter as Word file)
-- FrontendForms 3.1.1 or newer (`FrontendForms\Chart` for the statistics)
+- FrontendForms 3.2.0 or newer (`FrontendForms\Chart` for the statistics, `getPrivacyContact()` for the contact data)
 
 ## Installation
 
@@ -575,7 +575,8 @@ also `.fpd-terms-dialog-head`, `-title`, `-close`, `-body` (the styles of the mo
 the template wins).
 
 - **Organizer of the prize draws** (top of the configuration, one tab per language): name, address, email address and
-  phone number (`{organizer}` in the terms and the data protection notice), empty: the sender name. A prize draw can
+  phone number (`{organizer}` in the terms and the data protection notice), empty: the operator of FrontendForms, without
+  one the sender name. A prize draw can
   overwrite it in its field **Organizer** (group "Participation"), e.g. for a draw with a sponsor.
 - **Own terms of participation** (CKEditor): empty = the sample text in the language of the visitor. On multi-language
   sites the organizer and own terms have one tab per language (stored as `termsTemplate__{language id}`, as in
@@ -649,7 +650,15 @@ checked legally.**
   Art. 6 (1) (f) GDPR, with the legitimate interest).
 - **Competent data protection authority** (textarea, optional, one tab per language): shown at the end of the data
   protection notice under "Competent data protection authority:", escaped, line breaks kept; also below an own text
-  (or where it has `{authoritysection}`, or the value alone with `{authority}`). Empty: no section at all.
+  (or where it has `{authoritysection}`, or the value alone with `{authority}`). Empty: the authority of FrontendForms, without one no section at all.
+- **Data protection officer** (textarea, optional, one tab per language): shown below the contact for data protection
+  requests (`{privacyofficersection}`, or the value alone with `{privacyofficer}`) and after the greeting of the email to
+  a data protection request. Empty: the officer of FrontendForms, without one no section in the notice, and the email
+  shows the organizer.
+- **Contact data from FrontendForms**: `$module->getPrivacyContact($name)` (`operator` = organizer, `privacyofficer`,
+  `authority`) returns the own value (language of the user, then the default language), only without one the value of
+  FrontendForms ("Data privacy settings", FrontendForms 3.2.0 or newer), otherwise an empty string. The text is not
+  escaped: use `nl2br($sanitizer->entities($text))` for HTML.
 - The modal window with the generated terms (and the page with `?fpd_terms=1`) shows the data protection notice of the
   draw as its own section after the terms: `renderTermsAndPrivacy($draw)` (hookable); `renderTerms()` alone stays
   without it.

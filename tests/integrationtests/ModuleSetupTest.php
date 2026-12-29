@@ -146,6 +146,7 @@ final class ModuleSetupTest extends TestCase
     {
         $module = $this->module();
         $saved = ['organizer' => $module->get('organizer'), 'privacyPage' => $module->get('privacyPage'), 'deleteAfterDays' => $module->get('deleteAfterDays')];
+        $contacts = $this->setFrontendFormsContacts(); // no operator in FrontendForms
         // no warning without a privacy page: the modal shows the data protection notice right after the terms
         try {
             $module->set('organizer', '');
@@ -182,7 +183,12 @@ final class ModuleSetupTest extends TestCase
             $texts = array_column($module->getSetupChecks(), 'text');
             $this->assertNotContains($this->t('No organizer entered: the terms of participation and the privacy notice show only the sender name.'), $texts);
             $this->assertNotContains($this->t('The automatic deletion of the personal data is switched off: delete the data of ended prize draws by hand (GDPR).'), $texts);
+
+            $module->set('organizer', '');
+            $this->setFrontendFormsContacts(['operator' => 'Verein Beispiel']);
+            $this->assertNotContains($this->t('No organizer entered: the terms of participation and the privacy notice show only the sender name.'), array_column($module->getSetupChecks(), 'text'), 'operator of FrontendForms');
         } finally {
+            $this->restoreFrontendFormsContacts($contacts);
             foreach ($saved as $key => $value) {
                 $module->set($key, $value);
             }

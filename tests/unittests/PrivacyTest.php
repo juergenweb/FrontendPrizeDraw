@@ -178,6 +178,117 @@ final class PrivacyTest extends TestCase
         $this->assertStringNotContainsString('<strong>Data protection officer:</strong>', $html, 'not twice');
     }
 
+    /**
+     * A module 'FrontendForms' for wire('modules')
+     * @param array|null $contacts name => text; null: older than 3.2.0, without getPrivacyContact()
+     */
+    private function setFrontendForms(?array $contacts): void
+    {
+        $frontendForms = $contacts === null ? new class {} : new class($contacts) {
+            public function __construct(private array $contacts) {}
+            public function getPrivacyContact(string $name): string { return $this->contacts[$name] ?? ''; }
+        };
+        $GLOBALS['fpd_test_fuel']['modules'] = new class($frontendForms) {
+            public function __construct(private object $frontendForms) {}
+            public function get(string $name): ?object { return $name === 'FrontendForms' ? $this->frontendForms : null; }
+        };
+    }
+
+    /** Name in FrontendForms and own configuration field */
+    public static function privacyContacts(): array
+    {
+        return ['operator' => ['operator', 'organizer'], 'officer' => ['privacyofficer', 'privacyOfficer'], 'authority' => ['authority', 'authority']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('privacyContacts')]
+    public function testPrivacyContactOwnValueWins(string $name, string $field): void
+    {
+        $this->setFrontendForms([$name => 'From FrontendForms']);
+        $module = $this->module();
+        $module->set($field, " Own value\r\nLine 2 ");
+        $this->assertSame("Own value\nLine 2", $module->getPrivacyContact($name));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('privacyContacts')]
+    public function testPrivacyContactFromFrontendForms(string $name, string $field): void
+    {
+        $this->setFrontendForms([$name => 'From FrontendForms']);
+        $module = $this->module();
+        $this->assertSame('From FrontendForms', $module->getPrivacyContact($name), 'no own value');
+        $module->set($field, " \r\n ");
+        $this->assertSame('From FrontendForms', $module->getPrivacyContact($name), 'only spaces are no value');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('privacyContacts')]
+    public function testPrivacyContactBothEmpty(string $name, string $field): void
+    {
+        $this->setFrontendForms([]);
+        $module = $this->module();
+        $module->set($field, '');
+        $this->assertSame('', $module->getPrivacyContact($name));
+        $this->assertSame('', $module->getPrivacyContact('unknown'));
+        $html = $this->render($module, $this->draw());
+        $this->assertStringNotContainsString('Data protection officer:', $html, 'no empty heading');
+        $this->assertStringNotContainsString('Competent data protection authority:', $html, 'no empty heading');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('privacyContacts')]
+    public function testPrivacyContactWithOlderFrontendForms(string $name, string $field): void
+    {
+        $this->setFrontendForms(null);
+        $module = $this->module();
+        $this->assertSame('', $module->getPrivacyContact($name));
+        $module->set($field, 'Own value');
+        $this->assertSame('Own value', $module->getPrivacyContact($name));
+    }
+
+    /** Own value in the language of the user, then of the default language, only then FrontendForms */
+    public function testPrivacyContactLanguages(): void
+    {
+        $this->setFrontendForms(['authority' => 'From FrontendForms']);
+        $GLOBALS['fpd_test_fuel']['languages'] = new \stdClass();
+        $GLOBALS['fpd_test_fuel']['user'] = (object)['language' => new class {
+            public int $id = 1022;
+            public function isDefault(): bool { return false; }
+        }];
+        $module = $this->module();
+        $module->set('authority', 'Default language');
+        $module->set('authority__1022', 'Language of the user');
+        $this->assertSame('Language of the user', $module->getPrivacyContact('authority'));
+        $module->set('authority__1022', ' ');
+        $this->assertSame('Default language', $module->getPrivacyContact('authority'));
+        $module->set('authority', '');
+        $this->assertSame('From FrontendForms', $module->getPrivacyContact('authority'));
+    }
+
+    /** The values of FrontendForms in the notice and the terms: escaped, line breaks kept; plain text in the email */
+    public function testPrivacyContactIsEscaped(): void
+    {
+        $text = "A & B <script>alert(1)</script>\n\"Ring\" 1";
+        $escaped = "A &amp; B &lt;script&gt;alert(1)&lt;/script&gt;<br>\n&quot;Ring&quot; 1";
+        $this->setFrontendForms(['operator' => $text, 'privacyofficer' => $text, 'authority' => $text]);
+        $module = $this->module();
+        $placeholders = $module->getPrivacyPlaceholders($this->draw());
+        foreach (['organizer', 'privacyofficer', 'authority'] as $name) {
+            $this->assertSame($escaped, $placeholders[$name], $name);
+        }
+        $this->assertStringContainsString('<br>' . $escaped . '</p>', $placeholders['privacyofficersection']);
+        $this->assertStringContainsString('<p>' . $escaped . '</p>', $placeholders['authoritysection']);
+        $this->assertStringNotContainsString('<script>', $this->render($module, $this->draw()));
+        $this->assertStringEndsWith("\nData protection officer:\n" . $text, $module->getPrivacyMailTexts()[1], 'text email: unchanged');
+    }
+
+    /** The organizer of the draw wins, the sender name is only used without any other value */
+    public function testOrganizerOrder(): void
+    {
+        $this->setFrontendForms(['operator' => 'From FrontendForms']);
+        $module = $this->module();
+        $this->assertSame('From FrontendForms', $module->getOrganizer($this->draw()));
+        $this->assertSame('Sponsor', $module->getOrganizer($this->draw(['fpd_organizer' => 'Sponsor'])));
+        $this->setFrontendForms([]);
+        $this->assertSame('Beispiel GmbH', $module->getOrganizer($this->draw()), 'sender name');
+    }
+
     /** Required data, processing outside the EU and the data of the web server */
     public function testRequiredDataEuAndWebServer(): void
     {

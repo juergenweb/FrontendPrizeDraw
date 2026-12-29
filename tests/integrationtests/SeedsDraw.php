@@ -24,6 +24,37 @@ trait SeedsDraw
         return $this->api('modules')->get('FrontendPrizeDraw');
     }
 
+    /**
+     * Set the contact data for privacy notices of FrontendForms for the test (runtime values, not saved)
+     * @param array $values operator, privacyofficer, authority => text; missing ones are empty in every language
+     * @return array the values before, for restoreFrontendFormsContacts()
+     */
+    protected function setFrontendFormsContacts(array $values = []): array
+    {
+        $frontendForms = $this->api('modules')->get('FrontendForms');
+        $languages = $this->api('languages');
+        $saved = [];
+        foreach (['operator', 'privacyofficer', 'authority'] as $name) {
+            $keys = ["input_$name"];
+            foreach ($languages ?: [] as $language) {
+                $keys[] = "input_{$name}__$language->id";
+            }
+            foreach ($keys as $i => $key) {
+                $saved[$key] = $frontendForms->get($key);
+                $frontendForms->set($key, $i === 0 ? ($values[$name] ?? '') : '');
+            }
+        }
+        return $saved;
+    }
+
+    /** Restore the values returned by setFrontendFormsContacts() */
+    protected function restoreFrontendFormsContacts(array $saved): void
+    {
+        foreach ($saved as $key => $value) {
+            $this->api('modules')->get('FrontendForms')->set($key, $value);
+        }
+    }
+
     /** Heartbeat of the cron job before pauseLazyCron() (false: not paused) */
     private mixed $heartbeatBeforePause = false;
 

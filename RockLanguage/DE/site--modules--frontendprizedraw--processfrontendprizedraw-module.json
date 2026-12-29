@@ -623,6 +623,15 @@
         "749ea24b0100859f5db12d5a19e95eeb": {
             "text": "Gewinner auslosen"
         },
+        "5e6b03ae96c606a613da4c544426cb03": {
+            "text": "Es gibt keine Teilnehmer, die ausgelost werden können (bestätigt und mit richtiger Antwort)."
+        },
+        "2f794be626227128e42078f3fbf19cb7": {
+            "text": "Keine Auslosung: niemand kann ausgelost werden."
+        },
+        "8c831d4ecd605336d3c29598401b5700": {
+            "text": "Wenn keine Teilnehmer beim Gewinnspiel vorhanden sind, dann kann auch nichts verlost werden. Somit geht das Gewinnspiel ohne Auslosung zu Ende."
+        },
         "01ad8b8336fe59474917e30d628e1947": {
             "text": "Es gibt weniger Teilnehmer (%1$d) als Plätze (%2$d): Nur die Plätze 1 bis %1$d bekommen einen Gewinner."
         },

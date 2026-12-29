@@ -57,7 +57,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.9.0',
+            'version' => '1.10.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             // access: superusers, role prizedraw-admin and the managers of at least one draw (see hasAccess())
@@ -1651,6 +1651,14 @@ class ProcessFrontendPrizeDraw extends Process
             // the button is always visible: disabled with the reasons if the winners cannot be drawn yet
             $blockers = $module->drawBlockers($draw);
             $body .= $this->renderActionButton('draw', $this->_('Draw winners'), 'random', 'violet', [], '', (bool)$blockers);
+            // ended and nobody can be drawn: nothing to give away, the prize draw ends without a draw
+            $noDraw = !$stats['eligible'] && $this->getStatusKey($draw) === 'ended';
+            if ($noDraw) {
+                $none = $this->_('There are no participants who can be drawn (confirmed and with the correct answer).');
+                $blockers = array_values(array_filter($blockers, fn($reason) => $reason !== $none));
+                $notes .= $this->note('<strong>' . $sanitizer->entities($this->_('No draw: nobody can be drawn.')) . '</strong> '
+                    . $sanitizer->entities($none . ' ' . $this->_('If there are no participants in the prize draw, nothing can be given away. The prize draw therefore ends without a draw.')), 'slate', 'ban');
+            }
             if ($blockers) {
                 $items = array_map([$sanitizer, 'entities'], $blockers);
                 // one reason as plain text, several as a list
@@ -1661,12 +1669,12 @@ class ProcessFrontendPrizeDraw extends Process
                     $stats['eligible'], $places
                 ), 'blue', 'info-circle');
             }
-            if ($module->isAutomatic($draw)) {
+            if ($module->isAutomatic($draw) && !$noDraw) {
                 $notes .= $this->note($this->_('This prize draw is drawn automatically after the end. You can also draw it manually.'), 'green', 'magic');
             }
             // nobody draws: the module draws itself some days after the end (shown once the participation has ended)
             $fallback = $module->getFallbackDrawTime($draw);
-            if ($fallback && $this->getStatusKey($draw) === 'ended') {
+            if ($fallback && $this->getStatusKey($draw) === 'ended' && !$noDraw) {
                 $notes .= $this->note($sanitizer->entities(sprintf($this->_('If nobody draws the winners, the module draws them automatically on %s.'), $this->formats()->formatDateTime($fallback))), 'orange', 'clock-o');
             }
         } else {

@@ -160,7 +160,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'senderEmail' => '', // empty: $config->adminEmail or noreply@host
             'senderName' => '',
             'returnEmail' => '', // required in the configuration: bounces (Return-Path), replies (Reply-To) and {contactemail}
-            'organizer' => '', // name and address of the organizer for the terms of participation
+            'organizer' => '', // name and address of the organizer for the terms of participation (empty: the operator of FrontendForms)
             'letterOn' => 0, // congratulation letter (Word) to the winners, attached to the email "prize confirmed" (prizes sent by post)
             'letterLogo' => '', // logo of the letter (uploaded in the configuration): path of a PNG or JPEG file from the root of the site
             'letterSender' => '', // sender of the letter (letterhead), empty: the organizer
@@ -170,8 +170,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'letterClosing' => '',
             'letterPrizelabel' => '', // small text above the highlighted prize
             'termsTemplate' => '', // own terms of participation (HTML with placeholders), empty: the sample text
-            'authority' => '', // competent data protection authority, shown at the end of the data protection notice (empty: no section)
-            'privacyOfficer' => '', // data protection officer, added after the greeting of the email to a data protection request (empty: left out)
+            'authority' => '', // competent data protection authority, shown at the end of the data protection notice (empty: the authority of FrontendForms)
+            'privacyOfficer' => '', // data protection officer, added after the greeting of the email to a data protection request (empty: the officer of FrontendForms)
             'privacyTemplate' => '', // own text about the prize draws for the privacy policy (HTML with placeholders), empty: the sample text
             'residenceCountry' => '', // country of residence of the participants ({residencerule} in the terms), empty: no restriction
             'shippingCountry' => '', // country of the free shipping ({costrule} in the terms), empty: the country of residence
@@ -235,11 +235,11 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.9.0',
+            'version' => '1.10.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
-            'requires' => ['FrontendForms>=3.1.1', 'FieldtypeRepeater', 'LazyCron', 'PHP>=8.1.0', 'ProcessWire>=3.0.200'],
+            'requires' => ['FrontendForms>=3.2.0', 'FieldtypeRepeater', 'LazyCron', 'PHP>=8.1.0', 'ProcessWire>=3.0.200'],
             'installs' => [self::PROCESS],
         ];
     }
@@ -7297,14 +7297,14 @@ JS;
 
     /**
      * Name, address and contact data of the organizer: the field of the draw, otherwise the module configuration,
-     * otherwise the sender name
+     * otherwise the operator of FrontendForms (getPrivacyContact()), otherwise the sender name
      * @param Page|null $draw
      * @return string
      */
     public function getOrganizer(?Page $draw = null): string
     {
         $own = $draw ? trim((string)$draw->getUnformatted('fpd_organizer')) : '';
-        return $own ?: (trim($this->getConfigLanguageValue('organizer')) ?: ($this->getSenderName() ?: (string)$this->wire('config')->httpHost));
+        return $own ?: ($this->getPrivacyContact('operator') ?: ($this->getSenderName() ?: (string)$this->wire('config')->httpHost));
     }
 
     /**
@@ -8081,23 +8081,47 @@ JS;
         return '<div class="fpd-privacy">' . $html . '</div>';
     }
 
+    /** Contact data for privacy notices: name in FrontendForms => own configuration field */
+    public const PRIVACY_CONTACTS = ['operator' => 'organizer', 'privacyofficer' => 'privacyOfficer', 'authority' => 'authority'];
+
     /**
-     * The competent data protection authority of the module configuration (language of the user, empty language: the
-     * default language)
+     * Contact data for privacy notices: the own value of the module configuration (language of the user, empty
+     * language: the default language), only without one the value of FrontendForms ("Data privacy settings", 3.2.0 or
+     * newer). Not escaped: use nl2br($sanitizer->entities($text)) for HTML.
+     * @param string $name operator, privacyofficer or authority
+     * @return string plain text, '' if there is none or the name is unknown
+     */
+    public function getPrivacyContact(string $name): string
+    {
+        if (!isset(self::PRIVACY_CONTACTS[$name])) {
+            return '';
+        }
+        $value = trim($this->getConfigLanguageValue(self::PRIVACY_CONTACTS[$name]));
+        if ($value === '') {
+            $frontendForms = $this->wire('modules')?->get('FrontendForms');
+            if ($frontendForms && method_exists($frontendForms, 'getPrivacyContact')) {
+                $value = trim((string)$frontendForms->getPrivacyContact($name));
+            }
+        }
+        return str_replace("\r\n", "\n", $value);
+    }
+
+    /**
+     * The competent data protection authority, see getPrivacyContact()
      * @return string plain text, '' if none
      */
     public function getAuthority(): string
     {
-        return trim($this->getConfigLanguageValue('authority'));
+        return $this->getPrivacyContact('authority');
     }
 
     /**
-     * The data protection officer of the module configuration (language of the user, empty language: the default language)
+     * The data protection officer, see getPrivacyContact()
      * @return string plain text, '' if none
      */
     public function getPrivacyOfficer(): string
     {
-        return trim(str_replace("\r\n", "\n", $this->getConfigLanguageValue('privacyOfficer')));
+        return $this->getPrivacyContact('privacyofficer');
     }
 
     /**
@@ -8534,7 +8558,7 @@ JS;
      */
     public function getPrivacyMailTexts(): array
     {
-        // the data protection officer of the module configuration after the greeting, without one the organizer
+        // the data protection officer (own field, otherwise FrontendForms) after the greeting, without one the organizer
         $officer = $this->getPrivacyOfficer() ?: trim(str_replace("\r\n", "\n", $this->getOrganizer()));
         return [
             $this->_('Your request: your data from our prize draws'),
@@ -10229,7 +10253,8 @@ JS;
         $f = $modules->get('InputfieldTextarea');
         $f->attr('name', 'organizer');
         $f->label = $this->_('Organizer of the prize draws');
-        $f->description = $this->_('Name, address, email address and phone number of the organizer. Used for every prize draw (placeholder {organizer} in the terms of participation and the data protection notice, where the organizer is also the responsible party); a prize draw can overwrite it in its field "Organizer". Empty: the sender name.');
+        $f->description = $this->_('Name, address, email address and phone number of the organizer. Used for every prize draw (placeholder {organizer} in the terms of participation and the data protection notice, where the organizer is also the responsible party); a prize draw can overwrite it in its field "Organizer".');
+        $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('If FrontendForms has no value either, the sender name is used.');
         $f->attr('rows', 4);
         $this->setConfigLanguageValues($f, 'organizer');
         $inputfields->add($f);
@@ -10522,7 +10547,7 @@ JS;
         $f->attr('name', 'authority');
         $f->label = $this->_('Competent data protection authority');
         $f->description = $this->_('Enter the address and contact data of the competent data protection authority.');
-        $f->notes = $this->_('Shown at the end of the data protection notice under "Competent data protection authority:". Empty: the section is left out.');
+        $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('Shown at the end of the data protection notice under "Competent data protection authority:". Empty in both: the section is left out.');
         $f->attr('rows', 3);
         $this->setConfigLanguageValues($f, 'authority');
         $fs->add($f);
@@ -10532,7 +10557,7 @@ JS;
         $f->attr('name', 'privacyOfficer');
         $f->label = $this->_('Data protection officer');
         $f->description = $this->_('Name, address, email address and phone number of the data protection officer.');
-        $f->notes = $this->_('Shown in the data protection notice below the contact for data protection requests and added after the greeting of the email to a data protection request. Empty: the organizer of the prize draws is also the data protection officer; the email then shows the organizer (tab "General").');
+        $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('Shown in the data protection notice below the contact for data protection requests and added after the greeting of the email to a data protection request. Empty in both: the organizer of the prize draws is also the data protection officer; the email then shows the organizer (tab "General").');
         $f->attr('rows', 4);
         $this->setConfigLanguageValues($f, 'privacyOfficer');
         $fs->add($f);
@@ -10967,7 +10992,7 @@ JS;
                 // #find-: ProcessWire opens the tab of the field in the page editor and goes to it
                 'tab' => '', 'url' => $draw->editUrl() . '#find-fpd_admin'];
         }
-        if (trim((string)$this->get('organizer')) === '') {
+        if ($this->getPrivacyContact('operator') === '') {
             $checks[] = ['level' => 'info', 'text' => $this->_('No organizer entered: the terms of participation and the privacy notice show only the sender name.'), 'tab' => 'general', 'field' => 'organizer'];
         }
         if ($this->getCronState() !== Rules::CRON_ACTIVE) {
@@ -11127,6 +11152,24 @@ JS;
             : sprintf($this->_n('%d answer option', '%d answer options', $answers), $answers));
         $extra = $draw->id ? count($this->getExtraFields($draw)) : 0;
         $days = $this->getClaimDays($draw);
+        // day of the draw: when it was drawn, the end of participation (automatic) or the latest day (manual)
+        $end = (int)$draw->getUnformatted('fpd_end');
+        $drawnAt = (int)$draw->getUnformatted('fpd_drawn_at');
+        $fallbackDays = $this->getFallbackDrawAfterDays();
+        $drawDay = match (true) {
+            $drawnAt > 0 => sprintf($this->_('on %s'), $this->formatDateTime($drawnAt)),
+            !$end => '',
+            $this->isAutomatic($draw) => sprintf($this->_('on %s'), $this->formatEnd($end)),
+            $fallbackDays > 0 => sprintf($this->_('at the latest on %s'), $this->formatDate($end + $fallbackDays * 86400)),
+            default => sprintf($this->_('after %s'), $this->formatEnd($end)),
+        };
+        // below the day: drawn or not yet
+        $drawBadge = match (true) {
+            $drawnAt > 0 => ['green', 'check-circle', $this->_('Drawn')],
+            $this->isCancelled($draw) => ['red', 'ban', $this->_('Cancelled')],
+            $end && $end <= time() && $draw->id && !$this->participants()->eligibleIds((int)$draw->id) => ['slate', 'ban', $this->_('No draw: nobody took part')],
+            default => ['amber', 'clock-o', $this->_('Not drawn yet')],
+        };
         $managers = array_map(fn(User $user) => (string)$user->name, $this->getManagers($draw));
         $names = $this->getWeekdayNames();
         $reportDays = array_map(fn(int $day) => (string)($names[$day] ?? $day), $this->getReportDays($draw));
@@ -11137,7 +11180,7 @@ JS;
                 [$this->_('Additional form fields'), $extra ? (string)$extra : $this->_('none added'), '', 'participation', 'list-alt', '#0891b2'],
             ],
             $this->_('Draw') => [
-                [$this->_('Draw'), $this->isAutomatic($draw) ? $this->_('automatic') : $this->_('manual'), '', 'winners', 'random', '#2563eb'],
+                [$this->_('Draw'), $this->isAutomatic($draw) ? $this->_('automatic') : $this->_('manual'), '', 'winners', 'random', '#2563eb', null, $drawDay, $drawBadge],
                 [$this->_('Deadline to confirm the prize'), $days ? sprintf($this->_n('%d day', '%d days', $days), $days) : $this->_('no confirmation'), '', 'winners', 'hourglass-half', '#059669'],
             ],
             $this->_('Team') => [
@@ -11150,12 +11193,15 @@ JS;
             $html .= '<div class="FpdGlance__section"><div class="FpdGlance__heading">' . $e($heading) . '</div>';
             foreach ($rows as $row) {
                 [$label, $value, $detail, $tab, $icon, $color] = $row;
+                $line = (string)($row[7] ?? '');
                 $valueHtml = isset($row[6])
                     ? implode(' ', array_map(fn($day) => '<span class="FpdGlance__pill">' . $e($day) . '</span>', $row[6]))
                     : $e($value) . ($detail !== '' ? ' <span class="FpdGlance__detail">' . $e($detail) . '</span>' : '');
                 $html .= '<a href="#" class="FpdGlance__row" data-fpd-tab-link="' . $tab . '" style="--fpd-glance-color:' . $color . '">'
                     . '<span class="FpdGlance__icon"><i class="fa fa-fw fa-' . $icon . '" aria-hidden="true"></i></span>'
-                    . '<span class="FpdGlance__text"><span class="FpdGlance__label">' . $e($label) . '</span><span class="FpdGlance__value">' . $valueHtml . '</span></span>'
+                    . '<span class="FpdGlance__text"><span class="FpdGlance__label">' . $e($label) . '</span><span class="FpdGlance__value">' . $valueHtml . '</span>'
+                    . ($line !== '' ? '<span class="FpdGlance__line"><i class="fa fa-calendar" aria-hidden="true"></i> ' . $e($line) . '</span>' : '')
+                    . (isset($row[8]) ? '<span class="FpdGlance__badge FpdGlance__badge--' . $row[8][0] . '"><i class="fa fa-' . $row[8][1] . '" aria-hidden="true"></i> ' . $e($row[8][2]) . '</span>' : '') . '</span>'
                     . '<i class="fa fa-angle-right FpdGlance__chevron" aria-hidden="true"></i></a>';
             }
             $html .= '</div>';

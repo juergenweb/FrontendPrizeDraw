@@ -4,7 +4,7 @@ Prize draw module for ProcessWire, based on FrontendForms: participation form wi
 winner emails, confirmation of the prizes with postal address, shipping with tracking, statistics, reports, and
 everything the GDPR asks for (terms, privacy notice, deletion, data protection requests).
 
-Status: version 1.9.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
+Status: version 1.10.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
 [docs/reference.md](docs/reference.md).
 
 ## Contents
@@ -23,7 +23,7 @@ Status: version 1.9.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (e
 
 ## Quick start
 
-1. **Install** LazyCron, FrontendForms (3.1.1 or newer) and then **FrontendPrizeDraw**.
+1. **Install** LazyCron, FrontendForms (3.2.0 or newer) and then **FrontendPrizeDraw**.
 2. **Configure** under Modules > FrontendPrizeDraw: sender address (of the domain of the site), organizer, and the
    roles of the prize draw managers. The **setup check** at the top lists what is still missing, with a link to the field.
 3. **Create a prize draw** under Setup > Prize draws > *Add new prize draw*: title, start, end, prizes, prize draw
@@ -60,7 +60,7 @@ Recommended: a [cron job](#cron-job) every minute and a page with the privacy po
 
 - ProcessWire 3.0.200 or newer (core modules FieldtypeRepeater and LazyCron; install LazyCron first)
 - PHP 8.1 or newer (extension zip for the congratulation letter)
-- FrontendForms 3.1.1 or newer
+- FrontendForms 3.2.0 or newer
 
 Install **FrontendPrizeDraw** (not "Prize draws"): the admin module `ProcessFrontendPrizeDraw` comes with it. Installed are:
 
@@ -229,8 +229,11 @@ echo $modules->get('FrontendPrizeDraw')->renderDataPrivacy();
 
 It follows what the draws really do: sentences such as `{ageitem}`, `{winneritem}`, `{shippingrule}`,
 `{transportrule}` (transport and partner companies) are left out when no draw needs them. Further settings: storage
-period of the server logs, competent data protection authority, optional page with the privacy policy (linked from
-the terms).
+period of the server logs, competent data protection authority, data protection officer, optional page with the privacy
+policy (linked from the terms).
+
+**Contact data from FrontendForms**: if the organizer, the data protection officer or the authority is empty in this
+module, the value of FrontendForms (3.2.0 or newer, "Data privacy settings") is used. An own value always wins.
 
 **Automatic deletion** (default 30 days after the end, 0 = off): all participants are deleted, the anonymous
 statistics and the short names of the winners stay. The deletion waits for the draw, queued emails, open

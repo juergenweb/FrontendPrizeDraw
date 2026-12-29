@@ -29,7 +29,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
         $this->assertTrue($info['autoload'], 'autoload is needed for the hooks (delete participants, check the places of the prizes)');
         $this->assertTrue($info['singular']);
         $this->assertSame(['ProcessFrontendPrizeDraw'], $info['installs']);
-        $this->assertContains('FrontendForms>=3.1.1', $info['requires'], 'FrontendForms 3.1.1 or newer');
+        $this->assertContains('FrontendForms>=3.2.0', $info['requires'], 'FrontendForms 3.2.0 or newer');
         $this->assertContains('LazyCron', $info['requires'], 'the scheduled tasks run with LazyCron');
     }
 

@@ -1970,8 +1970,14 @@
         "20e5f062a08d7c639b0f938f96f17746": {
             "text": "Veranstalter der Gewinnspiele"
         },
-        "4c66e5eeba79eeccc8d79d1481ee533e": {
-            "text": "Name, Anschrift, E-Mail-Adresse und Telefonnummer des Veranstalters. Gilt für jedes Gewinnspiel (Platzhalter {organizer} in den Teilnahmebedingungen und im Datenschutzhinweis, dort ist der Veranstalter auch der Verantwortliche); ein Gewinnspiel kann ihn in seinem Feld „Veranstalter“ überschreiben. Leer: der Absendername."
+        "fa8e1225bcd7817656943e0b583a27e3": {
+            "text": "Name, Anschrift, E-Mail-Adresse und Telefonnummer des Veranstalters. Gilt für jedes Gewinnspiel (Platzhalter {organizer} in den Teilnahmebedingungen und im Datenschutzhinweis, dort ist der Veranstalter auch der Verantwortliche); ein Gewinnspiel kann ihn in seinem Feld „Veranstalter“ überschreiben."
+        },
+        "6001ad72f6a3d725e795f089b323445d": {
+            "text": "Leer lassen, um den Wert aus FrontendForms (Data privacy settings) zu verwenden. Ein hier eingetragener Wert überschreibt ihn."
+        },
+        "e30cf65e88d9de6db9988c6e346df704": {
+            "text": "Hat auch FrontendForms keinen Wert, wird der Absendername verwendet."
         },
         "7a4150a8a6729e9beffea2a63f44f5a4": {
             "text": "Datum, Uhrzeit und Währung"
@@ -2153,8 +2159,8 @@
         "8fbd3a50824413edaa6f1f53471a6ceb": {
             "text": "Adresse und Kontaktdaten der zuständigen Datenschutzbehörde eintragen."
         },
-        "11a4c35afd66a98346851b5541071e23": {
-            "text": "Wird am Ende des Datenschutzhinweises unter „Zuständige Datenschutzbehörde:“ ausgegeben. Leer: Der Abschnitt entfällt."
+        "1271c114aa375f784e46f604596a53df": {
+            "text": "Wird am Ende des Datenschutzhinweises unter „Zuständige Datenschutzbehörde:“ ausgegeben. Beides leer: Der Abschnitt entfällt."
         },
         "bb0efce197d9c51bc52d5b5246e983b4": {
             "text": "Datenschutzbeauftragter"
@@ -2162,8 +2168,8 @@
         "408d1bf86765f677dd729bc894de5b80": {
             "text": "Name, Adresse, E-Mail-Adresse und Telefonnummer des Datenschutzbeauftragten."
         },
-        "8247a820cecc131abb837bb14e578e9e": {
-            "text": "Wird im Datenschutzhinweis unter dem Kontakt für Datenschutzanfragen angezeigt und in der E-Mail zu einer Datenschutzanfrage nach der Grußformel angefügt. Leer: Der Veranstalter der Gewinnspiele ist zugleich Datenschutzbeauftragter, die E-Mail zeigt dann den Veranstalter (Tab „Allgemein“)."
+        "86de40d425b63e0287a01016c62daa59": {
+            "text": "Wird im Datenschutzhinweis unter dem Kontakt für Datenschutzanfragen angezeigt und in der E-Mail zu einer Datenschutzanfrage nach der Grußformel angefügt. Beides leer: Der Veranstalter der Gewinnspiele ist zugleich Datenschutzbeauftragter, die E-Mail zeigt dann den Veranstalter (Tab „Allgemein“)."
         },
         "386bc3d6ad8adb315ba3d8675d1ac7e5": {
             "text": "Seite mit der Datenschutzerklärung"
@@ -2485,6 +2491,27 @@
         },
         "5eb5ab5360c6a5fd62b3a635c9fbe6c1": {
             "text": "%d Antwortmöglichkeiten"
+        },
+        "81fdc9813cebe0553c55e78dc2b6029f": {
+            "text": "am %s"
+        },
+        "ec4bdeea00483fbc82076f3b524b06cb": {
+            "text": "spätestens am %s"
+        },
+        "a37ab64c5881ce6a8d7444ae48a3f879": {
+            "text": "nach %s"
+        },
+        "c4816e491f1e2cf4b8c26d844861d8fe": {
+            "text": "Ausgelost"
+        },
+        "a149e85a44aeec9140e92733d9ed694e": {
+            "text": "Abgebrochen"
+        },
+        "3460da15aba08c6c66a9bf14c1dec8e5": {
+            "text": "Keine Auslosung: keine Teilnehmer"
+        },
+        "ed96305fad1a3b31b316d1cc808beca6": {
+            "text": "Noch nicht ausgelost"
         },
         "92dbd829e7daacd688627210973daa1e": {
             "text": "%d Platz"

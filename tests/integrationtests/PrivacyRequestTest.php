@@ -92,6 +92,7 @@ final class PrivacyRequestTest extends TestCase
         $officer = $module->get('privacyOfficer');
         $template = $module->get('privacyTemplate');
         $organizer = $module->get('organizer');
+        $contacts = $this->setFrontendFormsContacts(); // nothing entered in FrontendForms
         try {
             $module->set('privacyOfficer', "Mag. Daten Schutz\nRing 1, 1010 Wien\ndsb@example.com");
             $body = $module->getPrivacyMailTexts()[1];
@@ -105,7 +106,17 @@ final class PrivacyRequestTest extends TestCase
             $module->set('privacyOfficer', 'Mag. Daten Schutz');
             $module->set('privacyTemplate', '<p>Own text</p>');
             $this->assertStringContainsString('<p>Own text</p><p><strong>' . $this->t('Data protection officer:') . '</strong><br>Mag. Daten Schutz</p>', $module->renderDataPrivacy());
+
+            // no own value: the contact data of FrontendForms ("Data privacy settings")
+            $module->set('privacyOfficer', '');
+            $module->set('organizer', '');
+            $this->setFrontendFormsContacts(['operator' => 'Betreiber <b>KG</b>', 'privacyofficer' => 'Dr. Formular']);
+            $this->assertSame('Dr. Formular', $module->getPrivacyContact('privacyofficer'));
+            $this->assertSame('Betreiber', substr($module->getOrganizer(), 0, 9));
+            $this->assertStringEndsWith("\nDr. Formular", $module->getPrivacyMailTexts()[1]);
+            $this->assertStringContainsString('Dr. Formular</p>', $module->renderDataPrivacy());
         } finally {
+            $this->restoreFrontendFormsContacts($contacts);
             $module->set('privacyOfficer', $officer);
             $module->set('privacyTemplate', $template);
             $module->set('organizer', $organizer);

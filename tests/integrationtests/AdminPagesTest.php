@@ -125,6 +125,15 @@ final class AdminPagesTest extends TestCase
         $glance = (string)$module->buildEditorGlance($draw)->value;
         $this->assertStringContainsString('data-fpd-save', $glance, 'save button next to the fields');
         $this->assertStringContainsString('data-fpd-tab-link="prizes"', $glance);
+        $draw->of(false);
+        $draw->set('fpd_auto_draw', 1);
+        $day = html_entity_decode((string)$module->buildEditorGlance($draw)->value, ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString(sprintf($this->t('on %s'), $module->formatEnd((int)$draw->getUnformatted('fpd_end'))), $day, 'automatic draw: day of the draw');
+        $this->assertStringContainsString('FpdGlance__badge--amber', $day, 'not drawn yet');
+        $draw->set('fpd_drawn_at', 1798000000);
+        $day = html_entity_decode((string)$module->buildEditorGlance($draw)->value, ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString(sprintf($this->t('on %s'), $module->formatDateTime(1798000000)), $day, 'after the draw: when it was drawn');
+        $this->assertStringContainsString('FpdGlance__badge--green', $day, 'drawn');
 
         // the cards on the management page have the ids the links jump to
         $this->api('input')->get->id = $draw->id;
@@ -138,6 +147,21 @@ final class AdminPagesTest extends TestCase
         $this->assertNotContains('draw', $cards, 'a cancelled draw cannot be drawn');
         $this->assertNotContains('cancel', $cards, 'nor cancelled again');
         $this->assertContains('gdpr', $cards);
+    }
+
+    /** Ended without anybody who can be drawn: one note "no draw" instead of the automatic and the fallback draw */
+    public function testEndedWithoutParticipants(): void
+    {
+        $module = $this->api('modules')->get('FrontendPrizeDraw');
+        $draw = $this->createDraw(['fpd_auto_draw' => 1, 'fpd_start' => time() - 7200, 'fpd_end' => time() - 60]);
+        $this->api('input')->get->id = $draw->id;
+        $page = html_entity_decode($this->process()->executeDraw(), ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($this->tAdmin('No draw: nobody can be drawn.'), $page);
+        $this->assertSame(1, substr_count($page, $this->tAdmin('There are no participants who can be drawn (confirmed and with the correct answer).')), 'the reason only once');
+        $this->assertStringNotContainsString($this->tAdmin('This prize draw is drawn automatically after the end. You can also draw it manually.'), $page);
+        $this->assertStringNotContainsString('fa-clock-o', substr($page, (int)strpos($page, 'id="fpd-card-draw"'), 3000), 'no fallback draw');
+        $glance = html_entity_decode((string)$module->buildEditorGlance($draw)->value, ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString($this->t('No draw: nobody took part'), $glance);
     }
 
     public function testCountsOfADeletedDraw(): void

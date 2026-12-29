@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 (2026-12-29)
+
+### Added
+- Organizer, data protection officer and data protection authority: an empty field uses the value of FrontendForms
+  ("Data privacy settings"); an own value always wins.
+
+### Changed
+- Requires FrontendForms 3.2.0 or newer.
+- Page editor, "At a glance": day of the draw and a badge "Drawn" / "Not drawn yet" below the type of draw.
+- Management page: an ended draw without participants shows "No draw" instead of the notes about the automatic draw.
+
 ## 1.9.0 (2026-12-28)
 
 ### Added
