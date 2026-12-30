@@ -161,6 +161,12 @@ class ParticipationForm extends Form
         $publish->setLabel($this->_('Optional: if I win, my name may be published (e.g. "Max M.")'));
         $this->add($publish);
 
+        // optional newsletter checkbox of the module FrontendNewsletter with its own text and link (never preselected)
+        $newsletter = $this->createNewsletterOptIn();
+        if ($newsletter) {
+            $this->add($newsletter);
+        }
+
         // terms of participation: the page of the draw, otherwise the generated terms of the module configuration
         $link = new Link();
         $termsPage = $draw->getUnformatted('fpd_terms_page');
@@ -194,9 +200,14 @@ class ParticipationForm extends Form
         $this->add($privacy);
 
         // the CAPTCHA before the checkboxes, so that they stand together with less space between them
-        // (FrontendForms always puts the privacy checkbox directly before the button: optional consent, terms, privacy)
+        // (FrontendForms always puts the privacy checkbox directly before the button: optional consent, newsletter, terms, privacy)
         $this->setCaptchaPosition('publish', 'before');
-        $this->compactCheckboxes($publish, $terms);
+        if ($newsletter) {
+            $this->compactCheckboxes($publish, $newsletter);
+            $this->compactCheckboxes($newsletter, $terms);
+        } else {
+            $this->compactCheckboxes($publish, $terms);
+        }
         $this->compactCheckboxes($terms, $privacy);
 
         $button = new Button('submit');
@@ -209,6 +220,41 @@ class ParticipationForm extends Form
             $this->_('We have sent you an email. Please confirm your email address with the link in it and then with the button on the page that opens.'),
             $this->_('Only then is your participation complete. Only confirmed entries take part in the draw.'),
         ]));
+    }
+
+    /**
+     * The newsletter checkbox, if it is switched on and FrontendNewsletter is available
+     * @return InputCheckbox|null
+     */
+    protected function createNewsletterOptIn(): ?InputCheckbox
+    {
+        if (!$this->module->hasNewsletterOptIn()) {
+            return null;
+        }
+        try {
+            return $this->module->getNewsletterModule()->getOptIn();
+        } catch (\Throwable $error) {
+            $this->module->logNewsletterError($error, $this->draw); // the form works without the checkbox too
+            return null;
+        }
+    }
+
+    /**
+     * Register the participant for the newsletter if the checkbox was ticked. An error never affects the participation.
+     * The prize draw does not store whether the checkbox was ticked.
+     * @param array $data values of the participation
+     * @return void
+     */
+    protected function subscribeNewsletter(array $data): void
+    {
+        if (!$this->getFormelementByName('newsletter')) {
+            return;
+        }
+        try {
+            $this->module->getNewsletterModule()?->subscribeOptIn($this, array_intersect_key($data, array_flip(['email', 'firstname', 'lastname', 'gender'])));
+        } catch (\Throwable $error) {
+            $this->module->logNewsletterError($error, $this->draw);
+        }
     }
 
     /**
@@ -264,7 +310,7 @@ class ParticipationForm extends Form
     public function render(): string
     {
         if ($this->isValid()) {
-            $this->registered = $this->module->registerParticipant($this->draw, [
+            $data = [
                 'gender' => $this->module->asksGender() ? (string)($this->getValue('gender') ?? '') : '',
                 'firstname' => (string)$this->getValue('firstname'),
                 'lastname' => (string)$this->getValue('lastname'),
@@ -273,11 +319,15 @@ class ParticipationForm extends Form
                 'answer' => (string)($this->getValue('answer') ?? ''),
                 'extra' => array_map(fn($index) => (string)($this->getValue('extra' . $index) ?? ''), array_keys($this->extraFields)),
                 'publish' => !empty($this->getValue('publish')),
-            ]);
-            if (!$this->registered) {
+            ];
+            $this->registered = $this->module->registerParticipant($this->draw, $data);
+            if ($this->registered) {
+                $this->subscribeNewsletter($data);
+            } else {
                 $this->setSuccessMsg($this->module->isDraft($this->draw)
                     ? $this->_('Preview of a draft: the entry was not saved.')
                     : $this->_('Sorry, your entry could not be saved. Please try again later.'));
+                $this->getAlert()->setText($this->getSuccessMsg()); // the alert got its text in isValid()
             }
         }
         return parent::render();

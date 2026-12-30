@@ -69,6 +69,7 @@ class WithdrawForm extends Form
             $this->withdrawn = $this->module->withdrawParticipant($this->draw, (int)$this->participant['id']);
             if (!$this->withdrawn) {
                 $this->setSuccessMsg($this->_('Your participation has already been withdrawn.'));
+                $this->alert->setText($this->getSuccessMsg()); // the alert got its text in isValid()
             }
         }
         return parent::render();

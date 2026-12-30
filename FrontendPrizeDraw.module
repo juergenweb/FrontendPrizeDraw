@@ -190,6 +190,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'batchThreshold' => 10, // up to this number of winners the emails are sent at once
             'batchPause' => 200, // milliseconds between two emails of a batch
             'askGender' => 1, // salutation (select "Gender" of FrontendForms) in the participation form, placeholder {gender}
+            'newsletterOptIn' => 0, // voluntary checkbox of the module FrontendNewsletter (0.21.0 or newer) in the participation form
             'trackShipping' => 0, // off by default; button "Prize sent" on the management page (deletion waits for it, CSV column, hint in the manager email)
             'shippingMail' => 0, // with trackShipping: email to the winner when the prize is marked as sent (prizes sent by post)
             'shipReminderDays' => 3, // with trackShipping: reminder to the managers about confirmed prizes not marked as sent, every x days (0 = off)
@@ -235,7 +236,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.10.0',
+            'version' => '1.11.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -1469,6 +1470,61 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     public function asksGender(): bool
     {
         return (bool)$this->get('askGender');
+    }
+
+    /**
+     * The module FrontendNewsletter, if it is installed and offers its checkbox for other forms (0.21.0 or newer).
+     * It is optional: without it everything works as before.
+     * @return Module|null
+     */
+    public function getNewsletterModule(): ?Module
+    {
+        $modules = $this->wire('modules');
+        if (!$modules || !$modules->isInstalled('FrontendNewsletter')) {
+            return null;
+        }
+        $newsletter = $modules->get('FrontendNewsletter');
+        return $newsletter && method_exists($newsletter, 'getOptIn') ? $newsletter : null;
+    }
+
+    /**
+     * Does the participation form show the newsletter checkbox? (setting on and FrontendNewsletter available)
+     * @return bool
+     */
+    public function hasNewsletterOptIn(): bool
+    {
+        return $this->get('newsletterOptIn') && $this->getNewsletterModule();
+    }
+
+    /**
+     * Log an error of FrontendNewsletter. Only the type and the place of the error: its message could contain
+     * personal data (e.g. the email address in a database error).
+     * @param \Throwable $error
+     * @param Page $draw
+     * @return void
+     */
+    public function logNewsletterError(\Throwable $error, Page $draw): void
+    {
+        $this->wire('log')->save(self::LOG, sprintf('Draw %d: error in FrontendNewsletter, the prize draw is not affected (%s in %s:%d).',
+            $draw->id, get_class($error), basename($error->getFile()), $error->getLine()));
+    }
+
+    /**
+     * The dialog with the privacy notice of the newsletter, for the link of the checkbox (outside of the form)
+     * @param Page $draw
+     * @return string HTML, '' without the checkbox
+     */
+    protected function renderNewsletterDialog(Page $draw): string
+    {
+        if (!$this->hasNewsletterOptIn()) {
+            return '';
+        }
+        try {
+            return (string)$this->getNewsletterModule()->renderPrivacyDialog();
+        } catch (\Throwable $error) {
+            $this->logNewsletterError($error, $draw);
+            return '';
+        }
     }
 
     /** Shipping companies of a new installation: "Name | tracking URL", {tracking} = tracking number */
@@ -5082,7 +5138,8 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         // the countdown hides the form at the end, also on cached pages (the server checks the end on submit anyway)
         return $out . $this->renderCountdown($draw)
             . '<div class="fpd-form" id="fpd-form-' . (int)$draw->id . '">' . $form->render() . '</div>'
-            . ($this->hasTermsPage($draw) ? '' : $this->renderTermsDialog($draw));
+            . ($this->hasTermsPage($draw) ? '' : $this->renderTermsDialog($draw))
+            . $this->renderNewsletterDialog($draw);
     }
 
     /** @var bool the script and the styles of the dialog with the terms are output only once per page */
@@ -7929,6 +7986,7 @@ JS;
             . '</ul>'
             . $p($this->_('Providing the data marked as required is necessary for participation in the prize draw. Without it, participation is not possible.'))
             . $p($this->_('The consent to the publication of the first name and the initial of the last name in case of a win, on the other hand, is voluntary. It is not a requirement for participation in the prize draw and has no influence on the chance of winning. If you do not agree, you have no disadvantages whatsoever. In this case the winner is listed anonymously on the page of the prize draw as "Winner (anonymous)".'))
+            . '<p>{newsletterrule}</p>'
             . $p($this->_('The participation is only valid after you have confirmed your email address with the link in the confirmation email and the button on the page that opens (double opt-in).'))
             . '<p>{reminderrule}</p>'
             . '<p>{winnerrule}</p>'
@@ -8057,6 +8115,8 @@ JS;
                     implode('; ', $facts['partners']))))),
             'reminderrule' => $this->getReminderAfterHours() > 0
                 ? $e($this->_('If you do not confirm your email address, you get one reminder; after that you get no more emails about this registration.')) : '',
+            'newsletterrule' => $this->hasNewsletterOptIn()
+                ? $e($this->_('If you tick the newsletter checkbox, we also use your email address and, insofar as the newsletter asks for them, your name and your salutation to send you the newsletter. This is voluntary and has no influence on the participation or the chance of winning. Details can be found in the data protection notice of the newsletter.')) : '',
             'deletionrule' => $deleteDays > 0
                 ? $e(sprintf($this->_('As a rule, the personal data of the participants who were not determined as winners is deleted at the latest %d days after the end of participation.'), $deleteDays))
                 : $e($this->_('The personal data of the participants who were not determined as winners is deleted after the prize draw has been completed.')),
@@ -9551,7 +9611,8 @@ JS;
 
     /**
      * Which personal link of the emails opened the page of a draw, e.g. for a heading in the template:
-     * confirm, withdraw, decline (a winner declines the prize), hidename or claim; empty for the normal page
+     * confirm, withdraw, decline (a winner declines the prize), hidename, claim, shipped (mark prizes as sent) or partner
+     * (send the winner data to a partner company); empty for the normal page
      * @param Page $draw
      * @return string
      */
@@ -9562,7 +9623,8 @@ JS;
             return '';
         }
         if ((string)$input->get(self::SHIPPED_PARAM) !== '') {
-            return 'shipped';
+            // the link of a partner company's prize opens the form to send the winner data to the partner
+            return (int)$input->get(self::PARTNER_PARAM) === 1 ? 'partner' : 'shipped';
         }
         if ((string)$input->get(self::HIDENAME_PARAM) !== '') {
             return 'hidename';
@@ -10573,7 +10635,8 @@ JS;
         $f->attr('name', 'privacyTemplate');
         $f->label = $this->_('Own text for the privacy policy');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
-        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), {privacyofficer}, {privacyofficersection} (data protection officer with label, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end, the same applies to the data protection officer.');
+        $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), {privacyofficer}, {privacyofficersection} (data protection officer with label, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end, the same applies to the data protection officer.')
+            . ' ' . $this->_('With the newsletter checkbox in the participation form (tab "Participation") an own text also needs the placeholder {newsletterrule}: it is not added automatically.');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'privacyTemplate');
         $fs->add($f);
@@ -10752,6 +10815,20 @@ JS;
         $f->icon = 'venus-mars';
         $f->attr('checked', $this->asksGender() ? 'checked' : '');
         $inputfields->add($f);
+
+        // ---- newsletter checkbox in the participation form, only with the module FrontendNewsletter
+        if ($this->getNewsletterModule()) {
+            /** @var InputfieldCheckbox $f */
+            $f = $modules->get('InputfieldCheckbox');
+            $f->attr('name', 'newsletterOptIn');
+            $f->label = $this->_('Newsletter');
+            $f->label2 = $this->_('Show the newsletter checkbox in the participation form');
+            $f->description = $this->_('Voluntary checkbox of the module FrontendNewsletter, never preselected. If it is ticked, the participant is also registered for the default list of the newsletter and gets a separate confirmation email. The prize draw does not store whether it was ticked.');
+            $f->notes = $this->_('Own text for the privacy policy (tab "Privacy and deletion"): add the placeholder {newsletterrule} yourself. The sample text already contains it.');
+            $f->icon = 'newspaper-o';
+            $f->attr('checked', $this->get('newsletterOptIn') ? 'checked' : '');
+            $inputfields->add($f);
+        }
 
         // ---- shipping of the prizes: button "Prize sent" on the management page
         /** @var InputfieldCheckbox $f */
@@ -11307,7 +11384,7 @@ JS;
     {
         return [
             'general' => [$this->_('General'), ['senderEmail', 'senderName', 'returnEmail', 'organizer', 'adminRoles', 'supervisor', 'formatsFieldset'], 'cog'],
-            'participation' => [$this->_('Participation'), ['askGender', 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo', 'pageFieldset'], 'users'],
+            'participation' => [$this->_('Participation'), ['askGender', ...($this->getNewsletterModule() ? ['newsletterOptIn'] : []), 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo', 'pageFieldset'], 'users'],
             'draw' => [$this->_('Drawing'), ['drawReminderAfterHours', 'escalateAfterDays', 'fallbackDrawAfterDays'], 'random'],
             'shipping' => [$this->_('Prizes and shipping'), ['trackShipping', 'shippingMail', 'shipReminderDays', 'carriers', 'letterFieldset'], 'truck'],
             'mails' => [$this->_('Emails'), ['emailTemplate', 'emailLinkAnchor', 'mailTextsFieldset', 'batchFieldset'], 'envelope-o'],

@@ -53,9 +53,9 @@ $draw = $prizeDraw->getDraw();    // the draw page, e.g. for $draw->fpd_descript
 
 - before the start / after the end: a message instead of the form,
 - while running: the form (salutation, first name, last name, email, checkbox "I am at least x years old" (required) if a minimum age is set, prize question if set,
-  optional consent to the publication of the name as a winner, terms of participation (the page of the draw, otherwise
+  optional consent to the publication of the name as a winner, optional newsletter checkbox (see below), terms of participation (the page of the draw, otherwise
   the generated terms with the data protection notice), general privacy policy),
-  the CAPTCHA of FrontendForms stands before the three checkboxes; these get less space between them through the
+  the CAPTCHA of FrontendForms stands before these checkboxes; these get less space between them through the
   framework class of their wrapper (UIkit `uk-margin-small`, Bootstrap `mb-1`, Bulma `mb-2`; none/Pico unchanged)
   and the class `fpd-checkbox` for own CSS,
 - after submitting: a message; the participant gets an email with a confirmation link (double opt-in),
@@ -370,7 +370,7 @@ Partner prizes have neither field.
 if a confirmed prize has not been marked as sent after this number of days, the managers get an email with all open
 prizes of the draw and their personal link to the page (again every this number of days). The reminder before the
 automatic deletion contains the link too.
-`getLinkType()` returns `shipped` on this page.
+`getLinkType()` returns `shipped` on this page, and `partner` on the page that sends the winner data to a partner company.
 
 Field **Days to confirm the prize** of a draw: empty = 14 days, 0 = no confirmation (no link in the winner email).
 Not confirmed: a reminder 7 days after the winner email and a last one 2 days before the deadline. After the deadline
@@ -611,6 +611,22 @@ the template wins).
   liability for intent, gross negligence and injury to life, body or health unaffected, exclusion of legal recourse and the applicable law).
 - Own place on the site: `echo $prizeDraw->renderTerms($draw);` (hookable). CSS: `div.fpd-terms`.
 
+### Newsletter checkbox
+
+Optional, with the module FrontendNewsletter 0.21.0 or newer (not in `requires`). Module configuration > Participation >
+**Newsletter** (`newsletterOptIn`, off by default, only shown if FrontendNewsletter is installed and has `getOptIn()`).
+
+- The form gets the field `newsletter` between the consent to the publication and the terms: `getOptIn()` for the default
+  list, never preselected, not required. The dialog with the privacy notice of the newsletter is output after the form.
+- After the entry was saved, `subscribeOptIn()` gets the email address (logged-in users: the address of the account), the
+  first name, last name and salutation. FrontendNewsletter only uses what the newsletter asks for and sends its own
+  confirmation email. Not in the preview of a draft and not if the entry could not be saved.
+- Errors of FrontendNewsletter never affect the participation. The log `frontendprizedraw` gets the type and the place of
+  the error, without its message, because it could contain personal data.
+- The prize draw does not store whether the box was ticked. The data stays separate: deleting a draw or a participant
+  does not end the subscription, and vice versa.
+- Methods: `getNewsletterModule()` (null if not available), `hasNewsletterOptIn()`.
+
 ### Privacy policy
 
 Module configuration > **Privacy policy**: a section about the prize draws for the privacy policy of the site (not a
@@ -632,7 +648,7 @@ checked legally.**
 - **Own text for the privacy policy** (CKEditor, one tab per language as the terms): empty = the sample text in the
   language of the visitor; the sample text is shown below the field to copy it.
 - Placeholders: `{organizer}`, `{contactemail}`, `{deletiondays}`, and the sentences `{genderitem}`, `{ageitem}` (old name `{birthdateitem}` still works),
-  `{answeritem}`, `{extraitem}` (labels of the additional form fields), `{winneritem}` (postal address and phone of the winners), `{winnerrule}`, `{shippingrule}` (shipping company and tracking number, with "Mark prizes as sent"), `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`. A sentence is left out (also an empty list item)
+  `{answeritem}`, `{extraitem}` (labels of the additional form fields), `{winneritem}` (postal address and phone of the winners), `{winnerrule}`, `{shippingrule}` (shipping company and tracking number, with "Mark prizes as sent"), `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`, `{newsletterrule}` (newsletter checkbox, empty if the form does not show it; an own text needs the placeholder, it is not added automatically). A sentence is left out (also an empty list item)
   if no prize draw of the site needs it, e.g. the confirmation of the minimum age if no draw has one. Without any draw
   everything is mentioned.
 - **Page with the privacy policy** (optional): the page that outputs the data protection notice. The section "Data
@@ -793,7 +809,7 @@ The settings are grouped on seven tabs:
 | Tab | Settings |
 |---|---|
 | General | sender, email address for questions, organizer, roles of the managers, date, time and currency |
-| Participation | salutation, logged-in users, reminder to confirm, terms of participation, showing a draw on a page |
+| Participation | salutation, newsletter checkbox (only with FrontendNewsletter), logged-in users, reminder to confirm, terms of participation, showing a draw on a page |
 | Drawing | reminder to draw, informing the superusers, automatic draw |
 | Prizes and shipping | mark prizes as sent, shipping email, reminder, shipping companies, congratulation letter |
 | Emails | email template, jump mark of the links, texts of the emails, batches and cron job |

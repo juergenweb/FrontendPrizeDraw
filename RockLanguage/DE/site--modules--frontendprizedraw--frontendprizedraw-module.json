@@ -1557,7 +1557,7 @@
             "text": "Telefon: %s"
         },
         "4c4b153ab35bd60e87101aae8e60c662": {
-            "text": "{greeting}\n\nwie vereinbart übermittle ich die bereits bestätigten Adressen der Gewinner aus dem Gewinnspiel „{title}“, damit die Gewinne verschickt werden können:\n\n{winners}\n\n{pending}\n\nBitte verwende diese Daten nur für den Versand der Gewinne und lösche sie, sobald alles verschickt ist.\n\n{questions}\n\nVielen Dank für deine Unterstützung!\n\nLiebe Grüße"
+            "text": "{greeting}\n\nwie vereinbart übermittle ich die bereits bestätigten Adressen der Gewinner aus dem Gewinnspiel „{title}“, damit die Gewinne verschickt werden können:\n\n{winners}\n\n{pending}\n\nBitte verwenden Sie diese Daten nur für den Versand der Gewinne und löschen Sie sie, sobald alles verschickt ist.\n\n{questions}\n\nVielen Dank für Ihre Unterstützung!\n\nMit freundlichen Grüßen"
         },
         "9d571ddce21f52fd13fa79ea60fe384f": {
             "text": "Die Adressen der übrigen Gewinner übermittle ich, sobald diese ihren Gewinn ebenfalls bestätigt haben."
@@ -1569,13 +1569,13 @@
             "text": "Adressen der Gewinner"
         },
         "cf65030b6189e99bae24fac4083a7148": {
-            "text": "Wenn du Fragen hast, antworte einfach auf diese E-Mail."
+            "text": "Wenn Sie Fragen haben, antworten Sie einfach auf diese E-Mail."
         },
         "bc59df27a465108238814cf47d16a403": {
             "text": "%1$s oder %2$s"
         },
         "5f9f7079bc4a8fbd4774f7b8fc6ca4e1": {
-            "text": "Wenn du Fragen hast, schreib einfach an %s."
+            "text": "Wenn Sie Fragen haben, schreiben Sie einfach an %s."
         },
         "b368cb2f858adb941e43d28e40d42845": {
             "text": "Die Daten zu diesem Preis wurden bereits am %2$s von %3$s selbst an %1$s übermittelt."
@@ -2812,6 +2812,24 @@
         },
         "513d528c9a0e8ee73bdb3c71a3aa08eb": {
             "text": "Die Partner mit Anschrift und E-Mail-Adresse verwaltest du in der Gewinnspielverwaltung (Button „Partner“)."
+        },
+        "d550ebc5c8eeeed1d25c091439b79150": {
+            "text": "Wenn Sie die Newsletter-Checkbox ankreuzen, verwenden wir Ihre E-Mail-Adresse und, soweit der Newsletter danach fragt, Ihren Namen und Ihre Anrede auch für den Versand des Newsletters. Das ist freiwillig und hat keinen Einfluss auf die Teilnahme oder die Gewinnchance. Einzelheiten stehen in den Datenschutzhinweisen des Newsletters."
+        },
+        "25f922273da91173f693db76534f7b67": {
+            "text": "Mit der Newsletter-Checkbox im Teilnahmeformular (Reiter „Teilnahme“) braucht ein eigener Text auch den Platzhalter {newsletterrule}: Er wird nicht automatisch ergänzt."
+        },
+        "ffb7e666a70151215b4c55c6268d7d72": {
+            "text": "Newsletter"
+        },
+        "085a2b6192b625e5cb844e8f7a4c916e": {
+            "text": "Newsletter-Checkbox im Teilnahmeformular anzeigen"
+        },
+        "fd5fb122ee2e58bd7be7ae1773195291": {
+            "text": "Freiwillige Checkbox des Moduls FrontendNewsletter, nie vorausgewählt. Wird sie angekreuzt, wird der Teilnehmer auch für die Standardliste des Newsletters angemeldet und bekommt eine eigene Bestätigungsmail. Das Gewinnspiel speichert nicht, ob sie angekreuzt war."
+        },
+        "0c1f0ab012db11aeaf31807d61e37803": {
+            "text": "Eigener Text für die Datenschutzerklärung (Reiter „Datenschutz und Löschung“): Füge den Platzhalter {newsletterrule} selbst ein. Der Mustertext enthält ihn schon."
         }
     }
 }

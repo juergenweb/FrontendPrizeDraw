@@ -980,6 +980,15 @@ final class DrawingTest extends TestCase
             $this->assertStringContainsString($this->t('Do not publish my name', [], 'src/HideNameForm.php'), $html);
             $this->assertStringNotContainsString('fpd-withdraw-' . $draw->id, $html, 'only one form on the page');
             $this->assertSame('hidename', $module->getLinkType($draw));
+            // the links of the managers: mark prizes as sent, or send the winner data to a partner company
+            $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM);
+            $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, 'test');
+            $this->assertSame('shipped', $module->getLinkType($draw));
+            $get->set(\ProcessWire\FrontendPrizeDraw::PARTNER_PARAM, 1);
+            $this->assertSame('partner', $module->getLinkType($draw));
+            $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::PARTNER_PARAM);
+            $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM);
+            $get->set(\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM, $hideQuery[\ProcessWire\FrontendPrizeDraw::HIDENAME_PARAM]);
             $this->assertSame(1, (int)$module->participants()->get($draw->id, $id)['publish_consent'], 'opening the link changes nothing');
             $module->setPublishConsent($draw, $id, false);
             $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');

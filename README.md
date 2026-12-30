@@ -4,7 +4,7 @@ Prize draw module for ProcessWire, based on FrontendForms: participation form wi
 winner emails, confirmation of the prizes with postal address, shipping with tracking, statistics, reports, and
 everything the GDPR asks for (terms, privacy notice, deletion, data protection requests).
 
-Status: version 1.10.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
+Status: version 1.11.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
 [docs/reference.md](docs/reference.md).
 
 ## Contents
@@ -113,7 +113,15 @@ the answer to a data protection request, and are listed in the data protection n
 > minimisation, Art. 5 (1) (c)). Every additional field is personal data that you have to justify, list in the data
 > protection notice and delete again. Make fields required only if the draw cannot be carried out without them, and do
 > not use a checkbox for consents that have nothing to do with the prize draw (e.g. a newsletter) without a separate,
-> voluntary consent text: taking part must not depend on it.
+> voluntary consent text: taking part must not depend on it. For a newsletter use the checkbox below.
+
+**Newsletter checkbox** (optional, off by default): with the module FrontendNewsletter (0.21.0 or newer) the form can
+offer a voluntary checkbox for the newsletter, before the terms: configuration > Participation > *Show the newsletter
+checkbox in the participation form* (the setting is only shown if FrontendNewsletter is available). Text, privacy notice, storage and
+confirmation email come from FrontendNewsletter. The registration only happens after the entry was saved, and an error
+in it never affects the participation. The prize draw does not store whether the box was ticked, and the data stays
+separate: deleting a draw or a participant does not end the subscription, and vice versa. The privacy notice mentions
+it with `{newsletterrule}`; **add this placeholder to an own text yourself**.
 
 **Winners on the page**: place, "Max M." and prize, only with the consent of the winner, otherwise
 "Winner (anonymous)". The list stays after the deletion of the personal data (only place and short name).

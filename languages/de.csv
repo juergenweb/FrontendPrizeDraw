@@ -729,19 +729,19 @@ wie vereinbart übermittle ich die bereits bestätigten Adressen der Gewinner au
 
 {pending}
 
-Bitte verwende diese Daten nur für den Versand der Gewinne und lösche sie, sobald alles verschickt ist.
+Bitte verwenden Sie diese Daten nur für den Versand der Gewinne und löschen Sie sie, sobald alles verschickt ist.
 
 {questions}
 
-Vielen Dank für deine Unterstützung!
+Vielen Dank für Ihre Unterstützung!
 
-Liebe Grüße","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4c4b153ab35bd60e87101aae8e60c662"
+Mit freundlichen Grüßen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","4c4b153ab35bd60e87101aae8e60c662"
 "The addresses of the other winners will follow as soon as they have also confirmed their prize.","Die Adressen der übrigen Gewinner übermittle ich, sobald diese ihren Gewinn ebenfalls bestätigt haben.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9d571ddce21f52fd13fa79ea60fe384f"
 "Prizes from ""{title}"": addresses of the winners","Preise aus „{title}“: Adressen der Gewinner","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","c94a023efb3ab118c4a433f52e88fd8e"
 "Addresses of the winners","Adressen der Gewinner","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","6d468a35654f5067faa026cd6652e199"
-"If you have any questions, simply reply to this email.","Wenn du Fragen hast, antworte einfach auf diese E-Mail.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","cf65030b6189e99bae24fac4083a7148"
+"If you have any questions, simply reply to this email.","Wenn Sie Fragen haben, antworten Sie einfach auf diese E-Mail.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","cf65030b6189e99bae24fac4083a7148"
 "%1$s or %2$s","%1$s oder %2$s","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","bc59df27a465108238814cf47d16a403"
-"If you have any questions, simply write to %s.","Wenn du Fragen hast, schreib einfach an %s.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5f9f7079bc4a8fbd4774f7b8fc6ca4e1"
+"If you have any questions, simply write to %s.","Wenn Sie Fragen haben, schreiben Sie einfach an %s.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","5f9f7079bc4a8fbd4774f7b8fc6ca4e1"
 "The data for this prize has already been passed on to %1$s manually on %2$s by %3$s.","Die Daten zu diesem Preis wurden bereits am %2$s von %3$s selbst an %1$s übermittelt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","b368cb2f858adb941e43d28e40d42845"
 "The data for this prize has already been sent to %1$s (%4$s) automatically by email on %2$s by %3$s.","Die Daten zu diesem Preis wurden bereits am %2$s von %3$s automatisch per E-Mail an %1$s (%4$s) übermittelt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","c467683dd599c3b8748c6c88c5a32fa8"
 "This prize has already been passed on to %1$s on %2$s by %3$s.","Dieser Preis wurde bereits am %2$s von %3$s an %1$s weitergegeben.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","9755ebf999cad8bad54246d658c45d9d"
@@ -1412,6 +1412,12 @@ Verwende eine Adresse der Domain der Website, sonst landen die E-Mails eher im S
 "The prize is marked with the name of the company in the terms of participation, the company is named as recipient of the name and the postal address of the winner in the data protection notice.","Der Preis wird in den Teilnahmebedingungen mit dem Namen des Unternehmens gekennzeichnet, im Datenschutzhinweis wird das Unternehmen als Empfänger von Name und Postanschrift des Gewinners genannt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","109b25b49e0fbe8f7600cbf0017f6e9c"
 "Partner company","Partnerunternehmen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d6c60fa5afd10ee63488f05cc00d014c"
 "The partner companies with address and email address are managed in the prize draw management (button ""Partner companies"").","Die Partner mit Anschrift und E-Mail-Adresse verwaltest du in der Gewinnspielverwaltung (Button „Partner“).","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","513d528c9a0e8ee73bdb3c71a3aa08eb"
+"If you tick the newsletter checkbox, we also use your email address and, insofar as the newsletter asks for them, your name and your salutation to send you the newsletter. This is voluntary and has no influence on the participation or the chance of winning. Details can be found in the data protection notice of the newsletter.","Wenn Sie die Newsletter-Checkbox ankreuzen, verwenden wir Ihre E-Mail-Adresse und, soweit der Newsletter danach fragt, Ihren Namen und Ihre Anrede auch für den Versand des Newsletters. Das ist freiwillig und hat keinen Einfluss auf die Teilnahme oder die Gewinnchance. Einzelheiten stehen in den Datenschutzhinweisen des Newsletters.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","d550ebc5c8eeeed1d25c091439b79150"
+"With the newsletter checkbox in the participation form (tab ""Participation"") an own text also needs the placeholder {newsletterrule}: it is not added automatically.","Mit der Newsletter-Checkbox im Teilnahmeformular (Reiter „Teilnahme“) braucht ein eigener Text auch den Platzhalter {newsletterrule}: Er wird nicht automatisch ergänzt.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","25f922273da91173f693db76534f7b67"
+"Newsletter","Newsletter","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","ffb7e666a70151215b4c55c6268d7d72"
+"Show the newsletter checkbox in the participation form","Newsletter-Checkbox im Teilnahmeformular anzeigen","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","085a2b6192b625e5cb844e8f7a4c916e"
+"Voluntary checkbox of the module FrontendNewsletter, never preselected. If it is ticked, the participant is also registered for the default list of the newsletter and gets a separate confirmation email. The prize draw does not store whether it was ticked.","Freiwillige Checkbox des Moduls FrontendNewsletter, nie vorausgewählt. Wird sie angekreuzt, wird der Teilnehmer auch für die Standardliste des Newsletters angemeldet und bekommt eine eigene Bestätigungsmail. Das Gewinnspiel speichert nicht, ob sie angekreuzt war.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","fd5fb122ee2e58bd7be7ae1773195291"
+"Own text for the privacy policy (tab ""Privacy and deletion""): add the placeholder {newsletterrule} yourself. The sample text already contains it.","Eigener Text für die Datenschutzerklärung (Reiter „Datenschutz und Löschung“): Füge den Platzhalter {newsletterrule} selbst ein. Der Mustertext enthält ihn schon.","","site/modules/FrontendPrizeDraw/FrontendPrizeDraw.module","0c1f0ab012db11aeaf31807d61e37803"
 "Prize draws","Gewinnspiele","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","4c19861cadc541262bcd3646dd5887e4"
 "Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.","Alle Gewinnspiele von FrontendPrizeDraw an einem Ort verwalten. Wird automatisch installiert: Bitte FrontendPrizeDraw statt dieses Moduls installieren.","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","317d705141979c801808b6157038659b"
 "Manage prize draws (FrontendPrizeDraw)","Gewinnspiele verwalten (FrontendPrizeDraw)","","site/modules/FrontendPrizeDraw/ProcessFrontendPrizeDraw.module","1b39afd926358e2851b11eb393525668"

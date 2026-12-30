@@ -170,6 +170,32 @@ final class ParticipationTest extends TestCase
         }
     }
 
+    /** Withdrawn in the meantime, e.g. in a second tab: the message says so */
+    public function testWithdrawnInTheMeantime(): void
+    {
+        require_once dirname(__DIR__, 2) . '/src/WithdrawForm.php';
+        $draw = $this->createDraw();
+        $this->addParticipant($draw->id, 'fpd-withdraw@example.com');
+        $participant = $this->row($draw->id, 'fpd-withdraw@example.com');
+        $texts = [];
+        for ($i = 0; $i < 2; $i++) { // both forms were opened before the first one was sent
+            $form = new class ($draw, $participant, $this->module(), '/') extends \FrontendPrizeDraw\WithdrawForm {
+                public function isValid(): bool
+                {
+                    $this->alert->setText($this->getSuccessMsg()); // like FrontendForms
+                    $this->showForm = false;
+                    return true;
+                }
+            };
+            $texts[] = html_entity_decode($form->render(), ENT_QUOTES, 'UTF-8');
+            $this->assertSame($i === 0, $form->isWithdrawn());
+        }
+        $done = $this->t('Your participation has been withdrawn and your data has been deleted.', [], 'src/WithdrawForm.php');
+        $this->assertStringContainsString($done, $texts[0]);
+        $this->assertStringNotContainsString($done, $texts[1]);
+        $this->assertStringContainsString($this->t('Your participation has already been withdrawn.', [], 'src/WithdrawForm.php'), $texts[1]);
+    }
+
     public function testGuestsCanEnterTheirEmail(): void
     {
         $users = $this->api('users');

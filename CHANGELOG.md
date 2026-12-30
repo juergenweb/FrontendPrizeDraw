@@ -1,12 +1,20 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 (2026-12-30)
 
 ### Added
+- Optional newsletter checkbox in the participation form with the module FrontendNewsletter (0.21.0 or newer), off by default.
+- Data protection notice: placeholder `{newsletterrule}`. Own texts need it if the newsletter checkbox is shown.
 - Module configuration: organizer, data protection officer and data protection authority show the value of FrontendForms
   in light grey while the field is empty.
 
+### Changed
+- German email to the partner company in the "Sie" form.
+- `getLinkType()` returns `partner` on the page that sends the winner data to a partner company (own heading in the template).
+
 ### Fixed
+- Participation form: the preview of a draft and an entry that could not be saved no longer show "Thank you for taking part!".
+- Withdrawal: if the participation was withdrawn in the meantime (e.g. in a second tab), the message says so.
 - Data protection notice: the data protection officer is left out if it is the same contact as the organizer above it.
 
 ## 1.10.0 (2026-12-29)
