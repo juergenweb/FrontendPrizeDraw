@@ -57,7 +57,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.12.0',
+            'version' => '1.13.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             // access: superusers, role prizedraw-admin and the managers of at least one draw (see hasAccess())

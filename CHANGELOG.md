@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0 (2026-12-30)
+
+### Added
+- Terms of participation and data protection notice on the website: web and email addresses are clickable, email addresses
+  are protected against spambots. Needs FrontendForms 3.4.0 or newer, with older versions the texts stay as they are. The
+  PDF for data protection requests and the emails keep the normal addresses.
+
 ## 1.12.0 (2026-12-30)
 
 ### Added

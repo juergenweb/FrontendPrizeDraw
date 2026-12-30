@@ -237,7 +237,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.12.0',
+            'version' => '1.13.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -7961,7 +7961,7 @@ JS;
         }
         $html = Rules::replacePlaceholders($this->getTermsTemplate(), $this->getTermsPlaceholders($draw));
         $html = preg_replace('#<p>\s*</p>#', '', $html); // rules that do not apply to this draw
-        return '<div class="fpd-terms">' . $html . '</div>';
+        return '<div class="fpd-terms">' . $this->linkAddresses($html) . '</div>';
     }
 
     // ------------------------------------------------------------------ section "Prize draws" for the privacy policy of the site
@@ -8160,7 +8160,27 @@ JS;
         }
         $html = Rules::replacePlaceholders($template, $this->getPrivacyPlaceholders($page && $page->id ? $page : null));
         $html = preg_replace(['#<li>\s*</li>#', '#<p>\s*</p>#', '#<ul>\s*</ul>#'], '', $html); // sentences that do not apply
-        return '<div class="fpd-privacy">' . $html . '</div>';
+        return '<div class="fpd-privacy">' . $this->linkAddresses($html) . '</div>';
+    }
+
+    /** @var bool false while the data protection notice is rendered for the PDF: addresses stay as they are */
+    protected bool $linkAddresses = true;
+
+    /**
+     * Web and email addresses in the terms and the data protection notice as links, email addresses protected against
+     * spambots. FrontendForms does both (linkifyText(), 3.4.0 or newer); with an older version the text stays unchanged.
+     * Only for the output on the website, not for emails and PDF files.
+     * @param string $html
+     * @param object|null $forms only for tests, default: the module FrontendForms
+     * @return string
+     */
+    protected function linkAddresses(string $html, ?object $forms = null): string
+    {
+        if (!$this->linkAddresses) {
+            return $html;
+        }
+        $forms ??= $this->wire('modules')->get('FrontendForms');
+        return $forms && method_exists($forms, 'linkifyText') ? $forms->linkifyText($html) : $html;
     }
 
     /** Contact data for privacy notices: name in FrontendForms => own configuration field */
@@ -8633,7 +8653,12 @@ JS;
     {
         $entries ??= $this->getPrivacyRequestData($email);
         $draws = array_values(array_filter(array_map(fn($entry) => $entry['draw'], $entries), fn($draw) => $draw->id));
-        $notice = PrivacyReport::blocksFromHtml($this->renderDataPrivacy(count($draws) === 1 ? $draws[0] : null));
+        $this->linkAddresses = false; // readable addresses in the PDF, no "name [at] domain"
+        try {
+            $notice = PrivacyReport::blocksFromHtml($this->renderDataPrivacy(count($draws) === 1 ? $draws[0] : null));
+        } finally {
+            $this->linkAddresses = true;
+        }
         $texts = [
             'title' => $this->_('Information about the stored data'),
             'heading' => sprintf($this->_('Prize draws of %s: stored data'), $this->getOrganizerName()),

@@ -4,7 +4,7 @@ Prize draw module for ProcessWire, based on FrontendForms: participation form wi
 winner emails, confirmation of the prizes with postal address, shipping with tracking, statistics, reports, and
 everything the GDPR asks for (terms, privacy notice, deletion, data protection requests).
 
-Status: version 1.12.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
+Status: version 1.13.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
 [docs/reference.md](docs/reference.md).
 
 ## Contents
@@ -242,6 +242,9 @@ It follows what the draws really do: sentences such as `{ageitem}`, `{winneritem
 `{transportrule}` (transport and partner companies) are left out when no draw needs them. Further settings: storage
 period of the server logs, competent data protection authority, data protection officer, optional page with the privacy
 policy (linked from the terms).
+
+Web and email addresses in the terms and the data protection notice are clickable on the website, email addresses are
+protected against spambots. Needs FrontendForms 3.4.0 or newer; with an older version the texts stay as they are.
 
 **Contact data from FrontendForms**: if the organizer, the data protection officer or the authority is empty in this
 module, the value of FrontendForms (3.2.0 or newer, "Data privacy settings") is used. An own value always wins.

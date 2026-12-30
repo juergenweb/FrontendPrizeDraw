@@ -681,6 +681,11 @@ checked legally.**
 - The modal window with the generated terms (and the page with `?fpd_terms=1`) shows the data protection notice of the
   draw as its own section after the terms: `renderTermsAndPrivacy($draw)` (hookable); `renderTerms()` alone stays
   without it.
+- **Links**: `renderTerms()` and `renderDataPrivacy()` make web addresses (`https://`, `http://`, `www.`; new tab) and
+  email addresses clickable, also in own texts and the contact data. Email addresses are not in plain text in the
+  source code, without JavaScript `name [at] domain.at` is shown. FrontendForms 3.4.0 or newer does this
+  (`linkifyText()`), with an older version the texts stay as they are. The page needs a `</body>` tag, before it
+  FrontendForms adds its script. The PDF for a data protection request and the emails keep the normal addresses.
 - Only one draw: `renderDataPrivacy($draw)` (hookable). CSS: `div.fpd-privacy`. The text follows the draws and the
   configuration: if the page with the privacy policy is cached, clear its cache after a change.
 
