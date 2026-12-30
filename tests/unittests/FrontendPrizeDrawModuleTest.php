@@ -279,6 +279,7 @@ final class FrontendPrizeDrawModuleTest extends TestCase
     {
         $module = new FrontendPrizeDraw();
         $this->assertSame('inherit', $module->get('emailTemplate'), 'the email template of FrontendForms is used');
+        $this->assertSame('inherit', $module->get('emailAutoLink'), 'addresses are linked as set in FrontendForms');
         $this->assertSame('', $module->get('senderEmail'));
         $this->assertSame('', $module->get('returnEmail'), 'no address for returns by default');
     }

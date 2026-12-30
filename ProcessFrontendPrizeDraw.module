@@ -57,7 +57,7 @@ class ProcessFrontendPrizeDraw extends Process
             'title' => __('Prize draws', __FILE__),
             'summary' => __('Manage all prize draws of FrontendPrizeDraw in one place. Installed automatically: please install FrontendPrizeDraw instead of this module.', __FILE__),
             'author' => 'Jürgen Kern',
-            'version' => '1.11.0',
+            'version' => '1.12.0',
             'icon' => 'gift',
             'requires' => ['FrontendPrizeDraw'],
             // access: superusers, role prizedraw-admin and the managers of at least one draw (see hasAccess())
@@ -550,7 +550,7 @@ class ProcessFrontendPrizeDraw extends Process
     }
 
     /**
-     * Comparison of the draws on the overview page: participants and confirmed participants per draw
+     * Comparison of the draws on the statistics page: participants and confirmed participants per draw
      * @param PageArray $draws
      * @param array $live ParticipantRepository::statsForAllDraws()
      * @return string a card, empty with fewer than 2 draws with participants
@@ -788,10 +788,10 @@ class ProcessFrontendPrizeDraw extends Process
             $addButton = $this->linkButton($adminUrl . 'page/add/?parent_id=' . $parent->id . '&template_id=' . $template->id, $this->_('Add new prize draw'), 'plus', 'blue');
         }
 
-        $partnersButton = $isAdmin ? $this->linkButton('./partners/', $this->_('Partner companies'), 'handshake-o', 'slate', true) : '';
+        $tabs = $this->renderTabs('draws');
         if (!$draws->count()) {
-            return $this->card($this->_('Prize draws'), 'gift', 'blue',
-                '<p class="FpdCard__text">' . $this->_('There are no prize draws yet.') . '</p><div class="FpdActions">' . $addButton . $partnersButton . '</div>');
+            return $tabs . $this->card($this->_('Prize draws'), 'gift', 'blue',
+                '<p class="FpdCard__text">' . $this->_('There are no prize draws yet.') . '</p>' . ($addButton !== '' ? '<div class="FpdActions">' . $addButton . '</div>' : ''));
         }
 
         /** @var MarkupAdminDataTable $table */
@@ -848,12 +848,63 @@ class ProcessFrontendPrizeDraw extends Process
             . $this->badge($this->_('Confirmed'), 'blue', 'check') . ' '
             . $this->badge($this->_('Total'), 'slate', 'users') . '</p>';
 
-        $privacyButton = $module->canHandlePrivacyRequests() ? $this->linkButton('./privacy/', $this->_('Data protection requests'), 'shield', 'slate', true) : '';
-        return $this->renderTodos($draws)
-            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . '<div class="FpdActions">' . $addButton . $privacyButton . $partnersButton . '</div>',
-            $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'))
-            . $this->renderComparison($draws, $stats)
-            . ($isAdmin ? $this->renderPrizeValues($draws) : ''); // values of all draws and the year report
+        return $tabs . $this->renderTodos($draws)
+            . $this->card($this->_('Prize draws'), 'gift', 'blue', $table->render() . $legend . ($addButton !== '' ? '<div class="FpdActions">' . $addButton . '</div>' : ''),
+            $this->renderCronBadge() . ' ' . $this->badge(sprintf($this->_n('%d prize draw', '%d prize draws', $draws->count()), $draws->count()), 'blue'));
+    }
+
+    /**
+     * Menu above every page of the prize draw management, like in FrontendNewsletter. Everybody only sees the pages
+     * they may open; the module configuration is only for superusers.
+     * @param string $active draws, statistics, partners, privacy
+     * @return string
+     */
+    protected function renderTabs(string $active): string
+    {
+        $module = $this->prizeDraw();
+        $sanitizer = $this->wire('sanitizer');
+        $url = $module->getDrawsParent()->url;
+        $tabs = [
+            'draws' => [$url, $this->_('Prize draws')],
+            'statistics' => [$url . 'statistics/', $this->_('Statistics')],
+        ];
+        if ($module->isPrizeDrawAdmin()) {
+            $tabs['partners'] = [$url . 'partners/', $this->_('Partner companies')];
+        }
+        if ($module->canHandlePrivacyRequests()) {
+            $tabs['privacy'] = [$url . 'privacy/', $this->_('Data protection')];
+        }
+        if ($this->wire('user')->isSuperuser()) {
+            $tabs['settings'] = [$this->wire('config')->urls->admin . 'module/edit?name=FrontendPrizeDraw', $this->_('Settings')];
+        }
+        $out = '';
+        foreach ($tabs as $name => [$href, $label]) {
+            $out .= '<li' . ($name === $active ? ' class="uk-active"' : '') . '><a href="' . $sanitizer->entities($href) . '"'
+                . ($name === $active ? ' aria-current="page"' : '') . '>' . $sanitizer->entities($label) . '</a></li>';
+        }
+        return '<ul class="uk-tab FpdTabs">' . $out . '</ul>';
+    }
+
+    /**
+     * Statistics of all prize draws: comparison, and for prize draw administrators the prize values and the reports.
+     * Prize draw managers only see the comparison of the draws they manage.
+     * @return string
+     */
+    public function ___executeStatistics(): string
+    {
+        $module = $this->prizeDraw();
+        $draws = $module->getAccessibleDraws();
+        $this->headline($this->_('Statistics'));
+        if ($this->wire('breadcrumbs')) {
+            $this->breadcrumb('../', $this->_('Prize draws'));
+        }
+        $out = $this->renderComparison($draws, $module->participants()->statsForAllDraws())
+            . ($module->isPrizeDrawAdmin() ? $this->renderPrizeValues($draws) : ''); // values of all draws and the reports
+        if ($out === '') {
+            $out = $this->card($this->_('Statistics'), 'bar-chart', 'teal', '<p class="FpdCard__text">'
+                . $this->wire('sanitizer')->entities($this->_('There is nothing to compare yet: the comparison needs at least two prize draws with participants.')) . '</p>');
+        }
+        return $this->renderTabs('statistics') . $out;
     }
 
     /**
@@ -1867,7 +1918,7 @@ class ProcessFrontendPrizeDraw extends Process
         }
         $out .= $this->card($this->_('Delete personal data'), 'shield', 'red', $body, '', 'FpdCard--danger', 'gdpr');
 
-        return $out;
+        return $this->renderTabs('draws') . $out;
     }
 
     /**
@@ -2081,7 +2132,7 @@ class ProcessFrontendPrizeDraw extends Process
         foreach ($this->monthNames() as $number => $name) {
             $months .= '<option value="' . $number . '">' . $sanitizer->entities($name) . '</option>';
         }
-        return $out . '<form class="FpdPrizeValues__filter" method="get" action="./report/">'
+        return $out . '<form class="FpdPrizeValues__filter" method="get" action="../report/">'
             . '<label for="fpd-report-year">' . $sanitizer->entities($this->_('Year of the draw')) . '</label> '
             . '<select id="fpd-report-year" name="year" class="uk-select uk-form-small">' . $options . '</select> '
             . '<label for="fpd-report-month">' . $sanitizer->entities($this->_('Month')) . '</label> '
@@ -2290,7 +2341,7 @@ class ProcessFrontendPrizeDraw extends Process
         if ($this->wire('breadcrumbs')) {
             $this->breadcrumb('../', $this->_('Prize draws'));
         }
-        return $this->renderPartnersPage((int)$this->wire('input')->get('edit'));
+        return $this->renderTabs('partners') . $this->renderPartnersPage((int)$this->wire('input')->get('edit'));
     }
 
     /**
@@ -2439,7 +2490,7 @@ class ProcessFrontendPrizeDraw extends Process
         if ($this->wire('breadcrumbs')) {
             $this->breadcrumb('../', $this->_('Prize draws'));
         }
-        return $this->renderPrivacyPage((string)$this->wire('session')->getFor($this, 'privacyEmail'),
+        return $this->renderTabs('privacy') . $this->renderPrivacyPage((string)$this->wire('session')->getFor($this, 'privacyEmail'),
             (bool)$this->wire('session')->getFor($this, 'privacyPreview'));
     }
 

@@ -37,6 +37,33 @@ final class AdminPagesTest extends TestCase
         $this->assertStringContainsString('FrontendPrizeDraw.css', implode(' ', iterator_to_array($this->api('config')->styles)), 'admin styles are loaded');
     }
 
+    /** Menu above every page, comparison and prize values on their own page */
+    public function testMenuAndStatisticsPage(): void
+    {
+        $draw = $this->createDraw(['title' => 'FPD menu test']);
+        $process = $this->process();
+        $url = $this->api('modules')->get('FrontendPrizeDraw')->getDrawsParent()->url;
+        $overview = $process->execute();
+        foreach (['statistics/', 'partners/', 'privacy/'] as $path) {
+            $this->assertStringContainsString('href="' . $url . $path . '"', $overview, $path);
+        }
+        $this->assertStringContainsString('module/edit?name=FrontendPrizeDraw"', $overview, 'superuser: settings');
+        $this->assertStringNotContainsString('data-fpd-prizevalues=', $overview, 'moved to the statistics page');
+        $active = fn(string $path): string => '<li class="uk-active"><a href="' . $url . $path . '"';
+        $this->assertStringContainsString($active(''), $overview);
+        $statistics = $process->executeStatistics();
+        $this->assertStringContainsString($active('statistics/'), $statistics);
+        $this->assertStringContainsString('data-fpd-prizevalues=', $statistics);
+        $this->assertStringContainsString($active('partners/'), $process->executePartners());
+        $this->assertStringContainsString($active('privacy/'), $process->executePrivacy());
+        $this->api('input')->get->id = $draw->id;
+        try {
+            $this->assertStringContainsString($active(''), $process->executeDraw(), 'page of a draw');
+        } finally {
+            $this->api('input')->get->id = null;
+        }
+    }
+
     /** The card "To do" on the overview: what the managers have to do, with a link to the place */
     public function testToDoList(): void
     {
@@ -431,7 +458,7 @@ final class AdminPagesTest extends TestCase
         $other = $this->createDraw(['title' => 'FPD year report not drawn', 'fpd_start' => mktime(10, 0, 0, 6, 1, 2018), 'fpd_end' => mktime(10, 0, 0, 6, 20, 2018)]);
         try {
             $html = $this->process()->renderPrizeValues($pages->find('id=' . $draw->id . '|' . $other->id . ', include=all'));
-            $this->assertStringContainsString('action="./report/"', $html, 'export button on the overview');
+            $this->assertStringContainsString('action="../report/"', $html, 'export button on the statistics page');
             $this->assertStringContainsString('<option value="2018" selected>2018</option>', $html, 'only years with a draw');
 
             $this->assertStringContainsString('/FontFile2', $this->process()->buildYearReport(2018), 'the Unicode font is embedded');

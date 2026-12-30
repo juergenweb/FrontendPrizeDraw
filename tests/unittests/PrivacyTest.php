@@ -275,6 +275,7 @@ final class PrivacyTest extends TestCase
         $this->assertStringContainsString('<br>' . $escaped . '</p>', $module->renderPrivacyOfficerSection($this->draw(['fpd_organizer' => 'Sponsor'])));
         $this->assertStringContainsString('<p>' . $escaped . '</p>', $placeholders['authoritysection']);
         $this->assertStringNotContainsString('<script>', $this->render($module, $this->draw()));
+        $module->set('organizer', 'Verein Beispiel');
         $this->assertStringEndsWith("\nData protection officer:\n" . $text, $module->getPrivacyMailTexts()[1], 'text email: unchanged');
     }
 
@@ -298,6 +299,91 @@ final class PrivacyTest extends TestCase
         foreach (["$organizer\ndsb@example.com", "$organizer\nz. H. Erika Beispiel", "Erika Muster\nHauptstraße 5\n4020 Linz", "Max Muster\nHauptstraße 5\n4020 Linz\nTel.: 999"] as $officer) {
             $module->set('privacyOfficer', $officer);
             $this->assertStringContainsString('Data protection officer:', $this->render($module, $this->draw()), $officer);
+        }
+    }
+
+    /** Language => [heading of the officer, greeting at the end of the text] */
+    public static function mailLanguages(): array
+    {
+        return ['English' => ['en', 'Data protection officer:', 'Kind regards'], 'German' => ['de', 'Datenschutzbeauftragter:', 'Mit freundlichen Grüßen']];
+    }
+
+    /** Language => [label, sentence with an email address, sentence without one] */
+    public static function dataRequestSentences(): array
+    {
+        return [
+            'English' => ['en', 'Data access or deletion:', 'Simply send an email to the address given above.', 'Simply contact the address given above.'],
+            'German' => ['de', 'Datenauskunft oder Löschung:', 'Schreiben Sie dafür einfach eine E-Mail an die oben genannte Adresse.', 'Wenden Sie sich dafür einfach an die oben genannte Adresse.'],
+        ];
+    }
+
+    /** Sentence below the rights: by email, without an email address of the organizer only the address, otherwise nothing */
+    #[\PHPUnit\Framework\Attributes\DataProvider('dataRequestSentences')]
+    public function testDataRequestSentence(string $language, string $label, string $byEmail, string $byAddress): void
+    {
+        $this->setFrontendForms([]);
+        $module = $this->translatedModule($language);
+        $end = fn(string $sentence): string => "</ul><p><strong>$label</strong> $sentence</p>";
+        $module->set('organizer', "Verein Beispiel\nHauptstraße 1, 4020 Linz\nE-Mail: verein@example.com");
+        $this->assertStringEndsWith($end($byEmail), $this->render($module, $this->draw()), 'below the rights');
+        $module->set('organizer', "Verein Beispiel\nHauptstraße 1, 4020 Linz");
+        $this->assertStringEndsWith($end($byAddress), $this->render($module, $this->draw()));
+        $this->assertStringEndsWith($end($byEmail), $this->render($module, $this->draw(['fpd_organizer' => "Sponsor\nsponsor@example.com"])), 'organizer of the draw');
+
+        $module->set('organizer', '');
+        $html = $this->render($module, $this->draw());
+        $this->assertStringNotContainsString($label, $html, 'only the sender name: no sentence');
+        $this->assertStringEndsWith('</li></ul>', $html, 'no empty paragraph');
+        $this->setFrontendForms(['operator' => "Betreiber\nbetreiber@example.com"]);
+        $this->assertStringEndsWith($end($byEmail), $this->render($module, $this->draw()), 'operator of FrontendForms');
+
+        $module->set('privacyTemplate', '<p>Own text</p>');
+        $this->assertSame('<p>Own text</p>', $this->render($module, $this->draw()), 'an own text stays unchanged');
+        $module->set('privacyTemplate', '<p>{datarequestrule}</p>');
+        $this->assertSame("<p><strong>$label</strong> $byEmail</p>", $this->render($module, $this->draw()), 'placeholder in an own text');
+    }
+
+    /** The module with the English texts or the German translations of the language file */
+    private function translatedModule(string $language): FrontendPrizeDraw
+    {
+        $module = new class extends FrontendPrizeDraw {
+            public array $translations = [];
+            public function _($text) { return $this->translations[md5($text)]['text'] ?? $text; }
+        };
+        if ($language === 'de') {
+            $file = dirname(__DIR__, 2) . '/RockLanguage/DE/site--modules--frontendprizedraw--frontendprizedraw-module.json';
+            $module->translations = json_decode((string)file_get_contents($file), true)['translations'];
+        }
+        $module->set('senderName', 'Beispiel GmbH');
+        return $module;
+    }
+
+    /** End of the email to a data protection request: officer with heading, otherwise only the organizer, otherwise nothing */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mailLanguages')]
+    public function testEndOfThePrivacyMail(string $language, string $heading, string $greeting): void
+    {
+        $module = $this->translatedModule($language);
+        $end = function () use ($module, $greeting): string {
+            $body = $module->getPrivacyMailTexts()[1];
+            $this->assertStringContainsString("\n\n" . $greeting, $body);
+            return substr($body, strrpos($body, $greeting) + strlen($greeting));
+        };
+        foreach (['own values' => true, 'values of FrontendForms' => false] as $label => $own) {
+            $set = function (string $organizer, string $officer) use ($module, $own): void {
+                $this->setFrontendForms($own ? [] : ['operator' => $organizer, 'privacyofficer' => $officer]);
+                $module->set('organizer', $own ? $organizer : " \r\n ");
+                $module->set('privacyOfficer', $own ? $officer : ' ');
+            };
+            $set("Verein\nLinz", "Mag. Schutz\ndsb@example.com");
+            $this->assertSame("\n\n$heading\nMag. Schutz\ndsb@example.com", $end(), "$label: officer");
+            $set("Verein\nLinz", '');
+            $this->assertSame("\n\nVerein\nLinz", $end(), "$label: only the organizer, no heading");
+            $set("Verein\nLinz", "Verein\n\nlinz\nÖsterreich");
+            $this->assertSame("\n\nVerein\nLinz", $end(), "$label: the same contact, only the organizer");
+            $set("Verein\nLinz", "Verein\nLinz\ndsb@example.com");
+            $this->assertSame("\n\n$heading\nVerein\nLinz\ndsb@example.com", $end(), "$label: another email address, officer");
+            $set('', '');
+            $this->assertSame('', $end(), "$label: nothing, no empty lines");
         }
     }
 

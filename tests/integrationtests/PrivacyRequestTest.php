@@ -97,10 +97,23 @@ final class PrivacyRequestTest extends TestCase
             $module->set('privacyOfficer', "Mag. Daten Schutz\nRing 1, 1010 Wien\ndsb@example.com");
             $body = $module->getPrivacyMailTexts()[1];
             $this->assertStringEndsWith("\n\n" . $this->t('Data protection officer:') . "\nMag. Daten Schutz\nRing 1, 1010 Wien\ndsb@example.com", $body);
-            // without one the organizer of the prize draws is the data protection officer
+            // without one only the organizer, without the heading
             $module->set('privacyOfficer', '');
             $module->set('organizer', "Verein Beispiel\r\nHauptstraße 1, 4020 Linz");
-            $this->assertStringEndsWith("\n\n" . $this->t('Data protection officer:') . "\nVerein Beispiel\nHauptstraße 1, 4020 Linz", $module->getPrivacyMailTexts()[1]);
+            $this->assertStringEndsWith("\n\nVerein Beispiel\nHauptstraße 1, 4020 Linz", $module->getPrivacyMailTexts()[1]);
+            // the same in every language of the site, also for the values of FrontendForms
+            foreach ([['organizer' => 'Verein Beispiel', 'operator' => ''], ['organizer' => '', 'operator' => 'Verein Beispiel'], ['organizer' => '', 'operator' => '']] as $case) {
+                $module->set('organizer', $case['organizer']);
+                $this->setFrontendFormsContacts(['operator' => $case['operator']]);
+                foreach ($this->api('languages') ?: [0] as $language) {
+                    $body = $module->inLanguage($language ? (int)$language->id : 0, fn(): string => $module->getPrivacyMailTexts()[1]);
+                    $this->assertStringNotContainsString('Data protection officer', $body);
+                    $this->assertStringNotContainsString('Datenschutzbeauftragter', $body);
+                    $this->assertSame(rtrim($body), $body, 'no empty lines at the end');
+                    $this->assertSame(array_filter($case) ? 1 : 0, substr_count($body, "\n\nVerein Beispiel"));
+                }
+            }
+            $this->setFrontendFormsContacts();
 
             // an own data protection notice without the placeholder: the officer is added at the end
             $module->set('privacyOfficer', 'Mag. Daten Schutz');

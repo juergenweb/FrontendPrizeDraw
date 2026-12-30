@@ -265,7 +265,13 @@ final class AdminAccessTest extends TestCase
             $overview = $process->execute();
             $this->assertStringContainsString('./draw/?id=' . $own->id . '"', $overview, 'the own draw in the list');
             $this->assertStringNotContainsString('./draw/?id=' . $foreign->id . '"', $overview, 'not the others');
-            $this->assertStringNotContainsString('./partners/', $overview, 'no partner companies');
+            $this->assertStringContainsString('/statistics/"', $overview, 'menu: statistics');
+            foreach (['/partners/"', '/privacy/"', 'module/edit'] as $link) {
+                $this->assertStringNotContainsString($link, $overview, "not in the menu: $link");
+            }
+            $statistics = $process->executeStatistics();
+            $this->assertStringNotContainsString('data-fpd-prizevalues=', $statistics, 'no prize values');
+            $this->assertStringNotContainsString('report/"', $statistics, 'no reports');
             $this->assertStringNotContainsString('page/add/', $overview, 'no new draws');
 
             // the module configuration: only superusers

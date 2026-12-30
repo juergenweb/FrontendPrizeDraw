@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.12.0 (2026-12-30)
+
+### Added
+- Data protection notice, sample text: sentence below the rights on how to ask for the stored data or the deletion.
+  Own texts stay unchanged and can use the placeholder `{datarequestrule}`.
+- Module configuration > Emails: "Link addresses in emails" makes web and email addresses in all emails of the module
+  clickable. Like FrontendForms (default), always or never. Needs FrontendForms 3.3.0 or newer, older versions ignore it.
+- Setup > Prize draws: menu above every page (Prize draws, Statistics, Partner companies, Data protection, Settings), like
+  in FrontendNewsletter. Everybody only sees the pages they may open.
+
+### Changed
+- Comparison, prize values and PDF reports moved from the overview to the new page "Statistics". The buttons "Partner
+  companies" and "Data protection requests" below the list are now in the menu.
+
+### Fixed
+- Email with the answer to a data protection request: without a data protection officer the organizer is shown without
+  the heading "Data protection officer:"; without both nothing is added. The same contact in both fields counts as no
+  data protection officer, as in the data protection notice.
+
 ## 1.11.0 (2026-12-30)
 
 ### Added

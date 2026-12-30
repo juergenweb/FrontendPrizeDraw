@@ -180,6 +180,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'privacyPage' => 0, // page with the privacy policy ({privacyrule} in the terms links to it), 0 = no link
             'serverLogDays' => 0, // days after which the hoster deletes the server logs (0 = no number in the data protection notice)
             'emailTemplate' => 'inherit', // email template of FrontendForms
+            'emailAutoLink' => 'inherit', // link addresses in emails: inherit (setting of FrontendForms), on, off
             'emailLinkAnchor' => '', // id the links in the emails jump to (empty: the wrapper of the draw)
             'pageTemplate' => '', // template of the pages created with a draw (empty: the only template with the field "Prize draw")
             'pageParent' => 0, // parent of the pages created with a draw (0: the home page)
@@ -236,7 +237,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.11.0',
+            'version' => '1.12.0',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -5950,10 +5951,26 @@ JS;
         // FrontendForms renders the HTML template only for mails that belong to a form. In the admin
         // (winner emails) no form exists, so assign the mail to a form that is used for emails only.
         $mail->useForm($this->mailForm());
+        $this->applyAutoLink($mail);
         foreach ($attachments as $file => $filename) {
             $mail->attachment($file, $filename);
         }
         return (bool)$mail->send();
+    }
+
+    /**
+     * Make web and email addresses in the HTML version of an email clickable (or not), as set in the module configuration.
+     * FrontendForms does the linking (3.3.0 or newer adds autoLink() to WireMail); without this method nothing happens.
+     * @param WireMail $mail
+     * @return void
+     */
+    protected function applyAutoLink(WireMail $mail): void
+    {
+        if (!$mail->hasHook('autoLink()')) {
+            return;
+        }
+        $mode = (string)$this->get('emailAutoLink');
+        $mail->autoLink(in_array($mode, ['on', 'off'], true) ? $mode : 'inherit');
     }
 
     /**
@@ -8025,7 +8042,8 @@ JS;
             . $li($this->_('Right to object to the processing of personal data according to Art. 21 GDPR, insofar as the processing is based on Art. 6 (1) (f) GDPR (legitimate interests)'))
             . $li($this->_('Right to withdraw a consent given, Art. 7 (3) GDPR'))
             . $li($this->_('Right to lodge a complaint with the competent supervisory authority, Art. 77 GDPR'))
-            . '</ul>';
+            . '</ul>'
+            . '<p>{datarequestrule}</p>';
     }
 
     /**
@@ -8115,6 +8133,7 @@ JS;
                     implode('; ', $facts['partners']))))),
             'reminderrule' => $this->getReminderAfterHours() > 0
                 ? $e($this->_('If you do not confirm your email address, you get one reminder; after that you get no more emails about this registration.')) : '',
+            'datarequestrule' => $this->renderDataRequestSentence($draw),
             'newsletterrule' => $this->hasNewsletterOptIn()
                 ? $e($this->_('If you tick the newsletter checkbox, we also use your email address and, insofar as the newsletter asks for them, your name and your salutation to send you the newsletter. This is voluntary and has no influence on the participation or the chance of winning. Details can be found in the data protection notice of the newsletter.')) : '',
             'deletionrule' => $deleteDays > 0
@@ -8247,6 +8266,23 @@ JS;
         $sanitizer = $this->wire('sanitizer');
         return '<h3>' . $sanitizer->entities($this->_('Competent data protection authority:')) . '</h3>'
             . '<p>' . nl2br($sanitizer->entities($authority), false) . '</p>';
+    }
+
+    /**
+     * Sentence below the rights in the data protection notice: how to ask for the stored data or the deletion
+     * @param Page|null $draw null: all prize draws
+     * @return string HTML, '' without an organizer (the sender name alone is no address to write to)
+     */
+    protected function renderDataRequestSentence(?Page $draw = null): string
+    {
+        $organizer = ($draw ? trim((string)$draw->getUnformatted('fpd_organizer')) : '') ?: $this->getPrivacyContact('operator');
+        if ($organizer === '') {
+            return '';
+        }
+        $e = fn(string $text) => $this->wire('sanitizer')->entities(html_entity_decode($text, ENT_QUOTES, 'UTF-8'));
+        return '<strong>' . $e($this->_('Data access or deletion:')) . '</strong> ' . $e(preg_match('/[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/u', $organizer)
+            ? $this->_('Simply send an email to the address given above.')
+            : $this->_('Simply contact the address given above.'));
     }
 
     /**
@@ -8653,12 +8689,16 @@ JS;
      */
     public function getPrivacyMailTexts(): array
     {
-        // the data protection officer (own field, otherwise FrontendForms) after the greeting, without one the organizer
-        $officer = $this->getPrivacyOfficer() ?: trim(str_replace("\r\n", "\n", $this->getOrganizer()));
+        // after the greeting: the data protection officer with heading, without one only the organizer (the organizer is
+        // not the data protection officer), without both nothing (own fields, otherwise FrontendForms); the same contact
+        // in both fields counts as no data protection officer, as in the data protection notice
+        $officer = $this->getPrivacyContact('privacyofficer');
+        $organizer = $this->getPrivacyContact('operator');
+        $contact = $officer !== '' && !Rules::sameContact($organizer, $officer) ? $this->_('Data protection officer:') . "\n" . $officer : $organizer;
         return [
             $this->_('Your request: your data from our prize draws'),
             $this->_("Hello,\n\nas requested, you find attached all personal data that we store about your email address from our prize draws, as PDF file and as JSON file (machine-readable).\n\nThe PDF also contains the data protection notice with the purposes, the legal bases, the recipients, the storage period and your rights.\n\nIf you have questions or want your data to be deleted, simply reply to this email.\n\nKind regards")
-                . ($officer !== '' ? "\n\n" . $this->_('Data protection officer:') . "\n" . $officer : ''),
+                . ($contact !== '' ? "\n\n" . $contact : ''),
         ];
     }
 
@@ -10636,7 +10676,8 @@ JS;
         $f->label = $this->_('Own text for the privacy policy');
         $f->description = $this->_('Leave empty to use the sample text below (in the language of the visitor). On multi-language sites there is one tab per language; an empty language uses the text of the default language.');
         $f->notes = $this->_('Placeholders: {organizer}, {contactemail}, {deletiondays}, {authority}, {authoritysection} (heading and authority, empty without one), {privacyofficer}, {privacyofficersection} (data protection officer with label, empty without one), the sentence {eurule} (processing outside the EU only according to Art. 44 et seq. GDPR), and the sentences {genderitem}, {ageitem}, {answeritem}, {extraitem}, {winneritem}, {winnerrule}, {shippingrule}, {transportrule}, {reminderrule}, {deletionrule}, {logrule}, which are left out if no prize draw needs them. Without {authority} or {authoritysection} the section with the authority is added at the end, the same applies to the data protection officer.')
-            . ' ' . $this->_('With the newsletter checkbox in the participation form (tab "Participation") an own text also needs the placeholder {newsletterrule}: it is not added automatically.');
+            . ' ' . $this->_('With the newsletter checkbox in the participation form (tab "Participation") an own text also needs the placeholder {newsletterrule}: it is not added automatically.')
+            . ' ' . $this->_('The sentence about data access and deletion below the rights is not added to an own text automatically: add it yourself, for example with the placeholder {datarequestrule}. It is empty if no organizer is entered.');
         $f->attr('rows', 12);
         $this->setConfigLanguageValues($f, 'privacyTemplate');
         $fs->add($f);
@@ -10657,7 +10698,7 @@ JS;
         $f->attr('name', 'privacyOfficer');
         $f->label = $this->_('Data protection officer');
         $f->description = $this->_('Name, address, email address and phone number of the data protection officer.');
-        $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('Shown in the data protection notice below the contact for data protection requests and added after the greeting of the email to a data protection request. Empty in both: the organizer of the prize draws is also the data protection officer; the email then shows the organizer (tab "General").');
+        $f->notes = $this->_('Leave empty to use the value from FrontendForms (Data privacy settings). A value entered here overrides it.') . ' ' . $this->_('Shown in the data protection notice below the contact for data protection requests and added after the greeting of the email to a data protection request. Empty in both: no section in the notice, and the email only shows the organizer (tab "General") without this heading.');
         $f->attr('rows', 4);
         $this->setConfigLanguageValues($f, 'privacyOfficer');
         $this->setContactPlaceholders($f, 'privacyofficer');
@@ -10708,6 +10749,19 @@ JS;
             $f->addOption('inherit', $this->_('Inherit from FrontendForms'));
         }
         $f->attr('value', $this->get('emailTemplate') ?: 'inherit');
+        $inputfields->add($f);
+
+        /** @var InputfieldRadios $f */
+        $f = $modules->get('InputfieldRadios');
+        $f->attr('name', 'emailAutoLink');
+        $f->label = $this->_('Link addresses in emails');
+        $f->description = $this->_('Make web addresses (http://, https://, www.) and email addresses in the text of all emails of the prize draws clickable. Existing links and the plain text version stay unchanged.');
+        $f->notes = $this->_('Needs FrontendForms 3.3.0 or newer. With an older version this setting has no effect.');
+        $f->addOption('inherit', $this->_('Like the setting in FrontendForms'));
+        $f->addOption('on', $this->_('Yes, always'));
+        $f->addOption('off', $this->_('No, never'));
+        $f->optionColumns = 1;
+        $f->attr('value', in_array($this->get('emailAutoLink'), ['on', 'off'], true) ? $this->get('emailAutoLink') : 'inherit');
         $inputfields->add($f);
 
         /** @var InputfieldText $f */
@@ -11049,6 +11103,7 @@ JS;
             'privacyOfficer' => ['user-secret', 'pink'],
             'privacySample' => ['file-text-o', 'pink'],
             'emailTemplate' => ['envelope-o', 'teal'],
+            'emailAutoLink' => ['link', 'teal'],
             'selectFieldInfo' => ['gift', 'cyan'],
             'pageFieldset' => ['file-o', 'cyan'],
             'adminRoles' => ['user-circle', 'indigo'],
@@ -11387,7 +11442,7 @@ JS;
             'participation' => [$this->_('Participation'), ['askGender', ...($this->getNewsletterModule() ? ['newsletterOptIn'] : []), 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo', 'pageFieldset'], 'users'],
             'draw' => [$this->_('Drawing'), ['drawReminderAfterHours', 'escalateAfterDays', 'fallbackDrawAfterDays'], 'random'],
             'shipping' => [$this->_('Prizes and shipping'), ['trackShipping', 'shippingMail', 'shipReminderDays', 'carriers', 'letterFieldset'], 'truck'],
-            'mails' => [$this->_('Emails'), ['emailTemplate', 'emailLinkAnchor', 'mailTextsFieldset', 'batchFieldset'], 'envelope-o'],
+            'mails' => [$this->_('Emails'), ['emailTemplate', 'emailAutoLink', 'emailLinkAnchor', 'mailTextsFieldset', 'batchFieldset'], 'envelope-o'],
             'privacy' => [$this->_('Privacy and deletion'), ['deleteAfterDays', 'deleteUnsentAfterDays', 'privacyFieldset'], 'shield'],
             'reports' => [$this->_('Reports and limits'), ['reportsFieldset', 'prizeLimitFieldset'], 'bar-chart'],
         ];

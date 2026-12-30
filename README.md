@@ -4,7 +4,7 @@ Prize draw module for ProcessWire, based on FrontendForms: participation form wi
 winner emails, confirmation of the prizes with postal address, shipping with tracking, statistics, reports, and
 everything the GDPR asks for (terms, privacy notice, deletion, data protection requests).
 
-Status: version 1.11.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
+Status: version 1.12.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
 [docs/reference.md](docs/reference.md).
 
 ## Contents
@@ -140,6 +140,7 @@ clears their template cache and ProCache (hook `clearPageCaches` for other pages
 
 Setup > Prize draws lists all draws with their state and starts with the card **To do**: per draw what the managers
 have to do now (draw, notify, check failed emails, send prizes) and what they wait for, each with a button to the place.
+The menu above leads to **Statistics**, **Partner companies**, **Data protection** and **Settings** (depending on the access).
 
 **Page editor** (what the draw *is*): period, prizes, question, managers, email texts, test emails, in groups. Its tab
 **Management** links to the actions. **Management page** (what *happens*): click the title in the list.
@@ -203,6 +204,8 @@ to decline the prize (the place is drawn again at once). A confirmed prize can n
 - **Address for returns and questions**: Return-Path and Reply-To of all emails, `{contactemail}`. Use addresses of
   the domain of the site (SPF/DMARC).
 - **Email template** of FrontendForms (configurable).
+- **Link addresses in emails**: web and email addresses in the text become clickable. Like the setting in FrontendForms
+  (default), always or never. Needs FrontendForms 3.3.0 or newer.
 
 ### Cron job
 
@@ -248,7 +251,7 @@ statistics and the short names of the winners stay. The deletion waits for the d
 confirmations and (with *Mark prizes as sent*) the shipping; meanwhile the data of the others is anonymized. If only
 the shipping is missing, the managers are reminded and the data is deleted anyway after 30 more days.
 
-**Data protection requests** (Setup > Prize draws > *Data protection requests*; superusers and permission
+**Data protection requests** (Setup > Prize draws > *Data protection*; superusers and permission
 `fpd-privacy`): search an email address in all draws and
 
 - **answer** (Art. 15 GDPR): PDF with the data and the privacy notice, JSON (Art. 20), download or send by email
@@ -263,7 +266,7 @@ Logged with a code instead of the address. `getPrivacyRequestData()`, `buildPriv
 
 - **Statistics** per draw: confirmation rate, correct answers, registrations per day and time, answers, pages, total
   prize value (charts of `FrontendForms\Chart` with a table each). They stay after the deletion. `getStatistics($draw)`.
-- **Overview**: comparison of the newest draws and the prize values per year.
+- **Setup > Prize draws > Statistics**: comparison of the newest draws and the prize values per year.
 - **Year and month report** as PDF (drawn prizes and values), downloadable or sent by email on the 1st of each month.
 - **Warning threshold** for the drawn prizes per year (e.g. for taxes or permits), with an early warning.
 - Date, time, time zone and currency are configurable, so the module also works outside the euro area.

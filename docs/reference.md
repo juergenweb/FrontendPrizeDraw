@@ -285,7 +285,7 @@ shipping" at "Prize confirmed" and "Reminders to confirm the prize"). The list o
 "no shipping"; `$module->isShippedPlace($draw, $place)` and `$module->shippingOfPrizes($draw)` (all, none, some).
 
 **Prizes sent by a partner company** (cooperation): the partner companies are managed on the page **Partner companies**
-of the prize draw management (button next to "Data protection requests"; name, address, optional email address, optional contact person with salutation, first and last name for the salutation
+of the prize draw management (menu above the list of the draws; name, address, optional email address, optional contact person with salutation, first and last name for the salutation
 of the email to the partner ("Hello Mr Muster,", without a name "Hello,"; `partnerGreeting($partner)`; questions go to
 the managers of the prize draw, `partnerQuestionsText($draw)`); a
 partner can only be deleted while no prize uses it, changes apply to every draw). At the prize, check **Shipping by a
@@ -648,7 +648,7 @@ checked legally.**
 - **Own text for the privacy policy** (CKEditor, one tab per language as the terms): empty = the sample text in the
   language of the visitor; the sample text is shown below the field to copy it.
 - Placeholders: `{organizer}`, `{contactemail}`, `{deletiondays}`, and the sentences `{genderitem}`, `{ageitem}` (old name `{birthdateitem}` still works),
-  `{answeritem}`, `{extraitem}` (labels of the additional form fields), `{winneritem}` (postal address and phone of the winners), `{winnerrule}`, `{shippingrule}` (shipping company and tracking number, with "Mark prizes as sent"), `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`, `{newsletterrule}` (newsletter checkbox, empty if the form does not show it; an own text needs the placeholder, it is not added automatically). A sentence is left out (also an empty list item)
+  `{answeritem}`, `{extraitem}` (labels of the additional form fields), `{winneritem}` (postal address and phone of the winners), `{winnerrule}`, `{shippingrule}` (shipping company and tracking number, with "Mark prizes as sent"), `{transportrule}` (transport company and partner companies), `{reminderrule}`, `{deletionrule}`, `{logrule}`, `{eurule}`, `{newsletterrule}` (newsletter checkbox, empty if the form does not show it; an own text needs the placeholder, it is not added automatically), `{datarequestrule}` (how to ask for the stored data or the deletion: by email if the organizer has an email address, otherwise at the address, empty without an organizer; own texts have to add it themselves). A sentence is left out (also an empty list item)
   if no prize draw of the site needs it, e.g. the confirmation of the minimum age if no draw has one. Without any draw
   everything is mentioned.
 - **Page with the privacy policy** (optional): the page that outputs the data protection notice. The section "Data
@@ -670,7 +670,8 @@ checked legally.**
 - **Data protection officer** (textarea, optional, one tab per language): shown below the contact for data protection
   requests (`{privacyofficersection}`, or the value alone with `{privacyofficer}`) and after the greeting of the email to
   a data protection request. Empty: the officer of FrontendForms, without one no section in the notice, and the email
-  shows the organizer. The notice also leaves the section out if it is the same contact as the organizer shown above
+  only shows the organizer (own value or FrontendForms) without the heading (also if both are the same contact),
+  without both nothing. The notice also leaves the section out if it is the same contact as the organizer shown above
   (a country in an own line does not matter).
 - **Contact data from FrontendForms**: `$module->getPrivacyContact($name)` (`operator` = organizer, `privacyofficer`,
   `authority`) returns the own value (language of the user, then the default language), only without one the value of
@@ -731,7 +732,7 @@ statistics stay. They contain no names, email addresses or free text answers. In
 `ProcessFrontendPrizeDraw::renderStatistics`.
 
 The statistics also show the total value of all prizes (field "Prize value" of every prize, whole amounts in the currency of the configuration; a prize for
-several places counts once per place). The overview of all prize draws has the card "Prize values": a bar chart with
+several places counts once per place). The page **Statistics** (menu of Setup > Prize draws) has the card "Prize values": a bar chart with
 the total value per prize draw, a filter for the year (year of the start of participation) and the number of prize
 draws, the total value and the average value per prize draw. Own markup: hook
 `ProcessFrontendPrizeDraw::renderPrizeValues`.
@@ -779,7 +780,7 @@ The page of the draw shows the date of the deletion. In code: `$module->runAutom
 
 ### Data protection requests (access and erasure)
 
-Setup > Prize draws > **Data protection requests** (button below the list of the draws; superusers and users with the
+Setup > Prize draws > **Data protection** (menu above the list of the draws; superusers and users with the
 role `prizedraw-admin` and the permission `fpd-privacy`): enter the email address of the person (variants with "+..." or
 dots at Gmail are found too) and see all stored data in all prize draws, one card per draw.
 

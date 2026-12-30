@@ -2168,8 +2168,8 @@
         "408d1bf86765f677dd729bc894de5b80": {
             "text": "Name, Adresse, E-Mail-Adresse und Telefonnummer des Datenschutzbeauftragten."
         },
-        "86de40d425b63e0287a01016c62daa59": {
-            "text": "Wird im Datenschutzhinweis unter dem Kontakt für Datenschutzanfragen angezeigt und in der E-Mail zu einer Datenschutzanfrage nach der Grußformel angefügt. Beides leer: Der Veranstalter der Gewinnspiele ist zugleich Datenschutzbeauftragter, die E-Mail zeigt dann den Veranstalter (Tab „Allgemein“)."
+        "b1c9d0e6b852d6124bee4ea5eb698d12": {
+            "text": "Wird im Datenschutzhinweis unter dem Kontakt für Datenschutzanfragen angezeigt und in der E-Mail zu einer Datenschutzanfrage nach der Grußformel angefügt. Beides leer: Im Datenschutzhinweis entfällt der Abschnitt, und die E-Mail zeigt nur den Veranstalter (Tab „Allgemein“) ohne diese Überschrift."
         },
         "386bc3d6ad8adb315ba3d8675d1ac7e5": {
             "text": "Seite mit der Datenschutzerklärung"
@@ -2819,6 +2819,18 @@
         "25f922273da91173f693db76534f7b67": {
             "text": "Mit der Newsletter-Checkbox im Teilnahmeformular (Reiter „Teilnahme“) braucht ein eigener Text auch den Platzhalter {newsletterrule}: Er wird nicht automatisch ergänzt."
         },
+        "ac7082c0caf962b9a6f187a0caf98d93": {
+            "text": "Datenauskunft oder Löschung:"
+        },
+        "5ab182a6a9ec10427a7875211b2bf87a": {
+            "text": "Schreiben Sie dafür einfach eine E-Mail an die oben genannte Adresse."
+        },
+        "fe6595c45a2de5870d7e108533728a12": {
+            "text": "Wenden Sie sich dafür einfach an die oben genannte Adresse."
+        },
+        "d5df84ca335356b5c8bbbbfbdb09c0ad": {
+            "text": "Der Satz zu Datenauskunft und Löschung bei den Rechten wird bei einem eigenen Text nicht automatisch angefügt: Ergänze ihn selbst, zum Beispiel mit dem Platzhalter {datarequestrule}. Er bleibt leer, wenn kein Veranstalter eingetragen ist."
+        },
         "ffb7e666a70151215b4c55c6268d7d72": {
             "text": "Newsletter"
         },
@@ -2830,6 +2842,24 @@
         },
         "0c1f0ab012db11aeaf31807d61e37803": {
             "text": "Eigener Text für die Datenschutzerklärung (Reiter „Datenschutz und Löschung“): Füge den Platzhalter {newsletterrule} selbst ein. Der Mustertext enthält ihn schon."
+        },
+        "fec2439879d4d08e962e575ef1794ac9": {
+            "text": "Adressen in E-Mails verlinken"
+        },
+        "22c0711a129ea058f362366cc13c2b4b": {
+            "text": "Webadressen (http://, https://, www.) und E-Mail-Adressen im Text aller E-Mails der Gewinnspiele anklickbar machen. Vorhandene Links und die Nur-Text-Version bleiben unverändert."
+        },
+        "565514d8ed83c1083edf58e6ecc1b056": {
+            "text": "Benötigt FrontendForms 3.3.0 oder neuer. Mit einer älteren Version hat diese Einstellung keine Wirkung."
+        },
+        "79bb7fd5cf35de682cc6f642fbfd27a2": {
+            "text": "Wie in FrontendForms eingestellt"
+        },
+        "a05c8bc04b67d979613653210e895247": {
+            "text": "Ja, immer"
+        },
+        "5dfd73054e6fe8266baafbbdeef0cae4": {
+            "text": "Nein, nie"
         }
     }
 }
