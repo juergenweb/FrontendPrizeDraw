@@ -64,6 +64,9 @@
         },
         "e624339a2a87375be835d5d9218f3d39": {
             "text": "Leider konnte deine Teilnahme nicht gespeichert werden. Bitte versuche es später noch einmal."
+        },
+        "d3bde493cf6f3d0875261af6fa8271b2": {
+            "text": "darf nur Buchstaben, Leerzeichen, Bindestriche, Punkte und Apostrophe und keine Internetadresse enthalten (nach einem Punkt bitte ein Leerzeichen setzen)."
         }
     }
 }

@@ -19,6 +19,7 @@ use FrontendForms\InputText;
 use FrontendForms\Phone;
 use ProcessWire\FrontendPrizeDraw;
 use ProcessWire\Page;
+use Valitron\Validator;
 
 class ClaimForm extends Form
 {
@@ -53,6 +54,8 @@ class ClaimForm extends Form
         $phone = new Phone('phone'); // predefined field of FrontendForms: type tel, rule noLetters
         // voluntary (data minimisation): only for questions about the handover
         $phone->setRule('lengthMax', 64);
+        Validator::addRule('fpdPhone', fn($field, $value) => Rules::isPhone((string)$value), $this->_('is too short: please enter the complete phone number.'));
+        $phone->setRule('fpdPhone');
         $phone->setAttribute('autocomplete', 'tel');
         $phone->setNotes($shipping ? $this->_('Only for questions about the delivery of your prize.') : $this->_('Only for questions about your prize.'));
         $this->prefill($phone);

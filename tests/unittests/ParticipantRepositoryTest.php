@@ -354,6 +354,7 @@ final class ParticipantRepositoryTest extends TestCase
         $this->assertSame([$b], $this->repository->eligibleIds(10), 'the replaced winner cannot be drawn again');
         $this->assertSame(1, (int)$this->repository->get(10, $a)['excluded']);
         $this->assertNull($this->repository->removeWinner(10, $b), 'no winner');
+        $this->assertNull($this->repository->removeWinner(10, $a), 'only once');
     }
 
     public function testListWinnersFirst(): void

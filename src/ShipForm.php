@@ -7,8 +7,8 @@ namespace FrontendPrizeDraw;
 /*
  * The form with which a prize draw manager marks prizes as sent (or passed on to the partner company) with the
  * personal link of the emails (fpd_shipped): all confirmed prizes of the draw that are not marked yet, each with a
- * checkbox, the shipping company (from the module configuration) and an optional tracking number. The manager confirms once with the password of the user account; there is
- * no captcha (wrong passwords lock the link for a while instead). Nobody is logged in.
+ * checkbox, the shipping company (from the module configuration) and an optional tracking number. The password of the
+ * user account was entered on the page before (ShipPasswordForm). Nobody is logged in.
  *
  * File name: ShipForm.php
  */
@@ -16,13 +16,12 @@ namespace FrontendPrizeDraw;
 use FrontendForms\Button;
 use FrontendForms\Form;
 use FrontendForms\InputCheckboxMultiple;
-use FrontendForms\Password;
+use FrontendForms\InputHidden;
 use FrontendForms\InputText;
 use FrontendForms\Select;
 use ProcessWire\FrontendPrizeDraw;
 use ProcessWire\Page;
 use ProcessWire\User;
-use Valitron\Validator;
 
 class ShipForm extends Form
 {
@@ -30,8 +29,12 @@ class ShipForm extends Form
     protected FrontendPrizeDraw $module;
     protected array $open;
     protected User $manager;
-    protected string $token;
     protected array $shipped = []; // labels of the prizes marked during this request
+
+    public static function formId(Page $draw): string
+    {
+        return 'fpd-ship-' . $draw->id;
+    }
 
     /**
      * @param Page $draw the prize draw
@@ -40,26 +43,26 @@ class ShipForm extends Form
      * @param User $manager the prize draw manager of the link
      * @param FrontendPrizeDraw $module
      * @param string $action URL the form is sent to (the personal link, so the token is sent again)
-     * @param string $token the token of the link (for the lock after wrong passwords)
+     * @param string $access signed proof that the password was entered (FrontendPrizeDraw::signShipAccess())
      * @throws \Exception
      */
-    public function __construct(Page $draw, array $open, int $preselected, User $manager, FrontendPrizeDraw $module, string $action, string $token)
+    public function __construct(Page $draw, array $open, int $preselected, User $manager, FrontendPrizeDraw $module, string $action, string $access)
     {
         $this->draw = $draw;
         $this->open = $open;
         $this->manager = $manager;
         $this->module = $module;
-        $this->token = $token;
-        parent::__construct('fpd-ship-' . $draw->id);
+        parent::__construct(self::formId($draw));
         $this->setAttribute('action', $action);
-        $this->disableCaptcha(); // the password protects the form (independent of the settings of FrontendForms)
-        $this->registerRules();
+        $this->disableCaptcha(); // the password on the page before protects the form (independent of the settings of FrontendForms)
+        $this->setMinTime(0); // a password manager and a single click are fast
 
+        $sanitizer = $this->wire('sanitizer'); // FrontendForms prints labels and options as HTML
         $winners = new InputCheckboxMultiple('winners');
         $winners->setLabel($this->_('Which prizes have been sent?'));
         $checked = [];
         foreach ($open as $id => $prize) {
-            $winners->addOption((string)$prize['label'], (string)$id);
+            $winners->addOption($sanitizer->entities((string)$prize['label']), (string)$id);
             if ((int)$id === $preselected || count($open) === 1) {
                 $checked[] = (string)$id;
             }
@@ -80,63 +83,28 @@ class ShipForm extends Form
             }
             if ($carriers) {
                 $carrier = new Select('carrier' . $id);
-                $carrier->setLabel(sprintf($this->_('Shipping company for %s'), (string)$prize['name']));
+                $carrier->setLabel(sprintf($this->_('Shipping company for %s'), $sanitizer->entities((string)$prize['name'])));
                 foreach ($carriers as $option) {
-                    $carrier->addOption($option['name'], $option['name']);
+                    $carrier->addOption($sanitizer->entities((string)$option['name']), $option['name']);
                 }
                 $carrier->setDefaultValue($carriers[0]['name']);
                 $carrier->setRule('in', array_column($carriers, 'name')); // only the companies of the current configuration
                 $this->add($carrier);
             }
             $tracking = new InputText('tracking' . $id);
-            $tracking->setLabel(sprintf($this->_('Tracking number for %s (optional)'), (string)$prize['name']));
+            $tracking->setLabel(sprintf($this->_('Tracking number for %s (optional)'), $sanitizer->entities((string)$prize['name'])));
             // only a rough check of the characters: every shipping company has its own format (empty is allowed)
             $tracking->setRule('regex', Rules::TRACKING_PATTERN)->setCustomMessage($this->module->trackingNumberRule());
             $this->add($tracking);
         }
 
-        $password = new Password('password'); // predefined field of FrontendForms
-        $password->setLabel($this->_('Your password'));
-        $password->setNotes(sprintf($this->_('The password of the user account "%s". For security reasons it is always asked, even if you are logged in, so that nobody unauthorized can mark a prize as sent.'), (string)$manager->name));
-        // the existing password of the account, not a new one: without the rules and the requirements text for new
-        // passwords (an older or shorter password must still work); "required" and the maximum length come with the field
-        $password->removeRule('meetsPasswordConditions');
-        $password->removeRule('safePassword');
-        $password->removeRule('lengthMin');
-        $password->showPasswordRequirements(false);
-        $password->setRule('fpdShipNotLocked', $token);
-        $password->setRule('fpdManagerPassword', (int)$manager->id, $token);
-        $password->setAttribute('autocomplete', 'current-password');
-        $this->add($password);
+        $proof = new InputHidden('access'); // the password was entered on the page before
+        $proof->setAttribute('value', $access);
+        $this->add($proof);
 
         $button = new Button('submit');
         $button->setAttribute('value', $this->_('Mark as sent'));
         $this->add($button);
-    }
-
-    /**
-     * Validation rules of this form (Valitron)
-     * @return void
-     */
-    protected function registerRules(): void
-    {
-        $module = $this->module;
-        Validator::addRule(
-            'fpdShipNotLocked',
-            fn($field, $value, array $params) => !$module->isShipLinkLocked((string)($params[0] ?? '')),
-            $this->_('cannot be checked at the moment: too many wrong passwords. Please try again in 15 minutes.')
-        );
-        Validator::addRule(
-            'fpdManagerPassword',
-            function ($field, $value, array $params) use ($module): bool {
-                $token = (string)($params[1] ?? '');
-                if ($module->isShipLinkLocked($token)) {
-                    return true; // only the message about the lock
-                }
-                return $module->checkShipPassword((int)($params[0] ?? 0), (string)$value, $token);
-            },
-            $this->_('is not correct.')
-        );
     }
 
     /**

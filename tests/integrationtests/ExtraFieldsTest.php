@@ -43,6 +43,25 @@ final class ExtraFieldsTest extends TestCase
         return $query->fetch(\PDO::FETCH_ASSOC) ?: [];
     }
 
+    /** The texts of the managers are text and not HTML: no script on the public page */
+    public function testTextsOfTheManagersAreEncodedInTheForm(): void
+    {
+        $script = '<script>alert(1)</script>';
+        $draw = $this->createDraw([
+            'fpd_extra_fields' => "Feld $script | text\nWahl $script | select | | A $script, Tom & Co",
+            'fpd_question' => "Frage $script",
+            'fpd_answer_options' => "*Wien $script\nLinz",
+        ]);
+        $html = $this->module()->render($draw);
+        $this->assertStringNotContainsString($script, $html);
+        foreach (['Feld', 'Wahl', 'A', 'Frage', 'Wien'] as $text) {
+            $this->assertStringContainsString("$text &lt;script&gt;alert(1)&lt;/script&gt;", $html, $text);
+        }
+        $this->assertStringContainsString('Tom &amp; Co', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html, 'not encoded twice');
+        $this->assertStringNotContainsString('&amp;lt;', $html, 'not encoded twice');
+    }
+
     public function testFormAndStoredAnswers(): void
     {
         $module = $this->module();
@@ -79,6 +98,9 @@ final class ExtraFieldsTest extends TestCase
         $this->assertSame('Linz', $json['prize_draws'][0]['additional_details']['Wohnort'] ?? null);
         $this->assertArrayNotHasKey('extra', $json['prize_draws'][0], 'not the raw column');
 
+        $other = 'fpd-extra-' . bin2hex(random_bytes(4)) . '@example.com';
+        $this->assertTrue($module->registerParticipant($draw, ['firstname' => 'Otto', 'lastname' => 'Muster', 'email' => $other, 'extra' => ['Wels', 'Hallo', '0', '']]));
+
         // winners: one column per field in the CSV
         $this->api('database')->prepare('UPDATE `' . ParticipantRepository::TABLE . '` SET is_winner = 1, place = 1 WHERE id = :id')->execute([':id' => $row['id']]);
         $csv = $module->winnersCsv($draw);
@@ -86,8 +108,6 @@ final class ExtraFieldsTest extends TestCase
         $this->assertStringContainsString(';Linz;;M;' . $this->t('yes') . ';', $csv);
 
         // deletion of a participant who is not a winner removes the answers as well
-        $other = 'fpd-extra-' . bin2hex(random_bytes(4)) . '@example.com';
-        $this->assertTrue($module->registerParticipant($draw, ['firstname' => 'Otto', 'lastname' => 'Muster', 'email' => $other, 'extra' => ['Wels', 'Hallo', '0', '']]));
         $otherRow = $this->row($draw->id, $other);
         $this->assertStringContainsString('Wels', (string)$otherRow['extra']);
         $this->assertTrue($module->participants()->anonymizeParticipant($draw->id, (int)$otherRow['id']));

@@ -730,10 +730,10 @@ class ParticipantRepository extends Wire
         if (!$winner || !(int)$winner['is_winner']) {
             return null;
         }
-        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `is_winner` = 0, `place` = NULL, `excluded` = 1, `queued_at` = NULL WHERE `id` = :id');
+        $query = $this->wire('database')->prepare('UPDATE `' . self::TABLE . '` SET `is_winner` = 0, `place` = NULL, `excluded` = 1, `queued_at` = NULL WHERE `id` = :id AND `is_winner` = 1');
         $query->bindValue(':id', $participantId, PDO::PARAM_INT);
         $query->execute();
-        return (int)$winner['place'];
+        return $query->rowCount() === 1 ? (int)$winner['place'] : null; // null: another request was faster
     }
 
     /**

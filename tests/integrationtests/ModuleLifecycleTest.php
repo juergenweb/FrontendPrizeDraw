@@ -59,6 +59,7 @@ final class ModuleLifecycleTest extends TestCase
         $tableExists = fn(): bool => (bool)$database->query("SHOW TABLES LIKE '" . ParticipantRepository::TABLE . "'")->fetchColumn();
 
         $modules->uninstall('FrontendPrizeDraw');
+        $this->api('pages')->uncacheAll(); // like a new request: the deleted role is still in the cache
         $this->assertFalse($modules->isInstalled('FrontendPrizeDraw'));
         $this->assertFalse($modules->isInstalled('ProcessFrontendPrizeDraw'), 'the admin module is removed with the main module');
         $this->assertNull($this->api('templates')->get(FrontendPrizeDraw::TEMPLATE));
@@ -72,6 +73,8 @@ final class ModuleLifecycleTest extends TestCase
         $this->assertTrue($modules->isInstalled('ProcessFrontendPrizeDraw'));
         $this->assertNotNull($this->api('templates')->get(FrontendPrizeDraw::TEMPLATE));
         $this->assertTrue($tableExists());
+        $days = $this->api('fields')->get('fpd_report_days');
+        $this->assertCount(7, $days->type->getOptions($days), 'the weekdays of the statistics email are there at once, not only after an update');
         $this->assertGreaterThan(0, (int)$this->api('roles')->get(FrontendPrizeDraw::ADMIN_ROLE)->id, 'the role is created again');
         $this->assertGreaterThan(0, $this->createDraw()->id);
         $this->removeSeeds();

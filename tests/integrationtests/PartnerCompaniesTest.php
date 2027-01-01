@@ -125,9 +125,15 @@ final class PartnerCompaniesTest extends TestCase
     public function testSetupCheckOfADraw(): void
     {
         $module = $this->module();
-        $before = $module->get('trackShipping');
+        $before = [];
+        foreach (['trackShipping', 'adminRoles', 'supervisor'] as $key) {
+            $before[$key] = $module->get($key);
+        }
         try {
             $module->set('trackShipping', 1);
+            // independent of the configuration of the site: the admin of the last check must be allowed as manager
+            $module->set('adminRoles', []);
+            $module->set('supervisor', 0);
             $draw = $this->createDraw(['fpd_end' => time() - 7200]);
             $item = $this->firstItem($draw);
             $item->of(false);
@@ -162,7 +168,9 @@ final class PartnerCompaniesTest extends TestCase
             $this->api('users')->get('admin')->email || $this->markTestIncomplete('the admin has no email address');
             $this->assertSame([], $module->getDrawChecks($fine));
         } finally {
-            $module->set('trackShipping', $before);
+            foreach ($before as $key => $value) {
+                $module->set($key, $value);
+            }
         }
     }
 

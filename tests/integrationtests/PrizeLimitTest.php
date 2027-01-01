@@ -172,7 +172,7 @@ final class PrizeLimitTest extends TestCase
         $inputfields = new \ProcessWire\InputfieldWrapper();
         $this->api()->wire($inputfields);
         $this->module()->getModuleConfigInputfields($inputfields);
-        $this->assertSame('InputfieldInteger', $inputfields->getChildByName('prizeLimit')->className());
+        $this->assertSame('InputfieldText', $inputfields->getChildByName('prizeLimit')->className());
         $field = $inputfields->getChildByName('prizeLimit');
         $currency = $this->module()->getCurrencyLabel();
         $this->assertSame($this->t('Warning threshold per calendar year'), $field->label, 'no currency in the label');
@@ -180,7 +180,7 @@ final class PrizeLimitTest extends TestCase
             html_entity_decode(strip_tags($field->description), ENT_QUOTES, 'UTF-8'), 'the currency of the configuration in the description');
         $this->assertStringContainsString('<span data-fpd-currency>' . htmlspecialchars($currency) . '</span>', str_replace('&euro;', '€', $field->description), 'updated by currency.js');
         $this->assertStringContainsString('assets/admin/currency.js', implode(' ', iterator_to_array($this->api('config')->scripts)));
-        $this->assertSame('InputfieldInteger', $inputfields->getChildByName('prizeLimitWarnPercent')->className());
+        $this->assertSame('InputfieldText', $inputfields->getChildByName('prizeLimitWarnPercent')->className());
         $this->assertSame('InputfieldCheckbox', $inputfields->getChildByName('prizeLimitMail')->className());
         $this->assertSame(0, FrontendPrizeDraw::getDefaultConfig()['prizeLimit'], 'off by default');
         $this->assertSame(80, FrontendPrizeDraw::getDefaultConfig()['prizeLimitWarnPercent']);

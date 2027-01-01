@@ -737,7 +737,8 @@ final class QuizAdminTest extends TestCase
     {
         $module = $this->module();
         $before = $module->get('trackShipping');
-        $get = $this->api('input')->get;
+        $input = $this->api('input');
+        $get = $input->get;
         $this->admin->of(false);
         $this->admin->pass = 'Fpd-Test-Pass-12345';
         $this->api('users')->save($this->admin);
@@ -766,9 +767,31 @@ final class QuizAdminTest extends TestCase
             $get->set(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, $draw->id);
             $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $token);
             $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
-            $this->assertStringContainsString('id="fpd-ship-' . $draw->id . '"', $html, 'the form');
-            $this->assertStringContainsString('type="password"', $html);
+            $this->assertStringContainsString('id="fpd-shippass-' . $draw->id . '"', $html, 'first the password');
             $this->assertExistingPasswordField($html);
+            $this->assertStringNotContainsString('id="fpd-ship-' . $draw->id . '"', $html, 'not the form with the winners');
+            foreach ([$winner, $second] as $row) {
+                $this->assertStringNotContainsString($row['firstname'] . ' ' . $row['lastname'], $html, 'no winner before the password');
+            }
+            $this->assertStringNotContainsString('captcha', strtolower($html), 'no captcha');
+
+            // the proof that the password was entered: only for this draw, this user and this password, not for ever
+            $proof = $module->signShipAccess($draw, $this->admin);
+            $this->assertTrue($module->verifyShipAccess($draw, $this->admin, $proof));
+            $this->assertFalse($module->verifyShipAccess($draw, $this->admin, $proof . 'x'), 'changed');
+            $this->assertFalse($module->verifyShipAccess($draw, $this->admin, ''), 'empty');
+            $this->assertFalse($module->verifyShipAccess($draw, $this->admin, $proof, time() + 61 * 60), 'expired');
+            $this->assertFalse($module->verifyShipAccess($draw, $this->api('users')->get('guest'), $proof), 'another user');
+            $this->assertFalse($module->verifyShipAccess($this->createDraw(), $this->admin, $proof), 'another draw');
+            $input->post->set('fpd-ship-' . $draw->id . '-access', $module->signShipAccess($draw, $this->admin, time() - 61 * 60));
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString('id="fpd-shippass-' . $draw->id . '"', $html, 'expired: the password again');
+            $this->assertStringNotContainsString($winner['lastname'], $html);
+
+            $input->post->set('fpd-ship-' . $draw->id . '-access', $module->signShipAccess($draw, $this->admin));
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertStringContainsString('id="fpd-ship-' . $draw->id . '"', $html, 'the form');
+            $this->assertStringNotContainsString('type="password"', $html, 'the password only once');
             $this->assertStringContainsString($winner['firstname'] . ' ' . $winner['lastname'], $html, 'all open prizes');
             $this->assertStringContainsString($second['firstname'] . ' ' . $second['lastname'], $html);
             $this->assertMatchesRegularExpression('/value="' . $winner['id'] . '"[^>]*checked/', $html, 'the prize of the link is checked');
@@ -783,14 +806,23 @@ final class QuizAdminTest extends TestCase
             $this->assertSame('shipped', $module->getLinkType($draw));
             $this->assertEmpty($module->participants()->get($draw->id, (int)$winner['id'])['shipped_at'], 'opening the link changes nothing');
 
-            // wrong passwords: locked after 5
+            // wrong passwords: locked after 5, for all links of the user
+            $userId = (int)$this->admin->id;
             for ($i = 1; $i <= \ProcessWire\FrontendPrizeDraw::SHIP_MAX_FAILURES; $i++) {
-                $this->assertFalse($module->isShipLinkLocked($token));
-                $this->assertFalse($module->checkShipPassword((int)$this->admin->id, 'wrong', $token));
+                $this->assertFalse($module->isShipPasswordLocked($userId));
+                $this->assertFalse($module->checkShipPassword($userId, 'wrong'));
             }
-            $this->assertTrue($module->isShipLinkLocked($token));
-            $this->assertTrue($module->checkShipPassword((int)$this->admin->id, 'Fpd-Test-Pass-12345', $token), 'the right password');
-            $this->assertFalse($module->isShipLinkLocked($token), 'reset');
+            $this->assertTrue($module->isShipPasswordLocked($userId));
+            $this->assertFalse($module->checkShipPassword($userId, 'Fpd-Test-Pass-12345'), 'locked: not even the right password');
+            $this->api('cache')->delete('FrontendPrizeDraw.shiplock.user' . $userId);
+            $this->assertFalse($module->checkShipPassword($userId, 'wrong'));
+            $this->assertTrue($module->checkShipPassword($userId, 'Fpd-Test-Pass-12345'), 'the right password');
+            $this->assertFalse($module->isShipPasswordLocked($userId));
+            for ($i = 1; $i < \ProcessWire\FrontendPrizeDraw::SHIP_MAX_FAILURES; $i++) {
+                $module->checkShipPassword($userId, 'wrong');
+            }
+            $this->assertFalse($module->isShipPasswordLocked($userId), 'the right password has reset the counter');
+            $this->api('cache')->delete('FrontendPrizeDraw.shiplock.user' . $userId);
 
             // what the form does with the right password
             $this->assertTrue($module->markPrizeShipped($draw, (int)$winner['id'], true, $this->admin, ' 1Z999 '));
@@ -844,6 +876,10 @@ final class QuizAdminTest extends TestCase
             $this->assertNull($module->participants()->get($draw->id, (int)$winner['id'])['shipped_by']);
         } finally {
             $module->set('trackShipping', $before);
+            $this->api('cache')->delete('FrontendPrizeDraw.shiplock.user' . $this->admin->id);
+            if (isset($draw)) {
+                $input->post->offsetUnset('fpd-ship-' . $draw->id . '-access');
+            }
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::DRAW_PARAM);
             $get->offsetUnset(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM);
         }
@@ -897,6 +933,12 @@ final class QuizAdminTest extends TestCase
             $get->set(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, $query2[\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM]);
             $get->set(\ProcessWire\FrontendPrizeDraw::PARTNER_PARAM, 1);
             $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
+            $this->assertExistingPasswordField($html);
+            foreach ([2, 3] as $place) {
+                $this->assertStringNotContainsString($winners[$place]['firstname'] . ' ' . $winners[$place]['lastname'], $html, 'no winner before the password');
+            }
+            $input->post->set('fpd-partner-' . $draw->id . '-access', $module->signShipAccess($draw, $this->admin));
+            $html = html_entity_decode($module->render($draw), ENT_QUOTES, 'UTF-8');
             $this->assertStringContainsString(sprintf($this->t('%1$d of %2$d winners of %3$s have confirmed the prize. Not confirmed yet:'), 1, 2, 'Other AG'), $html);
             $this->assertStringContainsString($winners[3]['firstname'] . ' ' . $winners[3]['lastname'], $html, 'the open winner');
             $this->assertStringContainsString(sprintf($this->t('deadline: %s'), $module->formatDate(strtotime((string)$module->participants()->get($draw->id, (int)$winners[3]['id'])['claim_deadline']))), $html);
@@ -925,8 +967,7 @@ final class QuizAdminTest extends TestCase
             $this->assertStringContainsString($this->t('No email address is stored for this partner company.', [], 'src/PartnerForm.php'), $html);
             $this->assertMatchesRegularExpression('/value="manual"[^>]*checked/', $html, 'no stored address: transmit yourself');
             $this->assertStringContainsString('data-conditional-rules', $html, 'the email address only for the automatic transmission');
-            $this->assertStringContainsString('type="password"', $html);
-            $this->assertExistingPasswordField($html);
+            $this->assertStringNotContainsString('type="password"', $html, 'the password only once');
             $this->assertStringNotContainsString(sprintf($this->t('(shipping by %s)'), 'Other AG'), $html, 'the partner is named in the question already');
             // rules: only the open prizes, only the two methods, length of the address
             $open = [(int)$winners[2]['id'] => ['label' => '2.', 'name' => 'A', 'partner' => 'P', 'winner' => $winners[2]]];
@@ -1014,6 +1055,9 @@ final class QuizAdminTest extends TestCase
         } finally {
             $module->set('trackShipping', $before);
             $module->set('shippingMail', $beforeMail);
+            if (isset($draw)) {
+                $input->post->offsetUnset('fpd-partner-' . $draw->id . '-access');
+            }
             foreach ([\ProcessWire\FrontendPrizeDraw::DRAW_PARAM, \ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, \ProcessWire\FrontendPrizeDraw::PARTNER_PARAM] as $name) {
                 $get->offsetUnset($name);
             }

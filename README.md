@@ -4,7 +4,7 @@ Prize draw module for ProcessWire, based on FrontendForms: participation form wi
 winner emails, confirmation of the prizes with postal address, shipping with tracking, statistics, reports, and
 everything the GDPR asks for (terms, privacy notice, deletion, data protection requests).
 
-Status: version 1.13.0. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
+Status: version 1.16.2. Changes: see [CHANGELOG.md](CHANGELOG.md). All details (every option, placeholder and hook):
 [docs/reference.md](docs/reference.md).
 
 ## Contents
@@ -177,7 +177,7 @@ password and a check before sending); the status shows which way was used.
 
 **Mark prizes as sent** (configuration, off by default): a button *Prize sent* per winner, with shipping company and
 tracking number. The email about a confirmed prize contains a personal link for each manager: the page lists all open
-prizes, asks once for the user's password and marks the checked ones as sent (5 wrong passwords lock it for 15 minutes).
+prizes after the user's password and marks the checked ones as sent (5 wrong passwords lock the user's links for 15 minutes).
 Optional:
 
 - **Inform the winners about the shipping**: email with address, shipping company, tracking number and tracking link.
@@ -282,7 +282,7 @@ that opens the field.
 | Tab | Settings |
 |---|---|
 | General | sender, email address for questions, organizer, roles of the managers, date, time and currency |
-| Participation | salutation, logged-in users (names prefilled from the user account), reminder to confirm, terms of participation |
+| Participation | salutation, minimum time until submission, logged-in users (names prefilled from the user account), reminder to confirm, terms of participation |
 | Drawing | reminder to draw, informing the superusers, automatic draw |
 | Prizes and shipping | mark prizes as sent, shipping email, reminder, shipping companies, congratulation letter |
 | Emails | email template, jump mark of the links, texts of the emails, batches and cron job |

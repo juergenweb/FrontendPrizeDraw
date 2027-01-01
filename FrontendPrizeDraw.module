@@ -22,6 +22,7 @@ use FrontendPrizeDraw\ClaimConfirmForm;
 use FrontendPrizeDraw\WithdrawForm;
 use FrontendPrizeDraw\HideNameForm;
 use FrontendPrizeDraw\ShipForm;
+use FrontendPrizeDraw\ShipPasswordForm;
 use FrontendPrizeDraw\PartnerForm;
 use FrontendPrizeDraw\PartnerConfirmForm;
 use FrontendPrizeDraw\ConfirmForm;
@@ -191,6 +192,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'batchThreshold' => 10, // up to this number of winners the emails are sent at once
             'batchPause' => 200, // milliseconds between two emails of a batch
             'askGender' => 1, // salutation (select "Gender" of FrontendForms) in the participation form, placeholder {gender}
+            'minTime' => 3, // seconds before the participation form can be submitted (0 = no check, '' = value of FrontendForms)
             'newsletterOptIn' => 0, // voluntary checkbox of the module FrontendNewsletter (0.21.0 or newer) in the participation form
             'trackShipping' => 0, // off by default; button "Prize sent" on the management page (deletion waits for it, CSV column, hint in the manager email)
             'shippingMail' => 0, // with trackShipping: email to the winner when the prize is marked as sent (prizes sent by post)
@@ -237,7 +239,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             'summary' => __('Create prize draws with FrontendForms, draw winners and notify them.', __FILE__),
             'author' => 'Jürgen Kern',
             'href' => 'https://github.com/juergenweb/FrontendPrizeDraw',
-            'version' => '1.13.0',
+            'version' => '1.16.3',
             'icon' => 'gift',
             'singular' => true,
             'autoload' => true,
@@ -260,6 +262,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $this->addHookBefore('Pages::saveReady', $this, 'hookSupervisorNotManager');
         // page editor: no publishing without a prize draw manager, hint if the participation has already ended
         $this->addHookBefore('Pages::saveReady', $this, 'hookPublishChecks');
+        // the same checks for publishing in the page tree and for "Save + Publish" of a new prize draw
+        $this->addHookBefore('ProcessPageListActions::processAction', $this, 'hookPublishInTree');
+        $this->addHookBefore('Pages::saveReady', $this, 'hookPublishNew');
         $this->addHookBefore('Modules::saveConfig', $this, 'hookSupervisorConfig');
         // placeholders of the email texts, shipping companies, jump mark, webcron key, deadlines (module configuration)
         $this->addHookBefore('Modules::saveConfig', $this, 'hookValidateConfig');
@@ -881,6 +886,67 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         return $handle;
     }
 
+    /** Locks held by this request: name => ['handle' => resource, 'count' => int] */
+    protected array $heldLocks = [];
+
+    /**
+     * Exclusive lock with a name: waits until another request is done; can be nested.
+     * Always release it with releaseLock() in a finally block.
+     * @param string $name letters, digits and hyphens
+     * @return void
+     * @throws WireException if the lock file cannot be created
+     */
+    protected function holdLock(string $name): void
+    {
+        if (isset($this->heldLocks[$name])) {
+            $this->heldLocks[$name]['count']++;
+            return;
+        }
+        $file = $this->wire('config')->paths->cache . 'FrontendPrizeDraw-' . $name . '.lock';
+        $handle = @fopen($file, 'c');
+        if (!$handle || !flock($handle, LOCK_EX)) {
+            throw new WireException("The lock file $file cannot be used.");
+        }
+        $this->heldLocks[$name] = ['handle' => $handle, 'count' => 1];
+    }
+
+    /**
+     * Release the lock of holdLock()
+     * @param string $name
+     * @return void
+     */
+    protected function releaseLock(string $name): void
+    {
+        if (!isset($this->heldLocks[$name]) || --$this->heldLocks[$name]['count'] > 0) {
+            return;
+        }
+        flock($this->heldLocks[$name]['handle'], LOCK_UN);
+        fclose($this->heldLocks[$name]['handle']);
+        unset($this->heldLocks[$name]);
+    }
+
+    /**
+     * Lock for the winners of a prize draw: drawing, replacing and declining at the same time (double click, manager
+     * and cron job) would otherwise draw too many winners. Release it with unlockDraw().
+     * @param int $drawId
+     * @return void
+     * @throws WireException
+     */
+    protected function lockDraw(int $drawId): void
+    {
+        $this->holdLock('draw-' . $drawId);
+    }
+
+    /**
+     * Release the lock of lockDraw()
+     * @param int $drawId
+     * @return void
+     */
+    protected function unlockDraw(int $drawId): void
+    {
+        $this->releaseLock('draw-' . $drawId);
+    }
+
     // ------------------------------------------------------------------ cancellation of a draw
 
     /**
@@ -932,6 +998,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         if (!Rules::hasText($reason)) {
             throw new WireException($this->_('Please enter the reason for the cancellation.'));
         }
+        $this->checkSentPlaceholders([$reason], '{gender}, {firstname}, {lastname}');
         $pages = $this->getShowingPages($draw);
         $draw->of(false);
         $draw->set('fpd_cancel_reason', $reason);
@@ -1270,7 +1337,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             if (!$time || $now < $time || $this->drawBlockers($draw, $now)) {
                 continue; // blocked (e.g. nobody in the draw): the reminders have told the managers
             }
-            $this->drawWinners($draw, $now);
+            if (!$this->drawUnlessDrawn($draw, $now)) {
+                continue; // a manager or another cron job was faster
+            }
             $this->informWinners($draw);
             $this->wire('log')->save(self::LOG, sprintf('Draw %d: winners drawn automatically, nobody had drawn them', $draw->id));
             $this->notifyFallbackDraw($draw);
@@ -1393,6 +1462,26 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     // ------------------------------------------------------------------ automatic draws
 
     /**
+     * Draw the winners for the scheduled tasks
+     * @param Page $draw
+     * @param int $now
+     * @return bool false if another request has drawn them in the meantime
+     * @throws WireException
+     */
+    protected function drawUnlessDrawn(Page $draw, int $now): bool
+    {
+        try {
+            $this->drawWinners($draw, $now);
+            return true;
+        } catch (WireException $e) {
+            if ($this->wire('pages')->getFresh($draw->id)->getUnformatted('fpd_drawn_at')) {
+                return false;
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Draw and notify the winners of all ended draws with "Draw automatically".
      * Called by LazyCron every 10 minutes; can also be called from a real cron job.
      * @param int|null $now
@@ -1423,7 +1512,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 }
                 continue;
             }
-            $this->drawWinners($draw, $now);
+            if (!$this->drawUnlessDrawn($draw, $now)) {
+                continue; // a manager or another cron job was faster
+            }
             $this->informWinners($draw);
             $this->wire('cache')->delete('FrontendPrizeDraw_autoFailed_' . $draw->id);
             $done++;
@@ -1486,6 +1577,32 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
         $newsletter = $modules->get('FrontendNewsletter');
         return $newsletter && method_exists($newsletter, 'getOptIn') ? $newsletter : null;
+    }
+
+    /** Highest minimum time until the submission of the participation form (seconds) */
+    public const MAX_MIN_TIME = 60;
+
+    /**
+     * Minimum time until the submission of the participation form
+     * @return int|null seconds (0 = the check is off), null: the field is empty, the value of FrontendForms applies
+     */
+    public function getMinTime(): ?int
+    {
+        $value = trim((string)$this->get('minTime'));
+        if (!is_numeric($value)) {
+            return null; // empty, not 0
+        }
+        return min(self::MAX_MIN_TIME, max(0, (int)$value));
+    }
+
+    /**
+     * Minimum time set in FrontendForms (its default value if the configuration was never saved)
+     * @return int seconds, 0 = off
+     */
+    public function getFormsMinTime(): int
+    {
+        $config = (array)$this->wire('modules')->getConfig('FrontendForms') + FrontendForms::getDefaultData();
+        return max(0, (int)($config['input_minTime'] ?? 0));
     }
 
     /**
@@ -1580,7 +1697,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
      */
     public function trackingNumberRule(): string
     {
-        return $this->_('The tracking number can only contain letters, digits, spaces and hyphens (5 to 40 characters).');
+        return $this->_('The tracking number can only contain letters, digits, spaces and hyphens (5 to 40 characters, at least one digit).');
     }
 
     /**
@@ -2351,6 +2468,16 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
                 $inputfield->notes = trim($this->extraFieldsLockedText() . "\n" . $inputfield->notes);
                 $inputfield->addClass('FpdKeepNotes', 'wrapClass'); // a warning: not behind the info icon
             }
+            $locked = array_merge(
+                $this->isDrawn($page) ? array_fill_keys(['fpd_start', 'fpd_end', 'fpd_prizes'], $this->drawnLockedText()) : [],
+                $this->questionLocked($page) ? ['fpd_question' => $this->questionLockedText()] : []
+            );
+            foreach ($locked as $name => $text) {
+                if ($inputfield = $form->getChildByName($name)) {
+                    $inputfield->notes = trim($text . "\n" . $inputfield->notes);
+                    $inputfield->addClass('FpdKeepNotes', 'wrapClass');
+                }
+            }
             $this->groupEditorFields($form);
             $this->groupDrawMailFields($form);
             $form->prepend($this->buildEditorStatus($page));
@@ -2818,6 +2945,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /**
      * The confirmation link must never come from a cache: the template cache of ProcessWire stores one copy per
      * combination of GET variables, so a second click on the same link showed the cached "confirmed" message again.
+     * The page behind the link of the managers (shipping) shows the winners: a cached copy would show them to every visitor.
      * @return bool true if the cache was switched off for this request
      */
     public function disableCacheForConfirmation(): bool
@@ -2825,7 +2953,7 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         $input = $this->wire('input');
         if (!$input || ((string)$input->get(self::CONFIRM_PARAM) === '' && (string)$input->get(self::CLAIM_PARAM) === ''
                 && (string)$input->get(self::WITHDRAW_PARAM) === '' && (string)$input->get(self::HIDENAME_PARAM) === ''
-                && (string)$input->get(self::TERMS_PARAM) === '')) {
+                && (string)$input->get(self::SHIPPED_PARAM) === '' && (string)$input->get(self::TERMS_PARAM) === '')) {
             return false;
         }
         $page = $this->wire('page');
@@ -4181,13 +4309,53 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     {
         $this->editorSaves[(int)$page->id] = true; // checks of the publishing in hookPublishChecks()
 
+        // the saved state; a published draw keeps its valid values if the new ones have errors
+        $pages = $this->wire('pages');
+        $saved = $page->id && $pages ? $pages->getFresh($page->id) : null;
+        $saved = $saved && $saved->id ? $saved : null;
+        $published = $saved && !$saved->isUnpublished();
+        $notSaved = ' ' . $this->_('The prize draw is published, so this change was not saved.');
+        $drawn = $saved && $this->isDrawn($saved);
+
+        // after the draw: start, end and places stay; before it, a published draw never loses its start or end
+        foreach (['fpd_start' => $this->_('The start of the participation is missing.'), 'fpd_end' => $this->_('The end of the participation is missing.')] as $name => $missing) {
+            $inputfield = $form->getChildByName($name);
+            $old = $saved ? (int)$saved->getUnformatted($name) : 0;
+            $new = (int)$page->getUnformatted($name);
+            if (!$inputfield || !$old || $old === $new) {
+                continue;
+            }
+            if ($drawn && intdiv($old, 60) === intdiv($new, 60)) {
+                $page->set($name, $old); // the input has no seconds
+            } elseif ($drawn) {
+                $page->set($name, $old);
+                $inputfield->error($this->drawnLockedText() . ' ' . $this->_('Your change was not saved.'));
+            } elseif (!$new && $published) {
+                $page->set($name, $old);
+                $inputfield->error($missing . $notSaved);
+            }
+        }
+
         // the end of participation must be after the start: otherwise both stay as they were
         $endField = $form->getChildByName('fpd_end');
         if ($endField && $this->keepDatesIfEndBeforeStart($page)) {
             $endField->error($this->_('The end of the participation must be after its start. Start and end were not saved.'));
         }
-        // shipping by a partner company without a chosen partner: the checkbox is not saved
+        // running draw with participants: other dates are possible, but with a hint about what happens
+        if ($published && !$drawn && $endField && $this->participants()->countByDraw((int)$page->id) > 0) {
+            $now = time();
+            if ((int)$page->getUnformatted('fpd_end') <= $now && (int)$saved->getUnformatted('fpd_end') > $now) {
+                $endField->warning($this->_('The end of the participation is now in the past: nobody can take part any more, and the winners can be drawn at once.'));
+            } elseif ((int)$page->getUnformatted('fpd_start') > $now && (int)$saved->getUnformatted('fpd_start') <= $now) {
+                $endField->warning(sprintf($this->_('The start of the participation is now in the future, although there are already participants: the form is not shown until %s.'), $this->formatDateTime((int)$page->getUnformatted('fpd_start'))));
+            }
+        }
         $inputfield = $form->getChildByName('fpd_prizes');
+        if ($inputfield && $drawn && $this->placesPerPrize($saved) !== $this->placesPerPrize($page)) {
+            $this->restorePrizes($page);
+            $inputfield->error($this->drawnLockedText() . ' ' . $this->_('Your changes of the prizes were not saved.'));
+        }
+        // shipping by a partner company without a chosen partner: the checkbox is not saved
         foreach ($inputfield ? $this->uncheckPartnerShippingWithoutPartner($page) : [] as $label) {
             $inputfield->error(sprintf($this->_('The %s is sent by a partner company, but no partner company is chosen: choose one or uncheck "Shipping by a partner company". This setting was not saved.'), $label));
         }
@@ -4199,19 +4367,41 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $termsField->warning(sprintf($this->_('The page "%s" with the terms of participation is not public (unpublished or not visible for guests): the participants cannot read the terms.'), $terms->get('title|name')));
         }
         if ($inputfield) {
-            $ranges = array_map(fn($prize) => [$prize['from'], $prize['to']], $this->getPrizes($page));
-            foreach ($this->checkPlaces($ranges) as $error) {
+            $errors = $this->checkPrizes($page);
+            // the stored prizes are back if they were fine; prizes that already had errors can be corrected step by step
+            $restored = $errors && $published && $this->restorePrizes($page, true);
+            foreach ($errors as $error) {
                 $inputfield->error($error);
             }
-            foreach ($this->checkPrizeValues($this->getPrizes($page)) as $error) {
-                $inputfield->error($error);
+            if ($restored) {
+                $inputfield->error($this->_('The prize draw is published, so your changes of the prizes were not saved.'));
+            }
+            $places = $this->getNumberOfWinners($page);
+            if ($places >= self::MANY_PLACES) {
+                $inputfield->warning(sprintf($this->_('This prize draw has %d places, so just as many winners are drawn. Please check the field "To place".'), $places));
             }
         }
 
-        foreach ($this->checkQuestionInAllLanguages($page) as $name => $messages) {
+        // prize question: the evaluation of the answers stays as soon as somebody has taken part
+        $inputfield = $form->getChildByName('fpd_question');
+        if ($inputfield && $saved && $this->keepQuestionOfRunningDraw($page)) {
+            $inputfield->error($this->questionLockedText() . ' ' . $this->_('Your change was not saved.'));
+        }
+        $errors = $this->checkQuestionInAllLanguages($page);
+        $restored = $inputfield && $errors && $published && !$this->checkQuestionInAllLanguages($saved);
+        if ($restored) {
+            $this->restoreFields($page, self::QUESTION_FIELDS);
+        }
+        foreach ($errors as $name => $messages) {
             $inputfield = $form->getChildByName($name);
             foreach ($inputfield ? $messages : [] as $error) {
-                $inputfield->error($error);
+                $inputfield->error($error . ($restored ? $notSaved : ''));
+            }
+        }
+        foreach ($errors ? [] : $this->questionHints($page) as $name => $messages) {
+            $inputfield = $form->getChildByName($name);
+            foreach ($inputfield ? $messages : [] as $hint) {
+                $inputfield->warning($hint);
             }
         }
 
@@ -4229,9 +4419,290 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $inputfield->error($this->extraFieldsLockedText() . ' ' . $this->_('Your change of the fields was not saved.'));
             return;
         }
-        foreach ($inputfield ? $this->checkExtraFieldsInAllLanguages($page) : [] as $error) {
-            $inputfield->error($error);
+        $errors = $inputfield ? $this->checkExtraFieldsInAllLanguages($page) : [];
+        $restored = $errors && $published && !$this->checkExtraFieldsInAllLanguages($saved);
+        if ($restored) {
+            $this->restoreFields($page, ['fpd_extra_fields']);
         }
+        foreach ($errors as $error) {
+            $inputfield->error($error . ($restored ? $notSaved : ''));
+        }
+        foreach ($inputfield && !$errors ? $this->extraFieldHints($page) : [] as $hint) {
+            $inputfield->warning($hint);
+        }
+    }
+
+    /** From this number of places there is a hint in the page editor (probably a typing error) */
+    public const MANY_PLACES = 1000;
+
+    /** Fields of the prize question; the first four decide about the evaluation of the answers */
+    protected const QUESTION_FIELDS = ['fpd_question', 'fpd_answer_free', 'fpd_answer_options', 'fpd_correct_answers'];
+
+    /**
+     * Have the winners been drawn (the stored state)?
+     * @param Page $draw
+     * @return bool
+     */
+    public function isDrawn(Page $draw): bool
+    {
+        return $draw->id > 0 && ($draw->getUnformatted('fpd_drawn_at') || $this->participants()->winners((int)$draw->id));
+    }
+
+    /** @return string why start, end and places cannot be changed */
+    protected function drawnLockedText(): string
+    {
+        return $this->_('The winners have already been drawn: start, end and places can no longer be changed.');
+    }
+
+    /** @return string why the evaluation of the prize question cannot be changed */
+    protected function questionLockedText(): string
+    {
+        return $this->_('There are already participants: the type of the question, the number and order of the answers and the correct answers can no longer be changed, so that all participants are treated alike. Only the texts of the question and of the answers can be corrected.');
+    }
+
+    /**
+     * Has somebody already answered the prize question?
+     * @param Page $draw
+     * @return bool
+     */
+    public function questionLocked(Page $draw): bool
+    {
+        return $draw->id > 0 && $this->participants()->countByDraw((int)$draw->id) > 0;
+    }
+
+    /**
+     * Places of all prizes, sorted
+     * @param Page $draw
+     * @return array [[from, to], ...]
+     */
+    protected function placesOf(Page $draw): array
+    {
+        $places = array_map(fn($prize) => [$prize['from'], $prize['to']], $this->getPrizes($draw));
+        sort($places);
+        return $places;
+    }
+
+    /**
+     * Places of every single prize: also changes if two prizes swap their places (the winners would get another prize)
+     * @param Page $draw
+     * @return array [id of the prize => [from, to], ...]
+     */
+    protected function placesPerPrize(Page $draw): array
+    {
+        $places = [];
+        foreach ($this->getPrizes($draw) as $prize) {
+            $places[(int)$prize['item']->id] = [$prize['from'], $prize['to']];
+        }
+        ksort($places);
+        return $places;
+    }
+
+    /**
+     * Errors of the prizes: places and values
+     * @param Page $draw
+     * @return array
+     */
+    protected function checkPrizes(Page $draw): array
+    {
+        return array_merge($this->checkPlaces($this->placesOf($draw)), $this->checkPrizeValues($this->getPrizes($draw)));
+    }
+
+    /**
+     * Set fields of a draw back to the stored values, in every language
+     * @param Page $page
+     * @param array $names
+     * @return void
+     */
+    protected function restoreFields(Page $page, array $names): void
+    {
+        $saved = $this->wire('pages')->getFresh($page->id);
+        $saved->of(false);
+        foreach ($names as $name) {
+            if (!$page->hasField($name)) {
+                continue;
+            }
+            $old = $saved->getUnformatted($name);
+            $value = $page->getUnformatted($name);
+            if (is_object($value) && method_exists($value, 'setLanguageValue') && is_object($old) && method_exists($old, 'getLanguageValue')) {
+                foreach ($this->wire('languages') ?: [] as $language) {
+                    $value->setLanguageValue($language, (string)$old->getLanguageValue($language));
+                }
+                $page->trackChange($name);
+            } else {
+                $page->set($name, $old);
+            }
+        }
+    }
+
+    /**
+     * Set the prizes back to the stored ones (the page editor has not saved the items of the repeater yet)
+     * @param Page $page
+     * @param bool $onlyValid only if the stored prizes have no errors
+     * @return bool true if they were set back
+     */
+    protected function restorePrizes(Page $page, bool $onlyValid = false): bool
+    {
+        $pages = $this->wire('pages');
+        $value = $page->getUnformatted('fpd_prizes');
+        if (!is_iterable($value)) {
+            return false;
+        }
+        $current = [];
+        foreach ($value as $item) {
+            $current[] = $item;
+        }
+        foreach ($value->getItemsRemoved() as $item) {
+            $current[] = $item;
+        }
+        foreach ($current as $item) {
+            $pages->uncache($item); // otherwise the changed items would be found again
+        }
+        $saved = $pages->getFresh($page->id);
+        $saved->of(false);
+        $stored = $saved->getUnformatted('fpd_prizes');
+        if ($onlyValid && $this->checkPrizes($saved)) {
+            return false;
+        }
+        $page->set('fpd_prizes', $stored);
+        return true;
+    }
+
+    /**
+     * Page editor: as soon as somebody has taken part, the evaluation of the prize question stays (all languages)
+     * @param Page $page
+     * @return bool true if a change was undone
+     */
+    public function keepQuestionOfRunningDraw(Page $page): bool
+    {
+        if (!$page->hasField('fpd_question') || !$this->questionLocked($page)) {
+            return false;
+        }
+        $read = function (Page $draw): array {
+            $structure = fn() => Rules::questionStructure((string)$draw->getUnformatted('fpd_question'), (bool)$draw->getUnformatted('fpd_answer_free'),
+                (string)$draw->getUnformatted('fpd_answer_options'), (string)$draw->getUnformatted('fpd_correct_answers'));
+            return $this->hasLanguageFields() ? $this->inAllLanguages($structure) : [0 => $structure()];
+        };
+        $old = $read($this->wire('pages')->getFresh($page->id));
+        foreach ($read($page) as $languageId => $structure) {
+            if (isset($old[$languageId]) && Rules::questionChanged($old[$languageId], $structure)) {
+                $this->restoreFields($page, self::QUESTION_FIELDS);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Unusual but possible entries of the prize question, in every language
+     * @param Page $page
+     * @return array field name => [hints]
+     */
+    public function questionHints(Page $page): array
+    {
+        $freeText = (bool)$page->getUnformatted('fpd_answer_free');
+        $read = function () use ($page, $freeText): array {
+            if (trim((string)$page->getUnformatted('fpd_question')) === '') {
+                return [];
+            }
+            if ($freeText) {
+                $correct = (string)$page->getUnformatted('fpd_correct_answers');
+                // a comma or semicolon, but not between digits ("3,5")
+                return !str_contains($correct, '|') && preg_match('/[^\d\s]\s*[,;]|[,;]\s*[^\d\s]/u', $correct)
+                    ? ['fpd_correct_answers' => [$this->_('Several correct answers are separated by |. With a comma or semicolon the whole text counts as one answer.')]] : [];
+            }
+            $options = Rules::parseAnswerOptions((string)$page->getUnformatted('fpd_answer_options'));
+            $hints = [];
+            if ($twice = Rules::duplicates(array_column($options, 'label'))) {
+                $hints[] = sprintf($this->_('These answers are entered more than once: %s.'), implode(', ', $twice));
+            }
+            if ($options && !array_filter($options, fn($option) => !$option['correct'])) {
+                $hints[] = $this->_('All answers are marked as correct: everybody takes part in the draw.');
+            }
+            return $hints ? ['fpd_answer_options' => $hints] : [];
+        };
+        $result = [];
+        foreach ($this->hasLanguageFields() ? $this->inAllLanguages($read) : [$read()] as $hints) {
+            foreach ($hints as $name => $messages) {
+                $result[$name] = array_values(array_unique(array_merge($result[$name] ?? [], $messages)));
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Unusual but possible entries of the additional form fields, in every language
+     * @param Page $page
+     * @return array messages
+     */
+    public function extraFieldHints(Page $page): array
+    {
+        $read = fn() => array_map(fn($hint) => sprintf($hint['problem'] === 'twice'
+            ? $this->_('Additional form fields, line %1$d: the option "%2$s" is entered more than once.')
+            : $this->_('Additional form fields, line %1$d: "%2$s" has no effect. A required field is marked with *.'), $hint['line'], $hint['text']),
+            Rules::extraFieldHints((string)$page->getUnformatted('fpd_extra_fields')));
+        $values = $this->hasLanguageFields() ? $this->inAllLanguages($read) : [$read()];
+        return array_values(array_unique(array_merge(...array_values($values))));
+    }
+
+    /**
+     * What is missing before a draw can be published
+     * @param Page $draw
+     * @return array messages, empty if it can be published
+     */
+    public function publishErrors(Page $draw): array
+    {
+        $errors = [];
+        if (!$this->getManagers($draw)) {
+            $errors[] = $this->_('The prize draw was not published: choose at least one prize draw manager with an email address first.');
+        }
+        $start = (int)$draw->getUnformatted('fpd_start');
+        $end = (int)$draw->getUnformatted('fpd_end');
+        if (!$start) {
+            $errors[] = $this->_('The start of the participation is missing.');
+        }
+        if (!$end) {
+            $errors[] = $this->_('The end of the participation is missing.');
+        } elseif ($start && $end <= $start) {
+            $errors[] = $this->_('The end of the participation is not after its start.');
+        }
+        return array_values(array_unique(array_merge($errors, $this->checkPrizes($draw), ...array_values($this->checkQuestionInAllLanguages($draw)),
+            ...[$this->checkExtraFieldsInAllLanguages($draw)])));
+    }
+
+    /**
+     * Page tree, action "Publish": the same checks as in the page editor; with errors the draw stays a draft
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookPublishInTree(HookEvent $event): void
+    {
+        $page = $event->arguments(0);
+        if ($event->arguments(1) !== 'pub' || !$page instanceof Page || !$page->template || $page->template->name !== self::TEMPLATE || !$page->isUnpublished()) {
+            return;
+        }
+        $errors = $this->publishErrors($page);
+        if ($errors) {
+            $event->replace = true;
+            $event->return = ['action' => 'pub', 'success' => false, 'message' => $this->_('Not published, please complete the prize draw in the page editor:') . ' ' . implode(' ', $errors),
+                'updateItem' => 0, 'remove' => false, 'refreshChildren' => false];
+        }
+    }
+
+    /**
+     * "Save + Publish" of a new draw in the admin: it only has a title, so it becomes a draft
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookPublishNew(HookEvent $event): void
+    {
+        $page = $event->arguments(0);
+        $process = $this->wire('process');
+        if (!$page instanceof Page || $page->id || !$page->template || $page->template->name !== self::TEMPLATE || $page->isUnpublished()
+            || !$process instanceof Process || $process->className() !== 'ProcessPageAdd') {
+            return;
+        }
+        $page->addStatus(Page::statusUnpublished);
+        $this->warning($this->_('The new prize draw was saved as a draft: enter the dates, the prizes and the prize draw managers first, then publish it.'));
     }
 
     /** @var array ids of the draws saved in the page editor (see validateDraw()) */
@@ -4296,12 +4767,14 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             return;
         }
         $publishing = $saved->isUnpublished();
-        if (!$this->getManagers($page)) {
-            if ($publishing) {
-                $page->addStatus(Page::statusUnpublished);
-                $this->error($this->_('The prize draw was not published: choose at least one prize draw manager with an email address first.'));
-                return;
+        if ($publishing && ($errors = $this->publishErrors($page))) {
+            $page->addStatus(Page::statusUnpublished);
+            foreach ($errors as $error) {
+                $this->error($error);
             }
+            return;
+        }
+        if (!$this->getManagers($page)) {
             if ($this->getManagers($saved)) {
                 $page->set('fpd_admin', $saved->getUnformatted('fpd_admin'));
                 $this->error($this->_('A published prize draw needs at least one prize draw manager with an email address: the prize draw managers were not changed.'));
@@ -4675,6 +5148,16 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /** Longest pause between two emails of a batch (milliseconds), so that a batch does not run into a server timeout */
     public const MAX_BATCH_PAUSE = 5000;
 
+    /** Highest number of emails in a batch, and of emails that are sent at once */
+    public const MAX_BATCH_SIZE = 500;
+
+    /** From this total length of the pauses in a batch (seconds) there is a warning when the configuration is saved */
+    public const MAX_BATCH_SECONDS = 25;
+
+    /** Longest periods in the module configuration: 10 years and 30 days */
+    public const MAX_CONFIG_DAYS = 3650;
+    public const MAX_CONFIG_HOURS = 720;
+
     /** Shortest key of the webcron URL */
     public const MIN_CRON_KEY_LENGTH = 16;
 
@@ -4738,12 +5221,15 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
     /**
      * Check the values of the module configuration before they are saved
      * @param array $data the values to be saved (multi-language values as "{name}__{language id}")
-     * @return array ['errors' => [key => message] (the value is not saved), 'warnings' => [message] (saved anyway)]
+     * @return array ['errors' => [key => message] (the value is not saved), 'warnings' => [message] (saved anyway),
+     *     'off' => [key => label] (switched off when saving: emails without a recipient)]
      */
     public function checkConfig(array $data): array
     {
         $errors = [];
         $warnings = [];
+        $stored = $this->wire('modules')->getConfig($this->className());
+        $stored = (is_array($stored) ? $stored : []) + self::getDefaultConfig();
         $languages = [];
         foreach ($this->wire('languages') ?: [] as $language) {
             $languages[$language->isDefault() ? '' : '__' . $language->id] = $language->isDefault() ? '' : (string)$language->get('title|name');
@@ -4764,16 +5250,40 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         foreach (['subject' => $this->_('Subject'), 'body' => $this->_('Text'), 'closing' => $this->_('Closing'), 'prizelabel' => $this->_('Label above the prize')] as $part => $partLabel) {
             $texts['letter' . ucfirst($part)] = [$letter . ' – ' . $partLabel, $this->getLetterPlaceholders(), []];
         }
+        // own terms of participation and own text for the privacy policy
+        $list = fn(array $names) => '{' . implode('}, {', $names) . '}';
+        $texts['termsTemplate'] = [$this->_('Own terms of participation'), $list(array_keys($this->getTermsPlaceholderInfo())), []];
+        $texts['privacyTemplate'] = [$this->_('Own text for the privacy policy'), $list(array_keys($this->getPrivacyPlaceholders())), []];
+        $withGender = []; // texts with the salutation
         foreach ($texts as $name => [$textLabel, $allowed, $required]) {
             foreach ($languages as $suffix => $language) {
                 if (!array_key_exists($name . $suffix, $data)) {
                     continue;
                 }
-                $message = $this->checkPlaceholderText((string)$data[$name . $suffix], $allowed, $required);
+                $text = (string)$data[$name . $suffix];
+                $message = $this->checkPlaceholderText($text, $allowed, $required);
+                if (str_contains($text, '{gender}')) {
+                    $withGender[] = $label($textLabel, $language);
+                }
                 if ($message !== '') {
                     $errors[$name . $suffix] = $label($textLabel, $language) . ': ' . $message;
                 }
             }
+        }
+
+        // placeholders an own text usually needs: only a hint, the text can contain the information itself
+        $newsletter = ($data['newsletterOptIn'] ?? $this->get('newsletterOptIn')) && $this->getNewsletterModule();
+        foreach (['termsTemplate' => ['organizer', 'end'], 'privacyTemplate' => $newsletter ? ['newsletterrule'] : []] as $name => $names) {
+            foreach ($languages as $suffix => $language) {
+                $text = (string)($data[$name . $suffix] ?? '');
+                $missing = Rules::hasText($text) ? array_filter($names, fn($placeholder) => !str_contains($text, '{' . $placeholder . '}')) : [];
+                if ($missing) {
+                    $warnings[] = $label($texts[$name][0], $language) . ': ' . sprintf($this->_('The text does not contain %s. Check whether this information is missing.'), $list($missing));
+                }
+            }
+        }
+        if ($withGender && !($data['askGender'] ?? $this->get('askGender'))) {
+            $warnings[] = sprintf($this->_('The salutation is not asked in the participation form, so {gender} stays empty in these texts: %s.'), implode(', ', $withGender));
         }
 
         // 3: shipping companies, one per line: name | address of the tracking page with {tracking}
@@ -4820,10 +5330,41 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             $errors['cronKey'] = $this->_('Key of the webcron URL') . ': ' . sprintf($this->_('at least %d characters, only letters, digits, - and _. Empty it to get a new key.'), self::MIN_CRON_KEY_LENGTH);
         }
 
+        // whole numbers in their range; an empty field is only fine where it has a meaning of its own
+        foreach ($this->getIntegerSettings() as $name => [$settingLabel, $min, $max, $emptyAllowed]) {
+            if (!array_key_exists($name, $data)) {
+                continue;
+            }
+            $value = trim((string)$data[$name]);
+            if ($value === '' && ($emptyAllowed || trim((string)$stored[$name]) === '')) {
+                continue; // or already stored as empty by an older version
+            }
+            if (!ctype_digit($value) || (int)$value < $min || (int)$value > $max) {
+                $errors[$name] = $settingLabel . ': ' . ($emptyAllowed
+                    ? sprintf($this->_('only a whole number from %1$d to %2$d without separators, or empty.'), $min, $max)
+                    : sprintf($this->_('only a whole number from %1$d to %2$d without separators.'), $min, $max));
+            }
+        }
+        // number for the comparisons below: the new value, if it is saved
+        $number = fn(string $name): int => (int)(isset($errors[$name]) ? $this->get($name) : ($data[$name] ?? $this->get($name)));
+
+        // email addresses and required values: the saved value must not get lost
+        foreach (['senderEmail' => $this->_('Sender email address'), 'returnEmail' => $this->_('Email address for returns and questions')] as $name => $emailLabel) {
+            $value = trim((string)($data[$name] ?? ''));
+            if ($value !== '' && $this->wire('sanitizer')->email($value) === '') {
+                $errors[$name] = $emailLabel . ': ' . sprintf($this->_('"%s" is not a valid email address.'), $value);
+            }
+        }
+        foreach (['returnEmail' => $this->_('Email address for returns and questions'), 'currencySymbol' => $this->_('Currency')] as $name => $requiredLabel) {
+            if (array_key_exists($name, $data) && trim((string)$data[$name]) === '' && trim((string)$stored[$name]) !== '') {
+                $errors[$name] = $requiredLabel . ': ' . $this->_('must not be empty.');
+            }
+        }
+
         // 6: order of the deadlines after the end of participation
-        $reminderHours = (int)($data['drawReminderAfterHours'] ?? $this->get('drawReminderAfterHours'));
-        $escalate = (int)($data['escalateAfterDays'] ?? $this->get('escalateAfterDays'));
-        $fallback = (int)($data['fallbackDrawAfterDays'] ?? $this->get('fallbackDrawAfterDays'));
+        $reminderHours = $number('drawReminderAfterHours');
+        $escalate = $number('escalateAfterDays');
+        $fallback = $number('fallbackDrawAfterDays');
         if ($escalate > 0 && $fallback > 0 && $escalate >= $fallback) {
             $warnings[] = sprintf($this->_('The superusers are informed after %1$d day(s), but the winners are drawn automatically already after %2$d day(s): the information comes too late. Choose fewer days for the information than for the automatic draw.'), $escalate, $fallback);
         }
@@ -4835,19 +5376,112 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
 
         // 7: deletion of prizes not sent yet
-        $deleteDays = (int)($data['deleteAfterDays'] ?? $this->get('deleteAfterDays'));
-        $unsentDays = (int)($data['deleteUnsentAfterDays'] ?? $this->get('deleteUnsentAfterDays'));
+        $deleteDays = $number('deleteAfterDays');
+        $unsentDays = $number('deleteUnsentAfterDays');
         if ($unsentDays > 0 && $deleteDays <= 0) {
             $warnings[] = sprintf($this->_('"Delete anyway after" (%d days) has no effect: the automatic deletion of the personal data is switched off.'), $unsentDays);
         } elseif ($unsentDays > 0 && $unsentDays < 7) {
             $warnings[] = sprintf($this->_('"Delete anyway after" is %d day(s): the managers are reminded every 7 days about prizes not sent yet, so the data is deleted before any reminder. Choose at least 7 days.'), $unsentDays);
         }
 
-        // 8: pause between two emails of a batch
-        if (array_key_exists('batchPause', $data) && ((int)$data['batchPause'] > self::MAX_BATCH_PAUSE || (int)$data['batchPause'] < 0)) {
-            $errors['batchPause'] = $this->_('Pause between two emails (milliseconds)') . ': ' . sprintf($this->_('0 to %d.'), self::MAX_BATCH_PAUSE);
+        // 8: all pauses of a batch together (a web server often stops a script after 30 seconds)
+        $pauses = (int)round((max(1, $number('batchSize')) - 1) * $number('batchPause') / 1000);
+        if ($pauses > self::MAX_BATCH_SECONDS) {
+            $warnings[] = sprintf($this->_('The pauses of a batch take %1$d seconds in total (%2$d emails, %3$d milliseconds each). Without a real cron job the server may stop the batch before its end. Choose fewer emails per batch or a shorter pause.'), $pauses, $number('batchSize'), $number('batchPause'));
         }
-        return ['errors' => $errors, 'warnings' => $warnings];
+
+        // 9: minimum time of the participation form (empty: the value of FrontendForms)
+        $minTime = trim((string)($data['minTime'] ?? ''));
+        if ($minTime !== '' && (!ctype_digit($minTime) || (int)$minTime > self::MAX_MIN_TIME)) {
+            $errors['minTime'] = $this->_('Minimum time until submission (seconds)') . ': ' . sprintf($this->_('only a whole number from 0 to %d, or empty.'), self::MAX_MIN_TIME);
+        }
+
+        // 10: reports and warning emails need a recipient, the warning email also a threshold
+        $off = [];
+        if (!self::parseEmailList((string)($data['reportRecipients'] ?? $this->get('reportRecipients')))['valid']) {
+            foreach (['reportMonthly' => $this->_('Month report'), 'reportYearly' => $this->_('Year report'), 'prizeLimitMail' => $this->_('Email when the warning threshold is reached')] as $name => $switchLabel) {
+                if (!empty($data[$name])) {
+                    $off[$name] = $switchLabel;
+                }
+            }
+        }
+        if (!empty($data['prizeLimitMail']) && !isset($off['prizeLimitMail']) && $number('prizeLimit') <= 0) {
+            $warnings[] = $this->_('The email for the warning threshold is switched on, but no threshold is entered: no email is sent.');
+        }
+
+        // 11: page with the privacy policy: the terms only link to it if every visitor can open it
+        $pageId = (int)($data['privacyPage'] ?? 0);
+        if ($pageId > 0) {
+            $page = $this->wire('pages')->get($pageId);
+            if (!$page->id || $page->isTrash() || !$page->viewable($this->wire('users')->getGuestUser())) {
+                $warnings[] = sprintf($this->_('The page with the privacy policy (%s) is not public: the terms of participation do not link to it for visitors.'), $page->id ? (string)$page->get('title|name') : (string)$pageId);
+            }
+        }
+
+        // 12: the same field of the user account for the first and the last name
+        $firstname = trim((string)($data['userFirstnameField'] ?? ''));
+        if ($firstname !== '' && $firstname === trim((string)($data['userLastnameField'] ?? ''))) {
+            $warnings[] = sprintf($this->_('The field "%s" of the user account is chosen for the first name and the last name: both are filled in with the same text.'), $firstname);
+        }
+        return ['errors' => $errors, 'warnings' => $warnings, 'off' => $off];
+    }
+
+    /**
+     * Number fields of the module configuration
+     * @return array name => [label, lowest value, highest value, may the field be empty?]
+     */
+    protected function getIntegerSettings(): array
+    {
+        return [
+            'prizeLimit' => [$this->_('Warning threshold per calendar year'), 0, 1000000000, true],
+            'prizeLimitWarnPercent' => [$this->_('Early warning from (percent)'), 0, 99, false],
+            'serverLogDays' => [$this->_('Storage period of the server logs'), 0, self::MAX_CONFIG_DAYS, true],
+            'shipReminderDays' => [$this->_('Reminder about prizes not sent yet'), 0, self::MAX_CONFIG_DAYS, false],
+            'deleteAfterDays' => [$this->_('Delete personal data automatically'), 0, self::MAX_CONFIG_DAYS, false],
+            'deleteUnsentAfterDays' => [$this->_('Delete anyway after'), 0, self::MAX_CONFIG_DAYS, false],
+            'reminderAfterHours' => [$this->_('Reminder to confirm the participation'), 0, self::MAX_CONFIG_HOURS, false],
+            'drawReminderAfterHours' => [$this->_('Reminder to draw the winners'), 0, self::MAX_CONFIG_HOURS, false],
+            'escalateAfterDays' => [$this->_('Inform the superusers if nobody draws'), 0, self::MAX_CONFIG_DAYS, false],
+            'fallbackDrawAfterDays' => [$this->_('Draw automatically if nobody draws'), 0, self::MAX_CONFIG_DAYS, false],
+            'batchThreshold' => [$this->_('Send at once up to'), 0, self::MAX_BATCH_SIZE, false],
+            'batchSize' => [$this->_('Emails per batch'), 1, self::MAX_BATCH_SIZE, false],
+            'batchPause' => [$this->_('Pause between two emails (milliseconds)'), 0, self::MAX_BATCH_PAUSE, false],
+        ];
+    }
+
+    /**
+     * Number field of the module configuration. A text field on purpose: InputfieldInteger would change invalid entries
+     * without a message ("10.000" to 10, "2,5" to 2, "abc" to empty) before checkConfig() sees them.
+     * @param string $name
+     * @return InputfieldText
+     */
+    protected function buildIntegerField(string $name): InputfieldText
+    {
+        /** @var InputfieldText $f */
+        $f = $this->wire('modules')->get('InputfieldText');
+        $f->attr('name', $name);
+        $f->attr('inputmode', 'numeric');
+        return $f;
+    }
+
+    /** @var array invalid email addresses of the submitted configuration: name of the field => entry */
+    protected array $invalidEmails = [];
+
+    /**
+     * Email fields of the module configuration: InputfieldEmail empties an invalid address, so remember what was entered
+     * (hookValidateConfig() then keeps the saved address)
+     * @param HookEvent $event
+     * @return void
+     */
+    protected function hookConfigEmailInput(HookEvent $event): void
+    {
+        $f = $event->object;
+        $input = $event->arguments(0);
+        $name = (string)$f->attr('name');
+        $entry = is_object($input) ? trim((string)$input->get($name)) : '';
+        if ($entry !== '' && trim((string)$f->attr('value')) === '') {
+            $this->invalidEmails[$name] = $entry;
+        }
     }
 
     /**
@@ -4864,8 +5498,20 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         if ($name !== $this->className() || !is_array($data)) {
             return;
         }
+        // invalid email addresses: InputfieldEmail has already emptied them
+        foreach ($this->invalidEmails as $key => $value) {
+            if (trim((string)($data[$key] ?? '')) === '') {
+                $data[$key] = $value;
+            }
+        }
+        $this->invalidEmails = [];
         $result = $this->checkConfig($data);
         $rejected = [];
+        foreach (array_keys($this->getIntegerSettings()) as $key) {
+            if (!isset($result['errors'][$key]) && trim((string)($data[$key] ?? '')) !== '') {
+                $data[$key] = (int)$data[$key]; // the text fields send strings
+            }
+        }
         $stored = $result['errors'] ? $this->wire('modules')->getConfig($this->className()) : [];
         foreach ($result['errors'] as $key => $message) {
             $rejected[$key] = ['value' => $data[$key] ?? '', 'message' => $message];
@@ -4876,8 +5522,14 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         foreach ($result['warnings'] as $message) {
             $this->warning($message);
         }
+        if ($result['off']) {
+            foreach (array_keys($result['off']) as $key) {
+                $data[$key] = 0;
+            }
+            $this->error(sprintf($this->_('Reports by email: there is no recipient, so this was switched off: %s.'), implode(', ', $result['off'])));
+        }
+        $event->arguments(1, $data);
         if ($rejected) {
-            $event->arguments(1, $data);
             $this->wire('session')?->setFor($this, 'rejectedConfig', $rejected);
         }
     }
@@ -4901,7 +5553,11 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
             if (!$f) {
                 continue;
             }
-            $languageId !== '' ? $f->set('value' . (int)$languageId, (string)$item['value']) : $f->attr('value', (string)$item['value']);
+            // an emptied field or an invalid email address (InputfieldEmail would empty it): the saved value stays in the
+            // field, otherwise the next save would lose it
+            if (trim((string)$item['value']) !== '' && !$f instanceof InputfieldEmail) {
+                $languageId !== '' ? $f->set('value' . (int)$languageId, (string)$item['value']) : $f->attr('value', (string)$item['value']);
+            }
             $f->addClass('FpdRejected', 'wrapClass'); // marker of a rejected value (e.g. for own styles)
             $f->notes = trim($this->_('Not saved, please correct:') . ' ' . $item['message'] . "\n" . (string)$f->notes);
             $f->collapsed = Inputfield::collapsedNo;
@@ -5117,6 +5773,9 @@ class FrontendPrizeDraw extends WireData implements Module, ConfigurableModule
         }
 
         $state = Rules::drawState((int)$draw->getUnformatted('fpd_start'), (int)$draw->getUnformatted('fpd_end'));
+        if ($this->isDrawn($draw)) {
+            $state = Rules::STATE_ENDED; // whatever the dates say: nobody can take part after the draw
+        }
         if ($state === Rules::STATE_SCHEDULED) {
             $start = $this->formatDateTime((int)$draw->getUnformatted('fpd_start'));
             return $out . $this->renderAlert(sprintf($this->_('This prize draw starts on %s.'), $start), 'warning')
@@ -5680,32 +6339,41 @@ JS;
         if ($this->isDraft($draw)) {
             return false; // preview of a draft: nothing is saved
         }
-        // one entry per mailbox: also a variant of a registered address (max+1@example.com, m.a.x@gmail.com)
-        if ($this->participants()->emailExists((int)$draw->id, (string)($data['email'] ?? ''))) {
-            $this->wire('log')->save(self::LOG, 'Could not save participant of draw ' . $draw->id . ': the email address or a variant of it already takes part.');
-            return false;
+        if ($this->isDrawn($draw)) {
+            return false; // the winners have already been drawn
         }
-        [$token, $hash] = Rules::createToken();
-        $pageId = (int)($this->wire('page')?->id);
+        // check and save as one step: several variants of an address at the same moment must not all pass the check
+        $this->holdLock('entry-' . (int)$draw->id);
         try {
-            $id = $this->participants()->add((int)$draw->id, [
-                'email' => $data['email'] ?? '',
-                'gender' => $data['gender'] ?? '',
-                'firstname' => $data['firstname'] ?? '',
-                'lastname' => $data['lastname'] ?? '',
-                'answer' => $answer,
-                'answer_correct' => $correct,
-                'extra' => $this->extraFieldValues($draw, (array)($data['extra'] ?? [])),
-                'token' => $hash,
-                'page_id' => $pageId,
-                'language_id' => $this->getCurrentLanguageId(),
-                'publish_consent' => !empty($data['publish']),
-            ]);
-        } catch (\PDOException $e) {
-            // e.g. the same email address at the same time (unique key)
-            // only the error code: the message of a duplicate entry contains the email address
-            $this->wire('log')->save(self::LOG, 'Could not save participant of draw ' . $draw->id . ': SQLSTATE ' . $e->getCode());
-            return false;
+            // one entry per mailbox: also a variant of a registered address (max+1@example.com, m.a.x@gmail.com)
+            if ($this->participants()->emailExists((int)$draw->id, (string)($data['email'] ?? ''))) {
+                $this->wire('log')->save(self::LOG, 'Could not save participant of draw ' . $draw->id . ': the email address or a variant of it already takes part.');
+                return false;
+            }
+            [$token, $hash] = Rules::createToken();
+            $pageId = (int)($this->wire('page')?->id);
+            try {
+                $id = $this->participants()->add((int)$draw->id, [
+                    'email' => $data['email'] ?? '',
+                    'gender' => $data['gender'] ?? '',
+                    'firstname' => $data['firstname'] ?? '',
+                    'lastname' => $data['lastname'] ?? '',
+                    'answer' => $answer,
+                    'answer_correct' => $correct,
+                    'extra' => $this->extraFieldValues($draw, (array)($data['extra'] ?? [])),
+                    'token' => $hash,
+                    'page_id' => $pageId,
+                    'language_id' => $this->getCurrentLanguageId(),
+                    'publish_consent' => !empty($data['publish']),
+                ]);
+            } catch (\PDOException $e) {
+                // e.g. the same email address at the same time (unique key)
+                // only the error code: the message of a duplicate entry contains the email address
+                $this->wire('log')->save(self::LOG, 'Could not save participant of draw ' . $draw->id . ': SQLSTATE ' . $e->getCode());
+                return false;
+            }
+        } finally {
+            $this->releaseLock('entry-' . (int)$draw->id);
         }
 
         // id and page for the personal link to withdraw the participation
@@ -6037,35 +6705,41 @@ JS;
     public function ___drawWinners(Page $draw, ?int $now = null): int
     {
         $now ??= time();
-        $draw = $this->wire('pages')->getFresh($draw->id); // the current state, not a cached one
-        if (!$draw->id || $draw->template->name !== self::TEMPLATE) {
-            throw new WireException($this->_('This is not a prize draw.'));
-        }
-        if ($reasons = $this->drawBlockers($draw, $now)) {
-            throw new WireException(implode(' ', $reasons));
-        }
+        $drawId = (int)$draw->id;
+        $this->lockDraw($drawId); // nobody else changes the winners meanwhile
+        try {
+            $draw = $this->wire('pages')->getFresh($draw->id); // the current state, not a cached one
+            if (!$draw->id || $draw->template->name !== self::TEMPLATE) {
+                throw new WireException($this->_('This is not a prize draw.'));
+            }
+            if ($reasons = $this->drawBlockers($draw, $now)) {
+                throw new WireException(implode(' ', $reasons));
+            }
 
-        $eligible = $this->participants()->eligibleIds((int)$draw->id);
-        $picked = Rules::pickRandom($eligible, $this->getNumberOfWinners($draw));
-        $place = 0;
-        foreach ($picked as $participantId) {
-            $this->participants()->setWinner((int)$draw->id, $participantId, ++$place, $now);
-        }
+            $eligible = $this->participants()->eligibleIds((int)$draw->id);
+            $picked = Rules::pickRandom($eligible, $this->getNumberOfWinners($draw));
+            $place = 0;
+            foreach ($picked as $participantId) {
+                $this->participants()->setWinner((int)$draw->id, $participantId, ++$place, $now);
+            }
 
-        $draw->of(false);
-        $draw->set('fpd_drawn_at', $now);
-        $draw->set('fpd_participants_total', count($eligible));
-        $this->wire('pages')->save($draw, ['quiet' => true]);
-        $this->wire('log')->save(self::LOG, sprintf('Draw %d: %d winner(s) drawn from %d participant(s).', $draw->id, $place, count($eligible)));
-        // registrations that were never confirmed are no longer needed: remove their personal data (GDPR),
-        // the rows stay for the anonymous statistics
-        $anonymized = $this->participants()->anonymizePending((int)$draw->id, $now);
-        if ($anonymized) {
-            $this->wire('log')->save(self::LOG, sprintf('Draw %d: personal data of %d unconfirmed registration(s) removed.', $draw->id, $anonymized));
+            $draw->of(false);
+            $draw->set('fpd_drawn_at', $now);
+            $draw->set('fpd_participants_total', count($eligible));
+            $this->wire('pages')->save($draw, ['quiet' => true]);
+            $this->wire('log')->save(self::LOG, sprintf('Draw %d: %d winner(s) drawn from %d participant(s).', $draw->id, $place, count($eligible)));
+            // registrations that were never confirmed are no longer needed: remove their personal data (GDPR),
+            // the rows stay for the anonymous statistics
+            $anonymized = $this->participants()->anonymizePending((int)$draw->id, $now);
+            if ($anonymized) {
+                $this->wire('log')->save(self::LOG, sprintf('Draw %d: personal data of %d unconfirmed registration(s) removed.', $draw->id, $anonymized));
+            }
+            $this->clearPageCaches($draw); // the list of winners
+            $this->notifyWinnersDrawn($draw, $this->participants()->winners((int)$draw->id), count($eligible));
+            return $place;
+        } finally {
+            $this->unlockDraw($drawId);
         }
-        $this->clearPageCaches($draw); // the list of winners
-        $this->notifyWinnersDrawn($draw, $this->participants()->winners((int)$draw->id), count($eligible));
-        return $place;
     }
 
     /**
@@ -6078,20 +6752,25 @@ JS;
      */
     public function ___redrawPlace(Page $draw, int $participantId, ?int $now = null): ?array
     {
-        $place = $this->participants()->removeWinner((int)$draw->id, $participantId);
-        if ($place === null) {
-            throw new WireException($this->_('This participant is not a winner.'));
-        }
-        $eligible = $this->participants()->eligibleIds((int)$draw->id);
-        $picked = Rules::pickRandom($eligible, 1);
-        $this->wire('log')->save(self::LOG, sprintf('Draw %d: winner %d of place %d replaced%s.', $draw->id, $participantId, $place, $picked ? ' by ' . $picked[0] : ' (nobody left)'));
-        if (!$picked) {
+        $this->lockDraw((int)$draw->id); // nobody else changes the winners meanwhile
+        try {
+            $place = $this->participants()->removeWinner((int)$draw->id, $participantId);
+            if ($place === null) {
+                throw new WireException($this->_('This participant is not a winner.'));
+            }
+            $eligible = $this->participants()->eligibleIds((int)$draw->id);
+            $picked = Rules::pickRandom($eligible, 1);
+            $this->wire('log')->save(self::LOG, sprintf('Draw %d: winner %d of place %d replaced%s.', $draw->id, $participantId, $place, $picked ? ' by ' . $picked[0] : ' (nobody left)'));
+            if (!$picked) {
+                $this->clearPageCaches($draw);
+                return null;
+            }
+            $this->participants()->setWinner((int)$draw->id, $picked[0], $place, $now);
             $this->clearPageCaches($draw);
-            return null;
+            return $this->participants()->get((int)$draw->id, $picked[0]);
+        } finally {
+            $this->unlockDraw((int)$draw->id);
         }
-        $this->participants()->setWinner((int)$draw->id, $picked[0], $place, $now);
-        $this->clearPageCaches($draw);
-        return $this->participants()->get((int)$draw->id, $picked[0]);
     }
 
     /**
@@ -6308,6 +6987,21 @@ JS;
         }
     }
 
+    /**
+     * Text that is sent to all participants: no unknown placeholders, nobody could correct them afterwards
+     * @param array $texts
+     * @param string $allowed
+     * @return void
+     * @throws WireException
+     */
+    public function checkSentPlaceholders(array $texts, string $allowed): void
+    {
+        $message = $this->checkPlaceholderText(implode("\n", $texts), $allowed);
+        if ($message !== '') {
+            throw new WireException($message . ' ' . $this->_('Nothing was sent.'));
+        }
+    }
+
     public static function messageText(array $message, string $part, int $languageId): string
     {
         return (string)($message[$part][$languageId] ?? $message[$part][0] ?? '');
@@ -6366,6 +7060,7 @@ JS;
             throw new WireException($this->_('Please enter the subject and the text of the message (at least in the default language).'));
         }
         $this->checkMessageSubjects($message);
+        $this->checkSentPlaceholders(array_merge(array_values($message['subject']), array_values($message['body'])), '{gender}, {firstname}, {lastname}, {title}');
         $draw->meta('fpd_message', $message); // the queue sends this text
         $recipients = $this->participants()->queueMessage((int)$draw->id, $message['group'], $now);
         if (!$recipients) {
@@ -6431,6 +7126,7 @@ JS;
             throw new WireException($this->_('Please enter the subject and the text of the message (at least in the default language).'));
         }
         $this->checkMessageSubjects($message);
+        $this->checkSentPlaceholders(array_merge(array_values($message['subject']), array_values($message['body'])), '{gender}, {firstname}, {lastname}, {title}');
         $participant = ['id' => 0, 'email' => $to, 'gender' => $this->asksGender() ? $this->_('Ms') : '',
             'firstname' => $this->_('Jane'), 'lastname' => $this->_('Doe'), 'language_id' => $this->getCurrentLanguageId()];
         $this->testRecipient = $to;
@@ -6462,6 +7158,7 @@ JS;
         if (!Rules::hasText($reason)) {
             throw new WireException($this->_('Please enter the reason for the cancellation.'));
         }
+        $this->checkSentPlaceholders([$reason], '{gender}, {firstname}, {lastname}');
         $participant = ['id' => 0, 'email' => $to, 'gender' => $this->asksGender() ? $this->_('Ms') : '',
             'firstname' => $this->_('Jane'), 'lastname' => $this->_('Doe'), 'language_id' => $this->getCurrentLanguageId()];
         $this->testRecipient = $to;
@@ -7086,8 +7783,17 @@ JS;
                 $deadline = (int)strtotime((string)$winner['claim_deadline']);
                 if ($now >= $deadline) {
                     // not confirmed in time: the prize goes to another participant
-                    $this->participants()->markForfeited((int)$winner['id'], $now);
-                    $new = $this->redrawPlace($draw, (int)$winner['id'], $now);
+                    $this->lockDraw((int)$draw->id);
+                    try {
+                        $current = $this->participants()->get((int)$draw->id, (int)$winner['id']);
+                        if (!$current || !(int)$current['is_winner'] || !empty($current['claimed_at'])) {
+                            continue; // confirmed, declined or replaced in the meantime
+                        }
+                        $this->participants()->markForfeited((int)$winner['id'], $now);
+                        $new = $this->redrawPlace($draw, (int)$winner['id'], $now);
+                    } finally {
+                        $this->unlockDraw((int)$draw->id);
+                    }
                     $this->wire('log')->save(self::LOG, sprintf('Draw %d: winner %d did not confirm the prize of place %d in time.', $draw->id, $winner['id'], $winner['place']));
                     if ($new && $this->sendWinnerMail($draw, $new, $now)) {
                         $this->participants()->markNotified((int)$new['id'], $now);
@@ -8476,10 +9182,22 @@ JS;
      */
     protected function hookModuleConfigAccess(HookEvent $event): void
     {
-        $name = (string)$this->wire('input')->get('name');
         $user = $this->wire('user');
-        if (in_array($name, [$this->className(), self::PROCESS], true) && $user && !$user->isSuperuser()) {
-            throw new WirePermissionException($this->_('Only superusers can change the configuration of the prize draws.'));
+        if (!$user || $user->isSuperuser()) {
+            return;
+        }
+        // ProcessModule prefers the name of the POST data and also accepts the id of a module
+        $input = $this->wire('input');
+        $own = array_map('strtolower', [$this->className(), self::PROCESS]);
+        foreach ([$input->post('name'), $input->get('name')] as $value) {
+            $name = is_string($value) ? $this->wire('sanitizer')->name($value) : '';
+            if ($name === '') {
+                continue;
+            }
+            $class = (string)$this->wire('modules')->getModuleClass($name);
+            if (in_array(strtolower($name), $own, true) || in_array(strtolower($class), $own, true)) {
+                throw new WirePermissionException($this->_('Only superusers can change the configuration of the prize draws.'));
+            }
         }
     }
 
@@ -8864,9 +9582,11 @@ JS;
     public const PARTNER_CONFIRM_MINUTES = 15;
     public const CLAIM_CONFIRM_MINUTES = 60; // the summary of the form to confirm a prize stays valid this long
 
-    /** Wrong passwords on the page of the link until it is locked, and how long (seconds) */
+    /** Wrong passwords of a user account until the pages of all links of this user are locked, and how long (seconds) */
     public const SHIP_MAX_FAILURES = 5;
     public const SHIP_LOCK_SECONDS = 900;
+    /** Minutes in which the form after the password must be sent */
+    public const SHIP_ACCESS_MINUTES = 60;
 
     /**
      * The personal link of a prize draw manager to mark prizes as sent (emails about the confirmation of a prize and
@@ -8922,23 +9642,23 @@ JS;
     }
 
     /**
-     * Key of the cache with the wrong passwords of a link
-     * @param string $token
+     * Key of the cache with the wrong passwords of a user account (not of a link: every winner has an own link)
+     * @param int $userId
      * @return string
      */
-    protected function shipLockKey(string $token): string
+    protected function shipLockKey(int $userId): string
     {
-        return 'FrontendPrizeDraw.shiplock.' . substr(hash('sha256', $token), 0, 32);
+        return 'FrontendPrizeDraw.shiplock.user' . $userId;
     }
 
     /**
-     * Is the link locked after too many wrong passwords?
-     * @param string $token
+     * Are the pages of the links of this user locked after too many wrong passwords?
+     * @param int $userId
      * @return bool
      */
-    public function isShipLinkLocked(string $token): bool
+    public function isShipPasswordLocked(int $userId): bool
     {
-        $data = $this->wire('cache')->get($this->shipLockKey($token));
+        $data = $this->wire('cache')->get($this->shipLockKey($userId));
         return is_array($data) && (int)($data['failures'] ?? 0) >= self::SHIP_MAX_FAILURES && (int)($data['until'] ?? 0) > time();
     }
 
@@ -8946,27 +9666,89 @@ JS;
      * Check the password of the manager of a link; wrong passwords are counted and logged
      * @param int $userId
      * @param string $password
-     * @param string $token
-     * @return bool
+     * @return bool false also while the account is locked for these pages
      */
-    public function checkShipPassword(int $userId, string $password, string $token): bool
+    public function checkShipPassword(int $userId, string $password): bool
     {
-        $user = $userId ? $this->wire('users')->get($userId) : null;
-        if ($user && $user->id && $password !== '' && $user->pass->matches($password)) {
-            $this->wire('cache')->delete($this->shipLockKey($token));
-            return true;
+        $this->holdLock('password-' . $userId); // many requests at the same time are counted one after the other
+        try {
+            if ($this->isShipPasswordLocked($userId)) {
+                return false;
+            }
+            $key = $this->shipLockKey($userId);
+            $user = $userId ? $this->wire('users')->get($userId) : null;
+            if ($user && $user->id && $password !== '' && $user->pass->matches($password)) {
+                $this->wire('cache')->delete($key);
+                return true;
+            }
+            $data = $this->wire('cache')->get($key);
+            $failures = (is_array($data) ? (int)($data['failures'] ?? 0) : 0) + 1;
+            $this->wire('cache')->save($key, ['failures' => $failures, 'until' => time() + self::SHIP_LOCK_SECONDS], self::SHIP_LOCK_SECONDS);
+            $this->wire('log')->save(self::LOG, sprintf('Link "prize sent": wrong password of user %d (%d. attempt)%s.', $userId, $failures,
+                $failures >= self::SHIP_MAX_FAILURES ? ', the links of this user are locked for ' . (self::SHIP_LOCK_SECONDS / 60) . ' minutes' : ''));
+            return false;
+        } finally {
+            $this->releaseLock('password-' . $userId);
         }
-        $key = $this->shipLockKey($token);
-        $data = $this->wire('cache')->get($key);
-        $failures = (is_array($data) ? (int)($data['failures'] ?? 0) : 0) + 1;
-        $this->wire('cache')->save($key, ['failures' => $failures, 'until' => time() + self::SHIP_LOCK_SECONDS], self::SHIP_LOCK_SECONDS);
-        $this->wire('log')->save(self::LOG, sprintf('Link "prize sent": wrong password of user %d (%d. attempt)%s.', $userId, $failures,
-            $failures >= self::SHIP_MAX_FAILURES ? ', the link is locked for ' . (self::SHIP_LOCK_SECONDS / 60) . ' minutes' : ''));
-        return false;
     }
 
     /**
-     * Page of the link of a manager to mark a prize as sent: the form with the password, or a message.
+     * Signed proof that the manager has entered the right password: a hidden field of the next form, so that the
+     * password is not asked again. Only for this draw and user, for SHIP_ACCESS_MINUTES and until the password changes.
+     * @param Page $draw
+     * @param User $manager
+     * @param int|null $time
+     * @return string
+     */
+    public function signShipAccess(Page $draw, User $manager, ?int $time = null): string
+    {
+        $time ??= time();
+        return $time . '.' . hash_hmac('sha256', implode('|', ['shipaccess', (int)$draw->id, (int)$manager->id, $time, (string)$manager->pass]), $this->getClaimSecret());
+    }
+
+    /**
+     * Is the proof of signShipAccess() valid?
+     * @param Page $draw
+     * @param User $manager
+     * @param string $signed
+     * @param int|null $now
+     * @return bool
+     */
+    public function verifyShipAccess(Page $draw, User $manager, string $signed, ?int $now = null): bool
+    {
+        $time = (int)explode('.', $signed, 2)[0];
+        $age = ($now ?? time()) - $time;
+        return $age >= 0 && $age <= self::SHIP_ACCESS_MINUTES * 60 && hash_equals($this->signShipAccess($draw, $manager, $time), $signed);
+    }
+
+    /**
+     * The password before the forms with the names of the winners
+     * @param Page $draw
+     * @param User $manager
+     * @param string $formId id of the form that carries the proof
+     * @param string $action URL of the personal link
+     * @return array [proof (empty: not entered yet), HTML of the form with the password]
+     * @throws \Exception
+     */
+    protected function shipAccess(Page $draw, User $manager, string $formId, string $action): array
+    {
+        $posted = $this->wire('input')->post($formId . '-access');
+        $posted = is_string($posted) ? $posted : '';
+        if ($posted !== '' && $this->verifyShipAccess($draw, $manager, $posted)) {
+            return [$posted, ''];
+        }
+        require_once __DIR__ . '/src/ShipPasswordForm.php';
+        $form = new ShipPasswordForm($draw, $manager, $this, $action);
+        if ($form->isValid()) {
+            return [$this->signShipAccess($draw, $manager), ''];
+        }
+        $expired = $posted !== '' ? $this->renderAlert($this->_('Too much time has passed since you entered your password. Please enter it again, nothing has been saved.'), 'warning') : '';
+        $intro = $this->_('Please enter your password first. Then you see the winners and their prizes.');
+        return ['', $expired . '<p class="fpd-ship-intro">' . $this->wire('sanitizer')->entities($intro) . '</p>' . $form->render()];
+    }
+
+    /**
+     * Page of the link of a manager to mark a prize as sent: first the password, then the form with the winners, or a message.
      * The link itself changes nothing, and nobody is logged in.
      * @param Page $draw
      * @param string $token
@@ -9017,35 +9799,39 @@ JS;
             if (!$open) {
                 return $out . $this->renderAlert(sprintf($this->_('All confirmed prizes of %s have been passed on.'), $partner), 'success');
             }
-            return $this->renderPartnerTransfer($draw, $winner, $manager, $token, $open, $partner, $out);
+            return $this->renderPartnerTransfer($draw, $winner, $manager, $open, $partner, $out);
         }
         if (!$open) {
             return $out . $this->renderAlert($this->_('All confirmed prizes of this prize draw have been marked as sent.'), 'success');
         }
         require_once __DIR__ . '/src/ShipForm.php';
-        $form = new ShipForm($draw, $open, $participantId, $manager, $this, $this->getShippedUrl($draw, $winner ?? [], $manager), $token);
+        $action = $this->getShippedUrl($draw, $winner ?? [], $manager);
+        [$access, $html] = $this->shipAccess($draw, $manager, ShipForm::formId($draw), $action);
+        if ($access === '') {
+            return '<div class="fpd-ship">' . $out . $html . '</div>';
+        }
+        $form = new ShipForm($draw, $open, $participantId, $manager, $this, $action, $access);
         $html = $form->render();
         if ($form->isShipped()) {
             return '<div class="fpd-ship">' . $html . '</div>';
         }
-        $intro = $this->_('These confirmed prizes have not been marked as sent yet. Check the prizes you have sent (or passed on to the partner company) and confirm with your password. Shipping company and tracking number are optional; the winner gets them in the email about the shipping, with the link to track the shipment.');
+        $intro = $this->_('These confirmed prizes have not been marked as sent yet. Check the prizes you have sent (or passed on to the partner company). Shipping company and tracking number are optional; the winner gets them in the email about the shipping, with the link to track the shipment.');
         return '<div class="fpd-ship">' . $out . '<p class="fpd-ship-intro">' . $this->wire('sanitizer')->entities($intro) . '</p>' . $html . '</div>';
     }
 
     /**
-     * Page of the link for prizes sent by a partner company: step 1 (prizes, email address of the partner, password),
+     * Page of the link for prizes sent by a partner company: the password, step 1 (prizes, email address of the partner),
      * step 2 (check of recipient and data, confirmation), then the email to the partner
      * @param Page $draw
      * @param array $winner the winner of the link
      * @param User $manager
-     * @param string $token
      * @param array $open open prizes of this partner: participant id => ['label', 'name', 'partner', 'winner']
      * @param string $partner name of the partner company
      * @param string $out messages before the form
      * @return string
      * @throws WireException
      */
-    protected function renderPartnerTransfer(Page $draw, array $winner, User $manager, string $token, array $open, string $partner, string $out): string
+    protected function renderPartnerTransfer(Page $draw, array $winner, User $manager, array $open, string $partner, string $out): string
     {
         require_once __DIR__ . '/src/PartnerForm.php';
         require_once __DIR__ . '/src/PartnerConfirmForm.php';
@@ -9065,8 +9851,12 @@ JS;
             $out .= $this->renderAlert(sprintf($this->_('The confirmation has expired (after %d minutes). Please check the data again and confirm with your password.'), self::PARTNER_CONFIRM_MINUTES), 'warning');
         }
 
-        // step 1: prizes, email address of the partner and password
-        $form = new PartnerForm($draw, $open, (int)$winner['id'], $manager, $this, $action, $token, $partner, $stored);
+        // the password, then step 1: prizes and email address of the partner
+        [$access, $html] = $this->shipAccess($draw, $manager, PartnerForm::formId($draw), $action);
+        if ($access === '') {
+            return $wrap($html);
+        }
+        $form = new PartnerForm($draw, $open, (int)$winner['id'], $manager, $this, $action, $access, $partner, $stored);
         $result = $form->process();
         if ($result && $result['method'] === 'manual') {
             // passed on by the manager: nothing is sent, so no check page
@@ -9085,7 +9875,7 @@ JS;
             $confirm = new PartnerConfirmForm($draw, $this, $manager, $result['ids'], $result['email'], $stored, $partner, $signed, $action, $open);
             return $wrap($confirm->render());
         }
-        $intro = sprintf($this->_('Name and postal address of the winners go to %s. Choose whether you transmit the data yourself or whether it is sent automatically by email now, and confirm with your password. Before anything is sent, you see once more what goes to whom.'), $partner);
+        $intro = sprintf($this->_('Name and postal address of the winners go to %s. Choose whether you transmit the data yourself or whether it is sent automatically by email now. Before anything is sent, you see once more what goes to whom.'), $partner);
         return $wrap('<p class="fpd-ship-intro">' . $sanitizer->entities($intro) . '</p>' . $this->renderPartnerProgress($draw, $partner) . $form->render());
     }
 
@@ -9771,32 +10561,37 @@ JS;
     public function ___withdrawParticipant(Page $draw, int $participantId, ?int $now = null): bool
     {
         $now ??= time();
-        $participant = $this->participants()->get((int)$draw->id, $participantId);
-        if (!$participant) {
-            return false;
-        }
-        $decline = $this->declines($participant);
-        $new = null;
-        $informed = false;
-        if ($decline) {
-            $new = $this->redrawPlace($draw, $participantId, $now);
-            if ($new && !empty($participant['notified_at']) && $this->sendWinnerMail($draw, $new, $now)) {
-                $this->participants()->markNotified((int)$new['id'], $now);
-                $informed = true;
+        $this->lockDraw((int)$draw->id); // nobody else changes the winners meanwhile
+        try {
+            $participant = $this->participants()->get((int)$draw->id, $participantId);
+            if (!$participant) {
+                return false;
             }
+            $decline = $this->declines($participant);
+            $new = null;
+            $informed = false;
+            if ($decline) {
+                $new = $this->redrawPlace($draw, $participantId, $now);
+                if ($new && !empty($participant['notified_at']) && $this->sendWinnerMail($draw, $new, $now)) {
+                    $this->participants()->markNotified((int)$new['id'], $now);
+                    $informed = true;
+                }
+            }
+            if (!$this->participants()->deleteParticipant((int)$draw->id, $participantId)) {
+                return false;
+            }
+            $this->wire('log')->save(self::LOG, $decline
+                ? sprintf('Draw %d: winner %d declined the prize of place %d, the data was deleted.', $draw->id, $participantId, $participant['place'])
+                : sprintf('Draw %d: participant %d withdrew the participation, the data was deleted.', $draw->id, $participantId));
+            if ($decline) {
+                $this->notifyWinnerDeclined($draw, $participant, $new, $informed);
+            } elseif ((int)$participant['is_winner']) {
+                $this->clearPageCaches($draw); // a winner whose prize was sent: no longer in the public list
+            }
+            return true;
+        } finally {
+            $this->unlockDraw((int)$draw->id);
         }
-        if (!$this->participants()->deleteParticipant((int)$draw->id, $participantId)) {
-            return false;
-        }
-        $this->wire('log')->save(self::LOG, $decline
-            ? sprintf('Draw %d: winner %d declined the prize of place %d, the data was deleted.', $draw->id, $participantId, $participant['place'])
-            : sprintf('Draw %d: participant %d withdrew the participation, the data was deleted.', $draw->id, $participantId));
-        if ($decline) {
-            $this->notifyWinnerDeclined($draw, $participant, $new, $informed);
-        } elseif ((int)$participant['is_winner']) {
-            $this->clearPageCaches($draw); // a winner whose prize was sent: no longer in the public list
-        }
-        return true;
     }
 
     /**
@@ -10384,6 +11179,7 @@ JS;
             ? sprintf($this->_('Admin email address of the site configuration: %s'), $adminEmail)
             : sprintf($this->_('No admin email address in the site configuration ($config->adminEmail): %s is used.'), 'noreply@' . preg_replace('/^www\./', '', (string)$this->wire('config')->httpHost));
         $f->attr('value', $this->get('senderEmail'));
+        $f->addHookAfter('processInput', $this, 'hookConfigEmailInput');
         $f->columnWidth = 50;
         $inputfields->add($f);
 
@@ -10407,6 +11203,7 @@ JS;
         $f->description = $this->_('Undeliverable emails come back to this address, and replies of the participants go to it. In the email texts it can be shown with the placeholder {contactemail}.');
         $f->notes = $this->_("Returns: undeliverable emails come back to this address with the normal PHP mail sending; an SMTP module or the mail server may set the return address itself (replies still go to this address).\nUse an address of the domain of the site, otherwise the emails may land in spam.");
         $f->attr('value', $this->get('returnEmail'));
+        $f->addHookAfter('processInput', $this, 'hookConfigEmailInput');
         $f->required = true;
         $f->requiredAttr = true; // the browser does not send the form without an address
         $inputfields->add($f);
@@ -10568,9 +11365,8 @@ JS;
         $fs->notes = $this->_('The rules differ from country to country. The warning is only a reminder and does not replace the advice of a tax advisor.');
         $fs->collapsed = $this->getPrizeLimit() ? Inputfield::collapsedNo : Inputfield::collapsedYes;
 
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'prizeLimit');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('prizeLimit');
         $f->label = $this->_('Warning threshold per calendar year');
         // the currency follows the field "Currency symbol" at once (assets/admin/currency.js)
         $sanitizer = $this->wire('sanitizer');
@@ -10582,21 +11378,15 @@ JS;
         $config->scripts->add($config->urls->get($this->className()) . $file . '?v=' . (int)@filemtime(__DIR__ . '/' . $file));
         $f->notes = $this->wire('sanitizer')->entities($this->_('Whole amounts only, e.g. 10000.'));
         $f->icon = 'flag';
-        $f->min = 0;
-        $f->inputType = 'number';
         $f->attr('value', $this->getPrizeLimit() ?: '');
         $f->columnWidth = 50;
         $fs->add($f);
 
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'prizeLimitWarnPercent');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('prizeLimitWarnPercent');
         $f->label = $this->_('Early warning from (percent)');
         $f->description = $this->_('Warns before the threshold is reached, e.g. at 80 %. 0: no early warning.');
         $f->icon = 'percent';
-        $f->min = 0;
-        $f->max = 99;
-        $f->inputType = 'number';
         $f->attr('value', (int)$this->get('prizeLimitWarnPercent'));
         $f->columnWidth = 50;
         $fs->add($f);
@@ -10738,13 +11528,11 @@ JS;
         $f->attr('value', (int)$this->get('privacyPage') ?: '');
         $fs->add($f);
 
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'serverLogDays');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('serverLogDays');
         $f->label = $this->_('Storage period of the server logs');
         $f->description = $this->_('Number of days after which your hoster deletes the access logs of the web server (with the IP addresses). The module has no access to these logs: ask your hoster or look it up in the customer area.');
         $f->notes = $this->_('Empty or 0: the data protection notice only says that the logs are deleted when they are no longer needed (placeholder {logrule}).');
-        $f->min = 0;
         $f->attr('value', (int)$this->get('serverLogDays') ?: '');
         $fs->add($f);
 
@@ -10895,6 +11683,25 @@ JS;
         $f->attr('checked', $this->asksGender() ? 'checked' : '');
         $inputfields->add($f);
 
+        // ---- minimum time until the submission of the participation form
+        // a text field on purpose: InputfieldInteger would change invalid entries without a message ("abc" to empty,
+        // "2.5" to 3) before checkConfig() sees them
+        /** @var InputfieldText $f */
+        $f = $modules->get('InputfieldText');
+        $f->attr('name', 'minTime');
+        $f->label = $this->_('Minimum time until submission (seconds)');
+        $f->description = sprintf($this->_('This many seconds have to pass between opening and submitting the participation form. Faster submissions are rejected, because they usually come from spam bots. Whole number from 0 to %d.'), self::MAX_MIN_TIME);
+        $formsMinTime = $this->getFormsMinTime();
+        $f->notes = $this->_('Empty: the value of FrontendForms applies. 0: the check is off for the participation form. Any other number applies only to the participation form.')
+            . "\n" . ($formsMinTime > 0
+                ? sprintf($this->_n('Current value in FrontendForms: %d second.', 'Current value in FrontendForms: %d seconds.', $formsMinTime), $formsMinTime)
+                : $this->_('Current value in FrontendForms: 0 (the check is off).'));
+        $f->icon = 'clock-o';
+        $f->attr('inputmode', 'numeric');
+        $f->attr('size', 10);
+        $f->attr('value', (string)$this->get('minTime'));
+        $inputfields->add($f);
+
         // ---- newsletter checkbox in the participation form, only with the module FrontendNewsletter
         if ($this->getNewsletterModule()) {
             /** @var InputfieldCheckbox $f */
@@ -10935,14 +11742,12 @@ JS;
         $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
         $inputfields->add($f);
 
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'shipReminderDays');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('shipReminderDays');
         $f->label = $this->_('Reminder about prizes not sent yet');
         $f->description = $this->_('If a confirmed prize has not been marked as sent after this number of days, the prize draw managers get an email with all open prizes and their personal link to mark them (again every this number of days). 0 = no reminder.');
         $f->notes = $this->_('Days.');
         $f->icon = 'bell-o';
-        $f->min = 0;
         $f->attr('value', max(0, (int)$this->get('shipReminderDays')));
         $f->showIf = 'trackShipping=1';
         $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
@@ -10962,80 +11767,68 @@ JS;
         $inputfields->add($f);
 
         // ---- privacy: automatic deletion of the personal data
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'deleteAfterDays');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('deleteAfterDays');
         $f->label = $this->_('Delete personal data automatically');
         $f->description = $this->_('Number of days after the end of participation after which all personal data of a prize draw is deleted automatically (GDPR). 0 = off, the data is only deleted with the button.');
         $f->notes = $this->tracksShipping()
             ? $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent and all winners have confirmed their prize (substitute winners are drawn from the other participants). If only the shipping is missing, the data of the participants who did not win is deleted on time and only the data of the winners waits until all confirmed prizes have been marked as sent. The prize draw manager gets an email. Only the anonymous statistics are kept.')
             : $this->_('The deletion waits until the winners have been drawn, all winner emails have been sent and all winners have confirmed their prize. The prize draw manager gets an email. Only the anonymous statistics are kept.');
         $f->icon = 'shield';
-        $f->min = 0;
         $f->attr('value', $this->getDeleteAfterDays());
         $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
         $inputfields->add($f);
 
         // ---- prizes never marked as sent: delete anyway after a while
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'deleteUnsentAfterDays');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('deleteUnsentAfterDays');
         $f->label = $this->_('Delete anyway after');
         $f->description = $this->_('If confirmed prizes are still not marked as sent when the personal data is due for deletion, the prize draw managers get a reminder every 7 days. After this number of days the data is deleted anyway (counted from the planned deletion, or from the last confirmation of a prize if that is later). 0 = wait until all prizes are marked as sent.');
         $f->notes = $this->_('Days. The postal addresses are also in the emails to the prize draw managers and in the CSV export.');
         $f->icon = 'hourglass-end';
-        $f->min = 0;
         $f->attr('value', $this->getDeleteUnsentAfterDays());
         $f->showIf = 'trackShipping=1';
         $f->addClass('FpdCfg FpdCfg--red', 'wrapClass');
         $inputfields->add($f);
 
         // ---- reminder to confirm the participation
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'reminderAfterHours');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('reminderAfterHours');
         $f->label = $this->_('Reminder to confirm the participation');
         $f->description = $this->_('Number of hours after the registration after which participants who have not clicked the confirmation link get one reminder with a new link. Only as long as the winners have not been drawn. 0 = no reminder.');
         $f->icon = 'bell-o';
-        $f->min = 0;
         $f->attr('value', $this->getReminderAfterHours());
         $f->addClass('FpdCfg FpdCfg--teal', 'wrapClass');
         $inputfields->add($f);
 
         // ---- reminder to the managers to draw the winners
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'drawReminderAfterHours');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('drawReminderAfterHours');
         $f->label = $this->_('Reminder to draw the winners');
         $f->description = $this->_('Number of hours after the end of participation after which the prize draw managers are reminded by email to draw the winners, if this has not happened yet. The reminder is repeated every 24 hours until the winners have been drawn. 0 = no reminder.');
         $f->notes = $this->_('Without participants in the draw the managers get one email that no winners can be drawn, and no more reminders.');
         $f->icon = 'bell';
-        $f->min = 0;
         $f->attr('value', $this->getDrawReminderAfterHours());
         $f->addClass('FpdCfg FpdCfg--indigo', 'wrapClass');
         $inputfields->add($f);
 
         // ---- nobody draws the winners: superusers, then a draw by the module
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'escalateAfterDays');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('escalateAfterDays');
         $f->label = $this->_('Inform the superusers if nobody draws');
         $f->description = $this->_('Number of days after the end of participation after which all superusers get one email if the winners have still not been drawn. 0 = no email.');
         $f->icon = 'exclamation-triangle';
-        $f->min = 0;
         $f->columnWidth = 50;
         $f->attr('value', $this->getEscalateAfterDays());
         $f->addClass('FpdCfg FpdCfg--orange', 'wrapClass');
         $inputfields->add($f);
 
-        /** @var InputfieldInteger $f */
-        $f = $modules->get('InputfieldInteger');
-        $f->attr('name', 'fallbackDrawAfterDays');
+        /** @var InputfieldText $f */
+        $f = $this->buildIntegerField('fallbackDrawAfterDays');
         $f->label = $this->_('Draw automatically if nobody draws');
         $f->description = $this->_('Number of days after the end of participation after which the module draws and informs the winners itself if nobody has done it, also for prize draws with manual draw. 0 = never.');
         $f->notes = $this->_('The prize draw managers and the superusers get an email. Prize draws that ended before this setting existed count from its installation.');
         $f->icon = 'random';
-        $f->min = 0;
         $f->columnWidth = 50;
         $f->attr('value', $this->getFallbackDrawAfterDays());
         $f->addClass('FpdCfg FpdCfg--orange', 'wrapClass');
@@ -11051,21 +11844,16 @@ JS;
         $inputfields->add($fs);
 
         foreach ([
-            'batchThreshold' => [$this->_('Send at once up to'), $this->_('Up to this number of winners the emails are sent at once, above it in batches.'), 'sliders', 0],
-            'batchSize' => [$this->_('Emails per batch'), $this->_('Check the limits of your mail provider (often 100 to 500 emails per hour).'), 'th-large', 1],
-            'batchPause' => [$this->_('Pause between two emails (milliseconds)'), sprintf($this->_('At most %d.'), self::MAX_BATCH_PAUSE), 'hourglass-half', 0],
-        ] as $name => [$label, $description, $icon, $min]) {
-            /** @var InputfieldInteger $f */
-            $f = $modules->get('InputfieldInteger');
-            $f->attr('name', $name);
+            'batchThreshold' => [$this->_('Send at once up to'), $this->_('Up to this number of winners the emails are sent at once, above it in batches.'), 'sliders'],
+            'batchSize' => [$this->_('Emails per batch'), $this->_('Check the limits of your mail provider (often 100 to 500 emails per hour).'), 'th-large'],
+            'batchPause' => [$this->_('Pause between two emails (milliseconds)'), sprintf($this->_('At most %d.'), self::MAX_BATCH_PAUSE), 'hourglass-half'],
+        ] as $name => [$label, $description, $icon]) {
+            /** @var InputfieldText $f */
+            $f = $this->buildIntegerField($name);
             $f->label = $label;
             $f->description = $description;
             $f->icon = $icon;
-            $f->min = $min;
-            if ($name === 'batchPause') {
-                $f->max = self::MAX_BATCH_PAUSE;
-            }
-            $f->attr('value', (int)$this->get($name));
+            $f->attr('value', $name === 'batchSize' ? $this->getBatchSize() : (int)$this->get($name));
             $f->columnWidth = 25;
             $fs->add($f);
         }
@@ -11144,6 +11932,12 @@ JS;
             if ($f) {
                 $f->icon = $icon;
                 $f->addClass('FpdCfg FpdCfg--' . $color, 'wrapClass');
+            }
+        }
+        foreach ($this->getIntegerSettings() as $name => [, $min, $max]) {
+            $f = in_array($name, ['prizeLimit', 'batchPause'], true) ? null : $inputfields->getChildByName($name); // these two have an own text
+            if ($f) {
+                $f->notes = trim((string)$f->notes . "\n" . sprintf($this->_('Whole number from %1$d to %2$d.'), $min, $max));
             }
         }
         $this->showRejectedConfig($inputfields);
@@ -11464,7 +12258,7 @@ JS;
     {
         return [
             'general' => [$this->_('General'), ['senderEmail', 'senderName', 'returnEmail', 'organizer', 'adminRoles', 'supervisor', 'formatsFieldset'], 'cog'],
-            'participation' => [$this->_('Participation'), ['askGender', ...($this->getNewsletterModule() ? ['newsletterOptIn'] : []), 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo', 'pageFieldset'], 'users'],
+            'participation' => [$this->_('Participation'), ['askGender', ...($this->getNewsletterModule() ? ['newsletterOptIn'] : []), 'minTime', 'loggedInFieldset', 'reminderAfterHours', 'termsFieldset', 'selectFieldInfo', 'pageFieldset'], 'users'],
             'draw' => [$this->_('Drawing'), ['drawReminderAfterHours', 'escalateAfterDays', 'fallbackDrawAfterDays'], 'random'],
             'shipping' => [$this->_('Prizes and shipping'), ['trackShipping', 'shippingMail', 'shipReminderDays', 'carriers', 'letterFieldset'], 'truck'],
             'mails' => [$this->_('Emails'), ['emailTemplate', 'emailAutoLink', 'emailLinkAnchor', 'mailTextsFieldset', 'batchFieldset'], 'envelope-o'],
@@ -11863,6 +12657,7 @@ JS;
             $this->wire('modules')->install('LazyCron'); // automatic draws and daily reports
         }
         $this->installFieldsAndTemplate();
+        $this->installReportDayOptions();
         $this->participants()->createTable();
         $this->updateFieldSettings(); // texts in every language
         $this->getCronKey();

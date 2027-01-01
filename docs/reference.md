@@ -145,7 +145,8 @@ Do not cache a page while it shows the participation form: FrontendForms keeps t
 minimum time in the session, so a cached form is rejected for every guest (logged-in users never get a cached page,
 so you do not notice it yourself). While a draw is scheduled or running, its management page shows a warning if a page
 that shows it uses the template cache or ProCache (`$module->getCachedShowingPages($draw)`, hookable). After the end
-the cache is fine: the page then only shows the winners.
+the cache is fine: the page then only shows the winners. Pages opened with a personal link (confirmation, prize,
+withdrawal, link of the managers to mark prizes as sent) never use the template cache.
 
 ### Winners on the page
 
@@ -323,11 +324,12 @@ no congratulation letter (nothing can be enclosed). The automatic deletion waits
 `$module->prizePartner($draw, $place)`.
 
 **Sending the data to the partner** (with **Mark prizes as sent** on): the email to the managers about a confirmed
-partner prize contains the link "Send the data to the partner" (`fpd_partner=1`). Step 1 lists all confirmed prizes of
+partner prize contains the link "Send the data to the partner" (`fpd_partner=1`). The page asks for the password of the
+manager first. Then step 1 lists all confirmed prizes of
 the same partner that are not passed on yet (the prize of the link is checked), the choice **I want to transmit the
 data myself** / **I want to transmit the data automatically by email now** (preselected: by email if an address is
 stored for the partner), the email address of the partner (only shown and required for the email, with the field
-dependencies of FrontendForms; prefilled from the partner company, can be changed) and the password of the manager. If not all winners of this partner have
+dependencies of FrontendForms; prefilled from the partner company, can be changed). If not all winners of this partner have
 confirmed yet, a hint above the form shows "1 of 2 winners of … have confirmed the prize" with the open winners and
 their deadlines; sending is possible anyway, later confirmations can be passed on afterwards
 (`$module->partnerProgress($draw, $partner)`). Transmitted yourself: the prizes are marked
@@ -345,14 +347,14 @@ yourself; prizes marked with older versions keep the text "passed on".
 
 With **Mark prizes as sent** on, the email about the confirmation of a prize contains a personal link for each prize
 draw manager ("Prize sent? Mark it with this link", for partner prizes "Passed on to ..."). The page of the link
-(`fpd_shipped`, on the page of the draw) lists all confirmed prizes of the draw that are not marked yet, each with a
-checkbox (the prize of the link is checked) and an optional tracking number (not for partner prizes), and asks once for
-the password of the manager's user account (no captcha, independent of the settings of FrontendForms; nobody is logged
-in). Opening the link changes nothing. After the password, the checked prizes are marked as sent with the date and the
+(`fpd_shipped`, on the page of the draw) asks for the password of the manager's user account first (no captcha,
+independent of the settings of FrontendForms; nobody is logged in), so a forwarded email does not show the winners. Then it lists all confirmed prizes of the draw that are not marked yet, each with a
+checkbox (the prize of the link is checked) and an optional tracking number (not for partner prizes). This form must be
+sent within 60 minutes. Opening the link changes nothing. With the button, the checked prizes are marked as sent with the date and the
 name of the user (shown on the management page with the tracking number, which is also in the CSV export), and the
 winners get the shipping email if it is switched on (with the tracking number: placeholder `{tracking}`, without it a
 sentence is added at the end). Everybody else then sees "This prize has already been
-sent on ... by ...". After 5 wrong passwords the link is locked for 15 minutes; wrong passwords are logged. The link
+sent on ... by ...". After 5 wrong passwords all links of this user are locked for 15 minutes; wrong passwords are logged. The link
 is only valid while the winner's data is stored and the user is still a manager of the draw (with the needed role).
 Only the password is checked, not a two-factor login. Resetting to "not sent" is only possible on the management page.
 
@@ -480,7 +482,7 @@ managers of a draw.
   stays), the field "Prize draw managers" does not offer it, and saving a draw removes it from the managers (error
   message). Methods: `getSupervisor()`, `isSupervisor($user)`, `canBeSupervisor($user)`, `drawsManagedBy($userId)`.
 - **Everybody else** has no access, even with the permission `frontend-prizedraw` of older versions.
-- The **module configuration** is only for superusers.
+- The **module configuration** is only for superusers, even if a role has the permission `module-admin`.
 
 The template `frontend-prizedraw` gets its own access settings for the role (view, edit, create). Methods:
 `isPrizeDrawAdmin($user)`, `isManagerOf($draw, $user)`, `canAccessDraw($draw, $user)`, `getAccessibleDraws($user)`.
@@ -495,6 +497,21 @@ Checks when a draw is saved in the page editor (not when it is saved with the AP
 - Publishing without a prize draw manager with an email address: error, the draw stays a draft. The last manager of a
   published draw cannot be removed (error, the managers stay).
 - Publishing when the participation has already ended: warning.
+- After the draw: start, end and places are locked (error, the stored values stay). Texts and values of the prizes can be
+  corrected. `$module->isDrawn($draw)`
+- Prize question with participants: only the texts can be corrected. The type, the number and order of the answers and the
+  correct answers are locked, in every language. `$module->questionLocked($draw)`
+- Published draw: start, end, prizes, prize question and additional form fields with an error keep the stored values. A
+  draft can be saved with errors.
+- Published draw with participants: warning if the end is moved into the past or the start into the future.
+- Warnings: 1000 places or more, answers entered twice, all answers correct, correct answers separated by a comma or
+  semicolon, options of an additional form field entered twice, parts of a line without an effect.
+
+The action "Publish" in the page tree has the same checks (`$module->publishErrors($draw)`): with errors the draw stays a
+draft. "Save + Publish" of a new draw creates a draft, because it only has a title yet. Publishing with the API has no
+checks.
+
+The message to the participants and the reason of a cancellation are only sent without unknown placeholders.
 
 - **Page editor** (Pages tree or "Edit"): everything the prize draw *is*: period, prizes, question, texts of the emails,
   managers, weekdays of the statistics email, test emails. The fields are shown in groups: prize draw, prizes,
@@ -610,6 +627,20 @@ the template wins).
   shipping by a transport company with the statutory provisions for transport damage (only if prizes are sent),
   liability for intent, gross negligence and injury to life, body or health unaffected, exclusion of legal recourse and the applicable law).
 - Own place on the site: `echo $prizeDraw->renderTerms($draw);` (hookable). CSS: `div.fpd-terms`.
+
+### Minimum time until submission
+
+Module configuration > Participation > **Minimum time until submission (seconds)** (`minTime`, default 3, whole number
+from 0 to 60): faster submissions of the participation form are rejected as spam.
+
+- Empty: the value of FrontendForms applies (shown below the field). 0: no check. Any other number applies only to the
+  participation form.
+- After a submission with errors FrontendForms itself shortens the time for the next attempt, depending on how many
+  required fields are filled in.
+- The forms that are only one click on a personal link (confirm the participation, withdraw or decline, do not publish
+  the name) and the summary before the confirmation of a prize never have a minimum time. All other forms (details of
+  the winner, mark as sent, pass on to a partner company) use the value of FrontendForms.
+- Methods: `getMinTime()` (null if empty), `getFormsMinTime()` (value of FrontendForms).
 
 ### Newsletter checkbox
 
@@ -815,7 +846,7 @@ The settings are grouped on seven tabs:
 | Tab | Settings |
 |---|---|
 | General | sender, email address for questions, organizer, roles of the managers, date, time and currency |
-| Participation | salutation, newsletter checkbox (only with FrontendNewsletter), logged-in users, reminder to confirm, terms of participation, showing a draw on a page |
+| Participation | salutation, newsletter checkbox (only with FrontendNewsletter), minimum time until submission, logged-in users, reminder to confirm, terms of participation, showing a draw on a page |
 | Drawing | reminder to draw, informing the superusers, automatic draw |
 | Prizes and shipping | mark prizes as sent, shipping email, reminder, shipping companies, congratulation letter |
 | Emails | email template, jump mark of the links, texts of the emails, batches and cron job |
@@ -839,11 +870,23 @@ with the message, so nothing typed is lost:
   no empty or double names. A name without a bar (no tracking page) is fine.
 - **Jump mark**: letters, digits, `-` and `_`, starting with a letter, without `#`.
 - **Webcron key**: at least 16 characters of letters, digits, `-` and `_` (empty: a new key).
-- **Pause between two emails**: 0 to 5000 milliseconds.
+- **Number fields**: only whole numbers without separators ("10.000", "2,5" or "abc" are errors). Days 0 to 3650, hours
+  0 to 720, emails per batch 1 to 500, "Send at once up to" 0 to 500, pause between two emails 0 to 5000 milliseconds,
+  early warning 0 to 99 percent. Empty is only allowed for the warning threshold and the storage period of the server
+  logs; elsewhere 0 switches the function off.
+- **Email addresses and currency**: an invalid address, or an emptied required field, does not remove the saved value.
+- **Own terms of participation and own text for the privacy policy** (every language): unknown placeholders.
+- **Minimum time until submission**: whole number from 0 to 60, or empty.
 
 Only warnings (saved anyway): the superusers are informed not before the automatic draw, the reminder to draw comes
 not before the information or the automatic draw, "Delete anyway after" without automatic deletion or shorter than the
-7 days of the reminder.
+7 days of the reminder; own terms without `{organizer}` or `{end}`, an own privacy text without `{newsletterrule}` while
+the newsletter checkbox is on; `{gender}` in a text while the salutation is not asked; pauses of a batch of more than 25
+seconds in total; the email for the warning threshold without a threshold; a page with the privacy policy that visitors
+cannot open; the same user field for the first and the last name.
+
+Without a valid recipient the month report, the year report and the email for the warning threshold are **switched off**
+when saving, with a message (`'off'` in the result of `checkConfig()`).
 
 ## Translations
 

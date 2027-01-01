@@ -29,6 +29,9 @@ use Valitron\Validator;
 
 class ParticipationForm extends Form
 {
+    /** Longest first or last name (the names are part of the emails) */
+    public const MAX_NAME_LENGTH = 50;
+
     protected Page $draw;
     protected FrontendPrizeDraw $module;
     protected bool $registered = false; // true after a valid submission was saved
@@ -44,6 +47,10 @@ class ParticipationForm extends Form
         $this->draw = $draw;
         $this->module = $module;
         parent::__construct('fpd-' . $draw->id);
+        $minTime = $module->getMinTime();
+        if ($minTime !== null) {
+            $this->setMinTime($minTime); // own value of the module configuration, otherwise the one of FrontendForms
+        }
         $this->registerRules();
 
         $userNames = $module->getUserNames(); // logged in: from the fields chosen in the module configuration
@@ -56,18 +63,20 @@ class ParticipationForm extends Form
             $this->add($gender);
         }
 
-        $firstname = new Name('firstname'); // rule firstAndLastname
+        $firstname = new Name('firstname');
+        $this->useNameRule($firstname);
         $firstname->setRule('required');
-        $firstname->setRule('lengthMax', 128);
+        $firstname->setRule('lengthMax', self::MAX_NAME_LENGTH);
         $firstname->setAttribute('autocomplete', 'given-name');
         if ($userNames['firstname'] !== '') {
             $firstname->setDefaultValue($userNames['firstname']);
         }
         $this->add($firstname);
 
-        $lastname = new Surname('lastname'); // rule firstAndLastname
+        $lastname = new Surname('lastname');
+        $this->useNameRule($lastname);
         $lastname->setRule('required');
-        $lastname->setRule('lengthMax', 128);
+        $lastname->setRule('lengthMax', self::MAX_NAME_LENGTH);
         $lastname->setAttribute('autocomplete', 'family-name');
         if ($userNames['lastname'] !== '') {
             $lastname->setDefaultValue($userNames['lastname']);
@@ -88,6 +97,8 @@ class ParticipationForm extends Form
         }
         $this->add($email);
 
+        // texts of the managers: FrontendForms prints labels and options as HTML, so they are encoded here
+        $sanitizer = $this->wire('sanitizer');
         // additional form fields of the draw (before the minimum age)
         $this->extraFields = $module->getExtraFields($draw);
         foreach ($this->extraFields as $index => $field) {
@@ -101,7 +112,7 @@ class ParticipationForm extends Form
                     $input = new Select($name);
                     $input->addEmptyOption($this->_('Please select'));
                     foreach ($field['options'] as $option => $label) {
-                        $input->addOption($label, (string)$option);
+                        $input->addOption($sanitizer->entities((string)$label), (string)$option);
                     }
                     $input->setRule('in', array_map('strval', array_keys($field['options'])));
                     break;
@@ -112,7 +123,7 @@ class ParticipationForm extends Form
                     $input = new InputText($name);
                     $input->setRule('lengthMax', 255);
             }
-            $input->setLabel($field['label']);
+            $input->setLabel($sanitizer->entities((string)$field['label']));
             if ($field['required']) {
                 $rule = $input->setRule('required');
                 if ($field['type'] === 'checkbox') {
@@ -140,12 +151,12 @@ class ParticipationForm extends Form
                 $answer = new InputRadioMultiple('answer');
                 $indexes = [];
                 foreach (Rules::parseAnswerOptions((string)$draw->getUnformatted('fpd_answer_options')) as $index => $option) {
-                    $answer->addOption($option['label'], (string)$index);
+                    $answer->addOption($sanitizer->entities((string)$option['label']), (string)$index);
                     $indexes[] = (string)$index;
                 }
                 $answer->setRule('in', $indexes);
             }
-            $answer->setLabel($question);
+            $answer->setLabel($sanitizer->entities($question));
             $hint = trim((string)$draw->getUnformatted('fpd_question_hint'));
             if (trim(html_entity_decode(strip_tags($hint, '<img>'), ENT_QUOTES, 'UTF-8'), " \t\n\r\0\x0B\u{A0}") !== '') { // not only an empty paragraph
                 // optional tip of the prize draw (HTML of the editor) below the question
@@ -280,12 +291,29 @@ class ParticipationForm extends Form
     }
 
     /**
+     * The rule firstAndLastname of FrontendForms only knows some letters with accents and would reject names such as
+     * Dvořák, Şahin or Erdős: an own rule instead
+     * @param InputText $field
+     * @return void
+     */
+    protected function useNameRule(InputText $field): void
+    {
+        $field->removeRule('firstAndLastname');
+        $field->setRule('fpdName');
+    }
+
+    /**
      * Validation rules of this module (Valitron)
      * @return void
      */
     protected function registerRules(): void
     {
         $module = $this->module;
+        Validator::addRule(
+            'fpdName',
+            fn($field, $value) => trim((string)$value) === '' || Rules::isPersonName((string)$value),
+            $this->_('can only contain letters, spaces, hyphens, dots and apostrophes and no web address (put a space after a dot).')
+        );
         Validator::addRule(
             'fpdNotParticipated',
             fn($field, $value, array $params) => !$module->participants()->emailExists((int)($params[0] ?? 0), (string)$value),

@@ -1,5 +1,89 @@
 # Changelog
 
+## 1.16.3 (2027-01-01)
+
+### Fixed
+- New installation: the weekdays of the statistics email (field `fpd_report_days`) were missing until the next update of
+  the module. Sites that were installed with an older version get them with this update.
+
+## 1.16.2 (2026-12-31)
+
+### Security
+- Several variants of an address (e.g. `max+1@`, `max+2@`) sent at the same moment: only one entry is saved.
+- Links of the managers ("Mark prize as sent", "Send the data to the partner"): the password is asked first, the names and
+  cities of the winners are only shown after it. The form must then be sent within 60 minutes.
+- 5 wrong passwords lock all links of this user for 15 minutes, before only the one link.
+
+### Changed
+- `isShipLinkLocked($token)` is now `isShipPasswordLocked($userId)`, `checkShipPassword()` has no parameter `$token` any more.
+
+## 1.16.1 (2026-12-31)
+
+### Security
+- Template cache: the page behind the link of the managers ("Mark prize as sent") is not cached any more. Before, visitors
+  of the normal page could get the cached copy with the names and cities of the winners. If a page with a prize draw uses
+  the template cache or ProCache, clear this cache once after the update.
+- Prize question, answers, additional form fields, prizes, shipping companies and partner companies are encoded in the
+  forms: HTML or JavaScript in these texts is shown as text and not executed.
+- Drawing, replacing and declining at the same time (double click, manager and cron job) cannot draw too many winners
+  any more: one lock per prize draw.
+- First and last name: no web addresses and at most 50 characters (before 128), because the names are part of the emails.
+  "J.R.", "J.Smith" and "Dr. Max" are still accepted, "Dr.Max" needs a space.
+- Module configuration: users with the permission `module-admin` who are not superusers could open and save it with a
+  prepared request.
+
+## 1.16.0 (2026-12-31)
+
+### Added
+- Page editor, after the draw: start, end and places of the prizes are locked. Before, a new end showed the form again
+  and accepted participants who could not win any more. Texts and values of the prizes can still be corrected.
+- Page editor, prize question: as soon as somebody has taken part, the type of the question, the number and order of the
+  answers and the correct answers are locked. The texts can still be corrected.
+- Page editor, published draw: start, end, prizes, prize question and additional form fields with an error are not
+  saved, the previous value stays. A draft can still be saved step by step.
+- Publishing in the page tree has the same checks as in the page editor. "Save + Publish" of a new draw creates a draft.
+- Message to the participants and reason of a cancellation: with an unknown placeholder nothing is sent.
+- New warnings (saved anyway): end moved into the past or start into the future while there are participants, 1000 places
+  or more, answers entered twice, all answers marked as correct, correct answers separated by a comma instead of `|`,
+  options of an additional form field entered twice, parts of an additional form field without an effect.
+- Prize claim: hint in the summary if the house number is probably missing.
+
+### Changed
+- First and last name of the participation form have an own rule: names such as Dvořák, Şahin, Erdős, Đorđević or O’Brien
+  are accepted, at least one letter is required. FrontendForms is not changed.
+- Prize claim: a phone number needs at least 5 digits, a ZIP code at least one digit.
+- A tracking number needs at least one digit.
+
+## 1.15.0 (2026-12-31)
+
+### Added
+- Module configuration, more checks when saving. Values with an error are not saved, the previous value stays:
+  - Number fields only accept whole numbers in their range (days up to 3650, hours up to 720, emails per batch up to 500).
+    Before, "10.000" became 10, "2,5" became 2 and "abc" became empty without a message.
+  - Unknown placeholders in the own terms of participation and the own text for the privacy policy, in every language.
+- New warnings (saved anyway): own terms without `{organizer}` or `{end}`, own privacy text without `{newsletterrule}` while
+  the newsletter checkbox is on, `{gender}` while the salutation is not asked, long pauses in a batch, email for the
+  warning threshold without a threshold, page with the privacy policy not public, same user field for first and last name.
+
+### Changed
+- Emptied number fields are an error: before, this switched the automatic deletion off or sent only one email per batch.
+  0 still switches a function off. The warning threshold and the storage period of the server logs may stay empty.
+- An invalid sender or return address, or an emptied required field (return address, currency), no longer deletes the
+  saved value.
+- Reports and the email for the warning threshold are switched off when saving without a valid recipient.
+
+## 1.14.0 (2026-12-31)
+
+### Added
+- Module configuration > Participation: "Minimum time until submission (seconds)" for the participation form, 0 to 60.
+  Empty: the value of FrontendForms applies. 0: no check.
+
+### Changed
+- **After the update the participation form uses 3 seconds** instead of the value of FrontendForms, also on existing
+  sites. To keep the value of FrontendForms, empty the new field.
+- No minimum time any more for forms that are only one click on a personal link: confirm the participation, withdraw or
+  decline, do not publish the name.
+
 ## 1.13.0 (2026-12-30)
 
 ### Added

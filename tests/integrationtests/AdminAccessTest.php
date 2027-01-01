@@ -275,14 +275,25 @@ final class AdminAccessTest extends TestCase
             $this->assertStringNotContainsString('page/add/', $overview, 'no new draws');
 
             // the module configuration: only superusers
-            $input->get->name = 'FrontendPrizeDraw';
-            try {
-                (new \ReflectionMethod($this->module(), 'hookModuleConfigAccess'))->invoke($this->module(), new HookEvent());
-                $this->fail('no module configuration');
-            } catch (WirePermissionException $e) {
-                $this->assertNotSame('', $e->getMessage());
+            $access = new \ReflectionMethod($this->module(), 'hookModuleConfigAccess');
+            $id = (string)$this->api('modules')->getModuleID('FrontendPrizeDraw');
+            // GET, POST (ProcessModule prefers it), another spelling and the id of the module
+            foreach ([['FrontendPrizeDraw', null], ['ProcessFrontendPrizeDraw', null], ['InputfieldText', 'FrontendPrizeDraw'],
+                [null, 'FrontendPrizeDraw'], ['frontendprizedraw', null], [$id, null], ['InputfieldText', $id]] as [$getName, $postName]) {
+                $input->get->name = $getName;
+                $input->post->name = $postName;
+                try {
+                    $access->invoke($this->module(), new HookEvent());
+                    $this->fail("no module configuration: GET $getName, POST $postName");
+                } catch (WirePermissionException $e) {
+                    $this->assertNotSame('', $e->getMessage());
+                }
             }
+            $input->get->name = 'InputfieldText';
+            $input->post->name = null;
+            $access->invoke($this->module(), new HookEvent()); // other modules: decided by ProcessWire
         } finally {
+            $input->post->name = null;
             $input->get->id = null;
             $input->get->name = null;
         }

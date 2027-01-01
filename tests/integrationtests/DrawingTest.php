@@ -284,6 +284,71 @@ final class DrawingTest extends TestCase
         $this->module()->drawWinners($this->endedDraw());
     }
 
+    // ------------------------------------------------------------------ several requests at the same time
+
+    /** Double click, manager and cron job at the same time: one request draws, the others get a message */
+    public function testSimultaneousDrawsDrawOnlyOnce(): void
+    {
+        $draw = $this->endedDraw();
+        $this->confirmedParticipants($draw, 12);
+        $code = 'chdir($argv[1]); require $argv[1] . "/index.php";'
+            . '$wire->addHookBefore("WireMail::send", function($e) { $e->replace = true; $e->return = 1; }, ["priority" => 200]);'
+            . '$wire->addHookAfter("FrontendPrizeDraw::drawBlockers", function($e) { usleep(300000); });' // all of them check before one has drawn
+            . 'while (microtime(true) < (float)$argv[3]) { usleep(1000); }'
+            . 'try { $count = $wire->modules->get("FrontendPrizeDraw")->drawWinners($wire->pages->get((int)$argv[2])); echo "drawn:$count"; }'
+            . 'catch (\ProcessWire\WireException $e) { echo "refused"; }';
+        $root = rtrim($this->api('config')->paths->root, '/');
+        $start = (string)(microtime(true) + 2);
+        $running = [];
+        for ($i = 0; $i < 3; $i++) {
+            $process = proc_open([PHP_BINARY, '-r', $code, '--', $root, (string)$draw->id, $start], [1 => ['pipe', 'w']], $pipes);
+            $running[] = [$process, $pipes[1]];
+        }
+        $results = [];
+        foreach ($running as [$process, $pipe]) {
+            $results[] = trim((string)stream_get_contents($pipe));
+            fclose($pipe);
+            proc_close($process);
+        }
+        sort($results);
+        $this->assertSame(['drawn:3', 'refused', 'refused'], $results);
+        $this->assertSame([1, 2, 3], array_map(fn($w) => (int)$w['place'], $this->module()->participants()->winners($draw->id)), 'one winner per place');
+    }
+
+    public function testAWinnerIsReplacedOnlyOnce(): void
+    {
+        $draw = $this->endedDraw();
+        $this->confirmedParticipants($draw, 6);
+        $this->module()->drawWinners($draw);
+        $old = $this->module()->participants()->winners($draw->id)[0];
+        $this->module()->redrawPlace($draw, (int)$old['id']);
+        try {
+            $this->module()->redrawPlace($draw, (int)$old['id']);
+            $this->fail('no winner any more');
+        } catch (\ProcessWire\WireException $e) {
+            $this->assertSame($this->t('This participant is not a winner.'), $e->getMessage());
+        }
+        $this->assertCount(3, $this->module()->participants()->winners($draw->id));
+        // declining twice: the second time nothing happens
+        $second = $this->module()->participants()->winners($draw->id)[1];
+        $this->assertTrue($this->module()->withdrawParticipant($draw, (int)$second['id']));
+        $this->assertFalse($this->module()->withdrawParticipant($draw, (int)$second['id']));
+        $this->assertCount(3, $this->module()->participants()->winners($draw->id));
+    }
+
+    /** The page behind the link of the managers shows the winners: never from the template cache */
+    public function testShippingLinkIsNotCached(): void
+    {
+        $input = $this->api('input');
+        $this->assertFalse($this->module()->disableCacheForConfirmation(), 'the normal page can be cached');
+        $input->get->offsetSet(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM, 'abc');
+        try {
+            $this->assertTrue($this->module()->disableCacheForConfirmation());
+        } finally {
+            $input->get->offsetUnset(\ProcessWire\FrontendPrizeDraw::SHIPPED_PARAM);
+        }
+    }
+
     // ------------------------------------------------------------------ replacement
 
     public function testDrawAReplacementForAPlace(): void

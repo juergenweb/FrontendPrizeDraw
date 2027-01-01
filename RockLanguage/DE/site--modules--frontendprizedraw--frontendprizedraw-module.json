@@ -86,9 +86,6 @@
         "2dc773745c8f3c1edd3c6f373ef21915": {
             "text": "Bitte bestätige deine Teilnahme"
         },
-        "fa482b662a9cb6517a57395fbc4b0790": {
-            "text": "Die Sendungsnummer darf nur Buchstaben, Ziffern, Leerzeichen und Bindestriche enthalten (5 bis 40 Zeichen)."
-        },
         "db871cdc75525dd0f5b2e7b166c54c8f": {
             "text": "%1$s Preis „%2$s“ für %3$s"
         },
@@ -1511,9 +1508,6 @@
         "bb128b261fa2b1572c6c2af68c88ce37": {
             "text": "Alle bestätigten Preise dieses Gewinnspiels sind als versendet markiert."
         },
-        "d278ea6da22855ba3ec97b1af2be65bd": {
-            "text": "Diese bestätigten Preise sind noch nicht als versendet markiert. Hake die Preise an, die du versendet (oder an das Partnerunternehmen weitergegeben) hast, und bestätige mit deinem Passwort. Versanddienst und Sendungsnummer sind freiwillig; der Gewinner bekommt sie in der E-Mail über den Versand, mit dem Link zur Sendungsverfolgung."
-        },
         "6f70f0d72f11c01d57a50a52e0848ccf": {
             "text": "Die Bestätigung ist abgelaufen (nach %d Minuten). Bitte prüfe die Daten noch einmal und bestätige mit deinem Passwort."
         },
@@ -1522,9 +1516,6 @@
         },
         "4673e423684ab4b2c385cdf27ccaec39": {
             "text": "Diese Preise sind jetzt als selbst an %s übermittelt markiert:"
-        },
-        "58a1c0b6bf96bcf357e7546bf8fb52cd": {
-            "text": "Name und Postanschrift der Gewinner gehen an %s. Wähle, ob du die Daten selbst übermittelst oder ob sie jetzt automatisch per E-Mail gesendet werden, und bestätige mit deinem Passwort. Bevor etwas versendet wird, siehst du noch einmal, was an wen geht."
         },
         "5ce045febb2c8b5d70ab1255f8d4aabd": {
             "text": "Frist: %s"
@@ -2860,6 +2851,129 @@
         },
         "5dfd73054e6fe8266baafbbdeef0cae4": {
             "text": "Nein, nie"
+        },
+        "600f1a3e1f7f0ece9df98d90d5b40508": {
+            "text": "Mindestzeit bis zum Absenden (Sekunden)"
+        },
+        "7bfc185981fd4ce9f1bb2485d81ee1d1": {
+            "text": "nur eine ganze Zahl von 0 bis %d oder leer."
+        },
+        "9505296bb1c5205b2a476c98bc2e18a7": {
+            "text": "So viele Sekunden müssen zwischen dem Öffnen und dem Absenden des Teilnahmeformulars vergehen. Schnelleres Absenden wird abgelehnt, weil es meist von Spam-Bots kommt. Ganze Zahl von 0 bis %d."
+        },
+        "944c8d2da4edeb3b6cfe73350214f32c": {
+            "text": "Leer: Es gilt der Wert aus FrontendForms. 0: Die Prüfung ist für das Teilnahmeformular aus. Jede andere Zahl gilt nur für das Teilnahmeformular."
+        },
+        "8740267162312f998453505ef5efc784": {
+            "text": "Aktueller Wert in FrontendForms: %d Sekunde."
+        },
+        "111a24acd6a000bac28d987ddb8efc1b": {
+            "text": "Aktueller Wert in FrontendForms: %d Sekunden."
+        },
+        "fa8376973328fd9909a7b792cf4cfa7b": {
+            "text": "Aktueller Wert in FrontendForms: 0 (die Prüfung ist aus)."
+        },
+        "baee0103b303d9d9d6d63a3ec367ce3a": {
+            "text": "Berichte per E-Mail: Es gibt keinen Empfänger, deshalb wurde Folgendes ausgeschaltet: %s."
+        },
+        "256651176ba706a388d439d7235ccdc6": {
+            "text": "Der Text enthält %s nicht. Prüfe, ob diese Angabe fehlt."
+        },
+        "4589cb09ec1da6f3830028c6a8c0b27f": {
+            "text": "Die Anrede wird im Teilnahmeformular nicht abgefragt, deshalb bleibt {gender} in diesen Texten leer: %s."
+        },
+        "229302669f8bcd1d527514aee08552a2": {
+            "text": "nur eine ganze Zahl von %1$d bis %2$d ohne Trennzeichen, oder leer."
+        },
+        "5c720ae2720911baa1d3011ebb94aed4": {
+            "text": "nur eine ganze Zahl von %1$d bis %2$d ohne Trennzeichen."
+        },
+        "df250eeb05fe8db0e509aa46267afc6b": {
+            "text": "darf nicht leer sein."
+        },
+        "9e6731dcbd83c9a8a0cb3b9f08916c35": {
+            "text": "Die Pausen eines Stapels dauern zusammen %1$d Sekunden (%2$d E-Mails, je %3$d Millisekunden). Ohne echten Cronjob kann der Server den Stapel vorzeitig abbrechen. Wähle weniger E-Mails pro Stapel oder eine kürzere Pause."
+        },
+        "b795ad8cbc36bf898871ee4ae05a3f83": {
+            "text": "E-Mail beim Erreichen der Warnschwelle"
+        },
+        "cfcbcd2585e09928c8d3d48c55227f8a": {
+            "text": "Die E-Mail zur Warnschwelle ist eingeschaltet, aber es ist keine Warnschwelle eingetragen: Es wird keine E-Mail verschickt."
+        },
+        "e1533f51905c9769664dea8d53a376e8": {
+            "text": "Die Seite mit der Datenschutzerklärung (%s) ist nicht öffentlich: Die Teilnahmebedingungen verlinken für Besucher nicht darauf."
+        },
+        "c7c055ece92fcf84b11b046cf14770e0": {
+            "text": "Das Feld „%s“ des Benutzerkontos ist für den Vornamen und den Nachnamen ausgewählt: Beide werden mit demselben Text ausgefüllt."
+        },
+        "6e27e155aa9d164e65ae013605d9379b": {
+            "text": "Ganze Zahl von %1$d bis %2$d."
+        },
+        "d02d970794b41d848c366ab15e7a6f8f": {
+            "text": "Das Gewinnspiel ist veröffentlicht, deshalb wurde diese Änderung nicht gespeichert."
+        },
+        "5e8002a7b3830676514b830c4727f4e3": {
+            "text": "Deine Änderung wurde nicht gespeichert."
+        },
+        "fc424ef1e2e116a53a099e45c1a68d09": {
+            "text": "Das Ende der Teilnahme liegt jetzt in der Vergangenheit: Niemand kann mehr teilnehmen, und die Gewinner können sofort ausgelost werden."
+        },
+        "4ecbc868e8db42900a3c89790c466206": {
+            "text": "Der Beginn der Teilnahme liegt jetzt in der Zukunft, obwohl es schon Teilnehmer gibt: Das Formular wird bis %s nicht angezeigt."
+        },
+        "576cb968a10d0c293165cb26ba7b5623": {
+            "text": "Deine Änderungen an den Preisen wurden nicht gespeichert."
+        },
+        "535c50ac8ffc855028da6de80b3edad4": {
+            "text": "Das Gewinnspiel ist veröffentlicht, deshalb wurden deine Änderungen an den Preisen nicht gespeichert."
+        },
+        "67ff78e00bb7f056504bad4eb0fd3561": {
+            "text": "Dieses Gewinnspiel hat %d Plätze, es werden also ebenso viele Gewinner ausgelost. Bitte prüfe das Feld „Bis Platz“."
+        },
+        "3775f76c72aeab83bd4c775915aa9d2f": {
+            "text": "Die Gewinner wurden bereits ausgelost: Beginn, Ende und Plätze können nicht mehr geändert werden."
+        },
+        "73cdb6535c0af5b6cb2307a23a712d5e": {
+            "text": "Es gibt bereits Teilnehmer: Die Art der Frage, die Anzahl und Reihenfolge der Antworten und die richtigen Antworten können nicht mehr geändert werden, damit alle Teilnehmer gleich behandelt werden. Nur die Texte der Frage und der Antworten können korrigiert werden."
+        },
+        "399d5d1612302a1fde8dd90e65a8853a": {
+            "text": "Mehrere richtige Antworten werden mit | getrennt. Mit Komma oder Strichpunkt zählt der ganze Text als eine Antwort."
+        },
+        "4307b82cdac834c1524246fa1775b92a": {
+            "text": "Diese Antworten sind mehrfach eingetragen: %s."
+        },
+        "7b9b3f611000c1370762eae8f81fe00f": {
+            "text": "Alle Antworten sind als richtig markiert: Jeder nimmt an der Auslosung teil."
+        },
+        "e3cae53cc74c153187c2efcd333f2e80": {
+            "text": "Zusätzliche Formularfelder, Zeile %1$d: Die Option „%2$s“ ist mehrfach eingetragen."
+        },
+        "2460111a905f7ede37e86f0546354a17": {
+            "text": "Zusätzliche Formularfelder, Zeile %1$d: „%2$s“ hat keine Wirkung. Ein Pflichtfeld wird mit * markiert."
+        },
+        "f1e1a882a7399cbdecf803fb5a4bd64e": {
+            "text": "Nicht veröffentlicht, bitte vervollständige das Gewinnspiel im Seiten-Editor:"
+        },
+        "33a65840817d983a8381d0c3887832d0": {
+            "text": "Das neue Gewinnspiel wurde als Entwurf gespeichert: Trage zuerst den Zeitraum, die Preise und die Gewinnspiel-Verantwortlichen ein und veröffentliche es dann."
+        },
+        "3aa9091d48707bdfe2529bae065d9c0e": {
+            "text": "Es wurde nichts verschickt."
+        },
+        "f368b30f9b9692e0997b2ee85986f7c1": {
+            "text": "Die Sendungsnummer darf nur Buchstaben, Ziffern, Leerzeichen und Bindestriche enthalten (5 bis 40 Zeichen, mindestens eine Ziffer)."
+        },
+        "d0d43d0050778b784173f1519f80b123": {
+            "text": "Diese bestätigten Preise sind noch nicht als versendet markiert. Hake die Preise an, die du versendet (oder an das Partnerunternehmen weitergegeben) hast. Versanddienst und Sendungsnummer sind freiwillig; der Gewinner bekommt sie in der E-Mail über den Versand, mit dem Link zur Sendungsverfolgung."
+        },
+        "d2bcd005a9e3eed369e9ed1b9bdf6ab7": {
+            "text": "Name und Postanschrift der Gewinner gehen an %s. Wähle, ob du die Daten selbst übermittelst oder ob sie jetzt automatisch per E-Mail gesendet werden. Bevor etwas versendet wird, siehst du noch einmal, was an wen geht."
+        },
+        "eb831a71f282e10f9c57d8a6e5bb6470": {
+            "text": "Seit der Eingabe deines Passworts ist zu viel Zeit vergangen. Bitte gib es noch einmal ein, es wurde nichts gespeichert."
+        },
+        "cdad2e2b220ff5b34d957cf3fea98f71": {
+            "text": "Bitte gib zuerst dein Passwort ein. Danach siehst du die Gewinner und ihre Preise."
         }
     }
 }

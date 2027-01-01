@@ -184,6 +184,96 @@ class Rules
     }
 
     /**
+     * Unusual entries of the additional form fields that are no errors: the same option twice, or parts of a line that
+     * have no effect (e.g. "City | text | required" instead of "*")
+     * @param string $text
+     * @return array [['line' => 2, 'problem' => 'twice'|'unknown', 'text' => 'required'], ...]
+     */
+    public static function extraFieldHints(string $text): array
+    {
+        $hints = [];
+        foreach (preg_split('/\R/u', $text) ?: [] as $number => $line) {
+            $parts = array_map('trim', explode('|', $line));
+            $options = mb_strtolower($parts[1] ?? '') === 'select' ? null : []; // null: the options are still to come
+            foreach (array_slice($parts, 2) as $part) {
+                if ($part === '' || $part === '*') {
+                    continue;
+                }
+                if ($options !== null) {
+                    $hints[] = ['line' => $number + 1, 'problem' => 'unknown', 'text' => $part];
+                    continue;
+                }
+                $options = array_filter(array_map('trim', explode(',', $part)), fn($option) => $option !== '');
+                foreach (self::duplicates($options) as $option) {
+                    $hints[] = ['line' => $number + 1, 'problem' => 'twice', 'text' => $option];
+                }
+            }
+        }
+        return $hints;
+    }
+
+    /**
+     * Texts that are in a list more than once (upper and lower case do not matter)
+     * @param array $texts
+     * @return array each text once, as written the second time
+     */
+    public static function duplicates(array $texts): array
+    {
+        $seen = [];
+        $twice = [];
+        foreach ($texts as $text) {
+            $key = mb_strtolower(trim((string)$text));
+            if (isset($seen[$key])) {
+                $twice[$key] = (string)$text;
+            }
+            $seen[$key] = true;
+        }
+        return array_values($twice);
+    }
+
+    /**
+     * What decides whether an answer to the prize question is correct (the texts may still be corrected)
+     * @param string $question
+     * @param bool $freeText
+     * @param string $options answer options of a choice question
+     * @param string $correctAnswers correct answers of a free text question
+     * @return array comparable; "labels" are only used by questionChanged()
+     */
+    public static function questionStructure(string $question, bool $freeText, string $options, string $correctAnswers): array
+    {
+        if (trim($question) === '') {
+            return ['type' => 'none', 'answers' => [], 'labels' => []];
+        }
+        if ($freeText) {
+            $answers = self::parseCorrectAnswers($correctAnswers);
+            sort($answers);
+            return ['type' => 'text', 'answers' => $answers, 'labels' => []];
+        }
+        $parsed = self::parseAnswerOptions($options);
+        return ['type' => 'choice', 'answers' => array_column($parsed, 'correct'), 'labels' => array_map(fn($option) => mb_strtolower($option['label']), $parsed)];
+    }
+
+    /**
+     * Was the evaluation of the answers changed: other correct answers, another number of answers, or answers that
+     * have changed their places (the mark for the correct answer would then belong to another text)
+     * @param array $old questionStructure()
+     * @param array $new questionStructure()
+     * @return bool
+     */
+    public static function questionChanged(array $old, array $new): bool
+    {
+        if ($old['type'] !== $new['type'] || $old['answers'] !== $new['answers']) {
+            return true;
+        }
+        foreach ($new['labels'] as $index => $label) {
+            if ($old['labels'][$index] !== $label && in_array($label, $old['labels'], true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Read the stored additional details of a participant
      * @param string|null $json column extra
      * @return array [['label' => 'City', 'type' => 'text', 'value' => 'Linz'], ...] (checkbox: value '1' or '')
@@ -553,17 +643,53 @@ class Rules
     }
 
     /**
-     * Tracking number of a shipment: letters, digits, spaces and hyphens, 5 to 40 characters (only a rough check:
+     * Tracking number of a shipment: letters, digits, spaces and hyphens, 5 to 40 characters, at least one digit (only a rough check:
      * every shipping company has its own format). Also the regex rule of the form (FrontendForms makes the HTML5 pattern
      * of it by removing "/", "$" and every "i": the pattern must not contain an "i").
      */
-    public const TRACKING_PATTERN = '/^[A-Za-z0-9 \-]{5,40}$/';
+    public const TRACKING_PATTERN = '/^(?=.*[0-9])[A-Za-z0-9 \-]{5,40}$/';
 
     /**
      * Postal code of the address of a winner: letters, digits, spaces and hyphens, 2 to 10 characters, starting with a
-     * letter or digit (regex rule of the form; the pattern must not contain an "i", see TRACKING_PATTERN)
+     * letter or digit, at least one digit (regex rule of the form; the pattern must not contain an "i", see TRACKING_PATTERN)
      */
-    public const ZIP_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9 \-]{1,9}$/';
+    public const ZIP_PATTERN = '/^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 \-]{1,9}$/';
+
+    /**
+     * First or last name of a person: letters of every language (e.g. Dvořák, Şahin, Erdős), spaces, dots, commas, hyphens
+     * and apostrophes (also typographic ones), at least one letter. No web address (e.g. www.example.com): the name is
+     * part of the emails, so anybody could send advertising with it. "J.R.", "J.Smith" and "Dr. Max" are fine
+     * @param string $name
+     * @return bool
+     */
+    public static function isPersonName(string $name): bool
+    {
+        return preg_match('/^(?=.*\p{L})[\p{L}\p{M} .,\'\x{2019}\x{2018}\x{00B4}`\-]+$/uD', trim($name)) === 1
+            && preg_match('/www\s*\.|\p{L}[\p{L}\p{M}\-]+\.(?:[\p{L}\p{M}\-]+\.)*\p{L}[\p{L}\p{M}]/iu', $name) !== 1;
+    }
+
+    /** Fewest digits of a phone number */
+    public const MIN_PHONE_DIGITS = 5;
+
+    /**
+     * Phone number: empty (it is voluntary) or at least MIN_PHONE_DIGITS digits
+     * @param string $phone
+     * @return bool
+     */
+    public static function isPhone(string $phone): bool
+    {
+        return trim($phone) === '' || (int)preg_match_all('/\d/', $phone) >= self::MIN_PHONE_DIGITS;
+    }
+
+    /**
+     * Is the house number probably missing: a street without any digit?
+     * @param string $street
+     * @return bool
+     */
+    public static function missesHouseNumber(string $street): bool
+    {
+        return trim($street) !== '' && preg_match('/\d/', $street) !== 1;
+    }
 
     /**
      * Is the postal code valid? Only a rough check for every country (e.g. 4020, 10115, SW1A 1AA, 1012 AB).

@@ -38,6 +38,7 @@ class ConfirmForm extends Form
         $this->module = $module;
         $this->tokenHash = $tokenHash;
         parent::__construct('fpd-confirm-' . $draw->id);
+        $this->setMinTime(0); // only one click on a personal link: nobody has to wait
         $this->setAttribute('action', $action);
 
         $button = new Button('submit');

@@ -71,7 +71,10 @@ class ClaimConfirmForm extends Form
         $summary = new Markup();
         $summary->setMarkup('<div class="fpd-claim-summary"><p><strong>'
             . $e($this->_('Please check your details. After the confirmation they cannot be changed any more.')) . '</strong></p>'
-            . '<dl>' . $list . '</dl></div>');
+            . '<dl>' . $list . '</dl>'
+            . ($shipping && Rules::missesHouseNumber((string)$data['street'])
+                ? '<p class="fpd-claim-hint"><strong>' . $e($this->_('Is the house number missing? Use "Change details" to add it.')) . '</strong></p>' : '')
+            . '</div>');
         $this->add($summary);
 
         $payload = new InputHidden('payload');

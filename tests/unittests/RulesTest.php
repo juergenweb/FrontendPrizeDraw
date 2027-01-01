@@ -366,4 +366,61 @@ final class RulesTest extends TestCase
         $this->assertSame('<div><p>a</p><ul><li>b</li></ul></div>', Rules::inlineParagraphs('<p>a</p><ul><li>b</li></ul>'));
         $this->assertSame('', Rules::inlineParagraphs('  '));
     }
+
+    // ------------------------------------------------------------------ entries of the forms
+
+    public function testPersonNames(): void
+    {
+        foreach (['Dvořák', 'Şahin', 'Erdős', 'Đorđević', 'O’Brien', "O'Brien", 'Anna-Lena', 'Müller sen.', 'Łukasz', 'Нина', '李', 'J.R.', 'J.Smith', 'H.-P. Müller', 'Dr. Max', 'Martin Luther jun.'] as $name) {
+            $this->assertTrue(Rules::isPersonName($name), $name);
+        }
+        foreach (['-', '...', '', 'Max1', 'a@b', '<b>', 'http://x.at', "Max\nMuster",
+            'www.example.com', 'WWW.Example', 'Gewonnen, jetzt www . example', 'example.com', 'Visit boese-seite.at now', 'shop.x.at', 'boese-s.at'] as $name) {
+            $this->assertFalse(Rules::isPersonName($name), $name);
+        }
+    }
+
+    public function testPhoneAndHouseNumber(): void
+    {
+        $this->assertTrue(Rules::isPhone(''), 'voluntary');
+        $this->assertTrue(Rules::isPhone('+43 732 12 34'));
+        $this->assertFalse(Rules::isPhone('+43 1'));
+        $this->assertFalse(Rules::isPhone('---- ()'));
+        $this->assertTrue(Rules::missesHouseNumber('Hauptstraße'));
+        $this->assertFalse(Rules::missesHouseNumber('Hauptstraße 5a'));
+        $this->assertFalse(Rules::missesHouseNumber(''));
+    }
+
+    public function testZipAndTrackingNumberNeedADigit(): void
+    {
+        foreach (['4020', 'SW1A 1AA', '110 00', '1234 AB'] as $zip) {
+            $this->assertSame(1, preg_match(Rules::ZIP_PATTERN, $zip), $zip);
+        }
+        $this->assertSame(0, preg_match(Rules::ZIP_PATTERN, 'Linz'));
+        $this->assertSame(1, preg_match(Rules::TRACKING_PATTERN, 'JJD 0003-12'));
+        $this->assertSame(0, preg_match(Rules::TRACKING_PATTERN, 'unknown'));
+    }
+
+    // ------------------------------------------------------------------ hints and locks
+
+    public function testExtraFieldHints(): void
+    {
+        $this->assertSame([], Rules::extraFieldHints("Ort* | text\nGröße | select | S, M, L"));
+        $this->assertSame([['line' => 2, 'problem' => 'twice', 'text' => 'M']], Rules::extraFieldHints("Ort* | text\nGröße | select | S, M, M"));
+        $this->assertSame([['line' => 1, 'problem' => 'unknown', 'text' => 'pflicht']], Rules::extraFieldHints('Ort | text | pflicht'));
+    }
+
+    public function testQuestionChanged(): void
+    {
+        $choice = fn(string $options, string $question = 'Capital?') => Rules::questionStructure($question, false, $options, '');
+        $old = $choice("Graz\n*Wien\nLinz");
+        $this->assertFalse(Rules::questionChanged($old, $choice("Graz (Styria)\n*Wien\nLinz", 'Which capital?')), 'only texts');
+        $this->assertTrue(Rules::questionChanged($old, $choice("*Graz\nWien\nLinz")), 'other correct answer');
+        $this->assertTrue(Rules::questionChanged($old, $choice("Graz\n*Linz\nWien")), 'swapped texts');
+        $this->assertTrue(Rules::questionChanged($old, $choice("Graz\n*Wien")), 'answer removed');
+        $this->assertTrue(Rules::questionChanged($old, $choice("Graz\n*Wien\nLinz", '')), 'question removed');
+        $text = fn(string $correct) => Rules::questionStructure('Capital?', true, '', $correct);
+        $this->assertFalse(Rules::questionChanged($text('Wien|Vienna'), $text('vienna | WIEN')));
+        $this->assertTrue(Rules::questionChanged($text('Wien'), $text('Wien|Graz')));
+    }
 }
